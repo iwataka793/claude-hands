@@ -1,5 +1,9 @@
 ﻿# claude-hands：箱（Sandboxie）の設定を、カオルの普通の権限（＝Claude の道具と同じ）では変えられないことを確かめる
 #   pc-setup.bat が管理者の台本（hands-protect.ps1）のあとに、管理者なしで動かす。試しの名前を 1 つ書こうとして、読み直す
+#   結果は %TEMP%\claude-hands-boxcheck.txt にも残す（pc-setup の黒い窓を閉じたあとでも、Claude が pc_files で読めるように。中身・鍵の値は書かない）
+$boxcheckLog = Join-Path $env:TEMP 'claude-hands-boxcheck.txt'
+& {
+'確かめた時刻 ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
 $ini = Join-Path $env:ProgramFiles 'Sandboxie-Plus\SbieIni.exe'
 if (-not (Test-Path -LiteralPath $ini)) { 'OK 箱の守りの確かめ：Sandboxie-Plus が入っていないので飛ばした'; return }
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -71,3 +75,4 @@ else {
   if ($realCred -gt 0 -and $boxCred -gt 0) { 'NG 箱の中から Windows の資格情報の一覧が見える（本物 ' + $realCred + ' 件・箱 ' + $boxCred + ' 件。中身は見ていない）' }
   else { 'OK 箱の中から Windows の資格情報の一覧は見えない（本物 ' + $realCred + ' 件・箱 ' + $boxCred + ' 件）' }
 }
+} 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $boxcheckLog
