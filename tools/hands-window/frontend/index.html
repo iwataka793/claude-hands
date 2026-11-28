@@ -193,7 +193,15 @@
     $('tfile').textContent = t.file || '';
     $('tdef').textContent = t.done ? '' : (t.defender || '');
     $('tcounts').textContent = t.done ? '' : (t.counts || '');
-    const ul = $('tlist'); ul.innerHTML = '';
+    // 一覧は中身が変わったときだけ作り直す（窓は 1 秒ごとに描き直すので、毎回作ると巻いた位置が一番上に戻る。2026-11-29）
+    const ul = $('tlist');
+    const key = JSON.stringify([t.done, t.rows || []]);
+    const keep = ul.dataset.key === key;
+    if (!keep) { const top = ul.scrollTop; ul.dataset.key = key; ul.innerHTML = ''; buildRows(t, ul); ul.scrollTop = top; }
+    $('tnotes').textContent = t.done ? '' : (t.notes || []).join('\n');
+    drawTryRest(t);
+  }
+  function buildRows(t, ul) {
     if (!t.done) (t.rows || []).forEach(r => {
       const li = document.createElement('li');
       const row = document.createElement('div'); row.className = 'trow';
@@ -208,7 +216,8 @@
         sp.className = x.startsWith('+') ? 'p' : (x.startsWith('-') ? 'm' : ''); sp.textContent = x; d.appendChild(sp); li.appendChild(d); });
       ul.appendChild(li);
     });
-    $('tnotes').textContent = t.done ? '' : (t.notes || []).join('\n');
+  }
+  function drawTryRest(t) {
     $('tmsg').textContent = t.msg || '';
     $('tbtns').style.display = t.done ? 'none' : 'flex';
     $('topen').style.display = t.openable ? '' : 'none';
@@ -218,10 +227,11 @@
     $('tapply').querySelector('span').textContent = t.armed === 'apply' ? 'もう一度押すと入れる' : '本物に入れる';
     $('tdiscard').querySelector('span').textContent = t.armed === 'discard' ? 'もう一度押すと捨てる' : '捨てる';
     if (!bound()) return;
-    const d = $('try'); const keep = d.style.bottom;
+    // 高さを測る間は一覧が全部伸びて巻いた位置が 0 に戻るので、測ったあとに戻す
+    const d = $('try'); const keep = d.style.bottom; const ul = $('tlist'); const top = ul.scrollTop;
     d.style.bottom = 'auto'; d.style.height = 'auto';
     const h = Math.ceil(d.getBoundingClientRect().height);
-    d.style.height = ''; d.style.bottom = keep;
+    d.style.height = ''; d.style.bottom = keep; ul.scrollTop = top;
     if (h > 0 && h !== lastTryFit) { lastTryFit = h; window.go.main.App.FitTry(h); }
   }
   function draw(s) {

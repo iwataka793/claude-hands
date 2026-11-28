@@ -64,6 +64,10 @@ jobs:
           print(st)
           assert "動いていない" in st
           PY
+      - name: TRY の窓の画面の試験（Chrome で開いて、巻いた位置・ボタン・帯を見る。2026-11-29 に 1 秒ごとの描き直しで巻いた位置が戻った）
+        run: |
+          pip install -q playwright
+          python3 ../hands-window/test/try_window.py
       - name: Windows 用にビルド
         run: |
           V="0.1.${{ github.run_number }}+${GITHUB_SHA::7}"
