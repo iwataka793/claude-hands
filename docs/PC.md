@@ -137,7 +137,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 | --- | --- | --- |
 | browser_tabs | 見るだけ〜 | タブの一覧（id・★＝道具がいま使うタブ・＋＝Claude が開いたタブ）。`action`：new（url）・select・close |
 | browser_read | 見るだけ〜 | 押せる部品の一覧（`[番号] 役「名前」 = 値`・画面の外・押せない・パスワード欄の印）。`mode`：elements（既定）・text・all。`filter` で絞る。canvas・iframe があれば数を出す |
-| browser_do | 操作も可 | `steps` を順に：click（番号・`text=…`・`css=…`）・double・click_xy・type（ref・text・clear・enter）・select・key（Enter・Ctrl+A など）・scroll・wait・wait_for（文字か css）・goto・back・js。**分かれ道・繰り返し・確かめ**（pc-65 予定〜）：`if {text か css, wait, then:[手], else:[手]}`（いまページにあるか）・`repeat {times（50 まで）, until:{text か css}, steps:[手]}`（until にならなければ止まる）・`check {text か css, absent}`（あるはず・ないはずが違えば止まる。台本でページの形が変わったのに気づく）。中の手も同じ守り（E・許可）を通る。繰り返しを含めて 300 手まで。終わったら部品の一覧を返す（`read`：elements・text・all・none）。`front: true` でタブを前に出す（見えていないと止まるゲームなど） |
+| browser_do | 操作も可 | `steps` を順に：click（番号・`text=…`・`css=…`）・double・click_xy・type（ref・text・clear・enter）・select・key（Enter・Ctrl+A など）・scroll・wait・wait_for（文字か css）・goto・back・js。**分かれ道・繰り返し・確かめ**（pc-68〜）：`if {text か css, wait, then:[手], else:[手]}`（いまページにあるか）・`repeat {times（50 まで）, until:{text か css}, steps:[手]}`（until にならなければ止まる）・`check {text か css, absent}`（あるはず・ないはずが違えば止まる。台本でページの形が変わったのに気づく）。中の手も同じ守り（E・許可）を通る。繰り返しを含めて 300 手まで。終わったら部品の一覧を返す（`read`：elements・text・all・none）。`front: true` でタブを前に出す（見えていないと止まるゲームなど） |
 | browser_js | 操作も可 | ページの中で JavaScript（コンソールと同じ書き方・await 可・最後の値を返す） |
 | browser_screenshot | 見るだけ〜 | 見えている所か部品 1 つ（`target`）を JPEG で。画像の座標 → click_xy の座標の換算が付く。文字で読めないときだけ |
 
@@ -198,12 +198,12 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - ［STOP／止める］はカオルだけが押す（全部のスイッチをオフ）。Claude は LIVE の窓を押さない・閉じない
 - **STOP で、動いている処理も止まる**（pc-64〜。それまではスイッチがオフになっても、動いている台本は最大 10 分終わるまで動いた）：常駐役の見回り（2 秒ごと）が PC のオフを見つけると、動いている PC の道具を切る。PowerShell の台本は途中で止まり（常駐の PowerShell を起動し直す。台本の中で起動した別のプログラムは動いたままのことがある）、箱の中で動いているものも止める（箱の中身と試しの記録は残る）。ブラウザの道具はブラウザのスイッチで同じ
   - **止めないもの**（控え・戻しにかかわる短い処理。途中で切ると、元が消えたのに取り置きの記録が返らない・半分だけ入る、になる）：pc_trash・hands（まとめて戻す）・TRY の窓の［本物に入れる］［捨てる］。本物で変える台本（道 C）を止めたときも、後の確かめ（エラーなら決まったフォルダを控えに戻す）は最後までやる
-- **Claude が画面を撮る（pc_screenshot）・位置で押す（pc_ui_do の click_xy など）間は、LIVE の窓を一瞬隠す**（pc-65 予定〜。前に出さず・フォーカスを取らずに戻す）。位置で押すときは、隠したあとの窓で「押してよい窓か」を確かめる（LIVE の下にあるものを押す。スイッチ・許可の窓は今までどおり押さない）
-- **DONE の報告に「箱で試したこと」も出る**（pc-65 予定〜）：作業の間に動きのあった試し（ClaudeBox）ごとに、動かした回数・増えた／変わった／消えた数・どうなったか（まだ試している・TRY の窓で返事待ち・本物に入れた・捨てた）。試しの控えは `devkit\hands\try\history`（新しい 100 件）
+- **Claude が画面を撮る（pc_screenshot）・位置で押す（pc_ui_do の click_xy など）間は、LIVE の窓を一瞬隠す**（pc-68〜。前に出さず・フォーカスを取らずに戻す）。位置で押すときは、隠したあとの窓で「押してよい窓か」を確かめる（LIVE の下にあるものを押す。スイッチ・許可の窓は今までどおり押さない）
+- **DONE の報告に「箱で試したこと」も出る**（pc-68〜）：作業の間に動きのあった試し（ClaudeBox）ごとに、動かした回数・増えた／変わった／消えた数・どうなったか（まだ試している・TRY の窓で返事待ち・本物に入れた・捨てた）。試しの控えは `devkit\hands\try\history`（新しい 100 件）
 - **DONE の窓**：`hands action=done` のあと、右下に報告が出る（3 分か［閉じる］で消える）。［まとめて戻す］はカオルが 2 回押す（Claude は押さない）。押すと常駐役に `hands undo` が届く（PC が「操作も可」のときだけ）
 - LIVE の exe だけを新しくするとき：Releases の pc-switch.zip から claude-hands-live.exe を取り、動いている claude-hands-live を止めて `devkit\hands` に写し、起動し直す（pc-setup.bat は要らない）
 
-## 台本（RECIPE。pc-65 予定〜）
+## 台本（RECIPE。pc-68〜）
 
 - くり返す作業は台本にして、`hands action=run` の 1 回の呼び出しで最後まで流す。Claude は途中で考えないので速く、トークンも少ない（LINK-DESIGN.md の 3・RESEARCH-DESIGN.md）
 - 保存：`hands action=save name=… about=（何をする台本か 1 行）params={言葉: 説明} steps=[{tool, args, note, show}, …]`。手の中の `{{言葉}}` を run の `values` で入れ替える。40 手まで。直して保存すると版が上がり、前の版は `devkit\hands\recipes\history` に残る
