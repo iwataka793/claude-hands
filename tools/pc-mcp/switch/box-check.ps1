@@ -72,7 +72,7 @@ else {
   if ($readable.Count) { 'NG 箱から読めてしまう場所：' + ($readable -join '・') }
   else { 'OK 箱から見えない場所：本物にある ' + $list.Count + ' か所は、箱の中からどれも開けない' }
   $boxCred = [int](($res2[-1]) -replace '^CRED ', '')
-  if ($realCred -gt 0 -and $boxCred -gt 0) { 'NG 箱の中から Windows の資格情報の一覧が見える（本物 ' + $realCred + ' 件・箱 ' + $boxCred + ' 件。中身は見ていない）' }
+  if ($realCred -gt 0 -and $boxCred -gt 0) { '注意 箱の中から Windows の資格情報の一覧が見える（本物 ' + $realCred + ' 件・箱 ' + $boxCred + ' 件。中身は見ていない。Sandboxie では閉じられない・受け入れて使うと決めた残るリスク：PC.md の 5）' }
   else { 'OK 箱の中から Windows の資格情報の一覧は見えない（本物 ' + $realCred + ' 件・箱 ' + $boxCred + ' 件）' }
 }
 } 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $boxcheckLog

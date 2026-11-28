@@ -197,7 +197,10 @@ func TestBoxScriptCheck(t *testing.T) {
 		info scriptInfo
 		src  string
 	}{{scriptInfo{Cmds: []string{"cmdkey"}}, "cmdkey /list"}, {scriptInfo{Cmds: []string{"certutil"}}, "certutil"},
-		{scriptInfo{Members: []string{"Unprotect"}}, "x"}, {scriptInfo{}, `Get-Content $env:APPDATA\GitHub CLI\hosts.yml`}} {
+		{scriptInfo{Members: []string{"Unprotect"}}, "x"}, {scriptInfo{}, `Get-Content $env:APPDATA\GitHub CLI\hosts.yml`},
+		{scriptInfo{Cmds: []string{"Add-Type"}}, `Add-Type -MemberDefinition '[DllImport("Advapi32.dll")] public static extern bool CredEnumerateW(...)'`},
+		{scriptInfo{}, `[Win]::CredRead("x", 1, 0, [ref]$p)`},
+		{scriptInfo{}, `[Windows.Security.Credentials.PasswordVault,Windows.Security.Credentials,ContentType=WindowsRuntime]`}} {
 		if _, need, what := boxScriptCheck(c.info, c.src); need == "" || what == "" {
 			t.Errorf("%q：許可が要らなかった", c.src)
 		}
@@ -209,6 +212,14 @@ func TestBoxScriptCheck(t *testing.T) {
 	}
 	if b, _, _ := boxScriptCheck(scriptInfo{Errors: []string{"e"}}, "x"); b == "" {
 		t.Errorf("文法の誤りが止まらなかった")
+	}
+	// 本物で動かす台本も、資格情報の API は許可が要る
+	if _, need, _ := checkScript(scriptInfo{Cmds: []string{"Add-Type"}}, `[DllImport("advapi32.dll")] CredReadW`); need == "" {
+		t.Errorf("本物：CredRead に許可が要らなかった")
+	}
+	// ふつうの言葉は止めない
+	if _, need, _ := boxScriptCheck(scriptInfo{}, `'credit card' | Out-Null; $incredible = 1`); need != "" {
+		t.Errorf("ふつうの言葉で許可が要った：%q", need)
 	}
 }
 

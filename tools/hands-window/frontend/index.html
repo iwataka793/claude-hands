@@ -74,7 +74,13 @@
   .tfile { font-size:13px; font-weight:700; overflow-wrap:anywhere; }
   .tline { font-size:11px; color:var(--sub); line-height:1.5; }
   .tcounts { font-size:12px; line-height:1.5; }
-  .tlist { margin:0; padding:0; list-style:none; font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+  .tlist { margin:0; padding:0 4px 0 0; list-style:none; font-size:11px; line-height:1.5; overflow-wrap:anywhere;
+    flex:1 1 auto; min-height:40px; overflow-y:auto; } /* 多いときは一覧だけ巻く（ボタンは下に残す） */
+  .tlist::-webkit-scrollbar { width:8px; } .tlist::-webkit-scrollbar-thumb { background:#3A3A46; border-radius:4px; }
+  #try > :not(.tlist) { flex-shrink:0; }
+  #try .dhead { --wails-draggable:drag; cursor:move; } /* 上の帯をつかんで窓を動かせる */
+  #try button { --wails-draggable:no-drag; }
+  .tmove { margin-left:auto; font-size:10px; color:var(--sub); }
   .tlist li { display:flex; flex-direction:column; padding:2px 0; border-top:1px solid var(--line); }
   .tlist li:first-child { border-top:none; }
   .trow { display:flex; gap:6px; align-items:center; }
@@ -121,7 +127,7 @@
   <div class="cbtns"><button id="cclose" title="今日はもう出しません。知らせが続いていれば明日また出ます">CLOSE<span>閉じる</span></button></div>
 </div>
 <div id="try">
-  <div class="dhead"><span class="tlabel">TRY</span><span class="jp">箱で試しました（ネットなし）</span></div>
+  <div class="dhead" title="ここをつかむと窓を動かせます"><span class="tlabel">TRY</span><span class="jp">箱で試しました（ネットは許可したサイトだけ）</span><span class="tmove">⠿ 動かせる</span></div>
   <div class="tfile" id="tfile"></div>
   <div class="tline" id="tdef"></div>
   <div class="tcounts" id="tcounts"></div>
@@ -129,7 +135,7 @@
   <div class="tnotes" id="tnotes"></div>
   <div class="tmsg" id="tmsg"></div>
   <div class="tbtns" id="tbtns">
-    <button id="topen" title="ネットを切った箱の中で開いて、使ってみます">OPEN<span>箱の中で開く</span></button>
+    <button id="topen" title="箱の中で開いて、使ってみます（本物は変わりません）">OPEN<span>箱の中で開く</span></button>
     <button class="apply" id="tapply" title="箱の中で増えた・変わったファイルを本物に入れます（元は取り置きへ）">APPLY<span>本物に入れる</span></button>
     <button class="discard" id="tdiscard" title="箱を空にします（本物は何も変わりません）">DISCARD<span>捨てる</span></button>
   </div>

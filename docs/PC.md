@@ -275,6 +275,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
     2. ふつうのファイル（書類・プロジェクトの中の .env やパスワードを書いたメモなど）は箱から読める（作業場なので）。台本の文字に出た鍵などの場所は許可で止めるが、組み立てた名前・pc_try path で動かすファイルの中身は見えない
     3. 箱は許可したサイト（GitHub・PyPI など）にはつながるので、箱が読めたものを外へ出す道は残る
     4. レジストリ（HKCU）に鍵を置くアプリのものは箱から読める（Sandboxie のレジストリの見せない設定はまだ使っていない）
+    5. **Windows の資格情報（資格情報マネージャー）は箱から読める**（2026-11-29 に box-check で確かめた：一覧が本物 18・箱 18）。Sandboxie は資格情報の読み出し（CredRead・CredEnumerate）を箱に閉じられず、止める設定も無い（Credentials・Vault のフォルダを閉じても、API は本物の保管庫を読む）。カオルが決めた（11-29）：台本の文字に cmdkey・vaultcmd・CredRead・CredEnumerate・advapi32・vaultcli・PasswordVault が出たら、箱でも本物でも許可が要る（pc-70〜）。それでも、名前を組み立てて呼ぶ台本や、箱で動かすプログラム（exe）の中の呼び出しは見えない。受け入れて使う
 
 **Claude の作業場（pc-57〜）**：
 - `pc_try path=…`（どこのファイルでもよい。鍵などの場所のものは止める）か `script=…`（PowerShell の台本）。devkit\downloads のものは Defender で調べてから。台本の中に devkit\downloads の動くものが書いてあれば、それも調べる
@@ -288,8 +289,8 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - **devkit\downloads のもの（Claude が落としたもの。印が無くてもネットから来た扱い）の動くもの**（exe・msi・bat・ps1・vbs・js・lnk・マクロ入りの文書など）は、**箱の外では動かさない**。道具の守りが pc_powershell（Start-Process・Invoke-Item・msiexec・cmd などで動かす）と pc_open を止めて「pc_try を使って」と返す。Defender の検査（MpCmdRun）・zip を開く・印を読むのは通す。Start.exe /box:ClaudeBox で箱の中で動かすのも通す
 - **pc_try**（Claude）：Defender で検査（見つかったら止める。検査できなければ動かさない）→ 箱が残っていれば空にしてから → ClaudeBox の中で動かして seconds 秒待つ（過ぎたら箱の中で動いたまま）→ 箱の中身をまとめて `devkit\hands\try\current.json` に書く → TRY の窓が出る（通知音 1 回）。返事待ちの間は次の pc_try はできない（discard で捨てれば次へ）
   - 箱の中身の読み方（2026-11-28 に記録で確かめた）：`drive\C\…`＝C:\…・`user\current\…`＝%USERPROFILE%\…・`user\all\…`＝%ProgramData%\…。本物を変えると写しが箱にでき、消すと大きさ 0・作成日時 1986-05-24 の印になる。根の直下の RegHive などはレジストリ（入れない）。CatRoot2・Recent・PowerShell の起動の記録・Temp などは Windows が勝手に作るもの（数えるだけ）。本物と同じ中身のもの（開いただけ）は数えない。Windows・Program Files・ProgramData の中は「管理者の場所」（入れない。本物でもう一度入れ直す）
-- **TRY の窓**（LIVE の窓の中。色は青緑）：ファイル名・Defender の結果・増えた／変わった／消えた・一覧（8 つまで）・「ネットは切ってある（ネットありでは試していない）」。ボタンはカオルだけ：
-  - ［箱の中で開く］：窓が自分で Start.exe /box:ClaudeBox を動かす（ネットなしの箱で使ってみる。窓のふちが水色）
+- **TRY の窓**（LIVE の窓の中。色は青緑）：ファイル名・Defender の結果・増えた／変わった／消えた・一覧（100 件まで。多いときは一覧だけ巻ける・ボタンはいつも下に出る。pc-70〜）・「ネットは許可したサイトだけ」。上の帯（TRY の行）をつかむと窓を動かせる（TRY の間はその場所のまま。消えると次は右下から）。ボタンはカオルだけ：
+  - ［箱の中で開く］：窓が自分で Start.exe /box:ClaudeBox を動かす（箱の中で使ってみる。ネットは許可したサイトだけ。窓のふちが水色）
   - ［本物に入れる］（2 回押す）：窓が合言葉（request.key）で署名して常駐役に頼む（Claude は合言葉を読めないので頼めない）。**全部入れるか、何も入れないか**（pc-64〜）：
     1. 箱の中を読み直し、窓に出したものと違えば（名前・大きさ・**中身の SHA-256**。大きさが同じでも中身が変わっていれば）一覧を新しくして止める（もう一度押す）
     2. 先に全部を確かめる：試しのあとで本物が変わったもの・同じ名前のものが本物にできた・消すはずのものが本物で変わった／もう無い、が 1 つでもあれば、何も入れずに止める（一部だけ入れることはしない）

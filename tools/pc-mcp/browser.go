@@ -854,7 +854,7 @@ func (r *brRun) run(ctx context.Context, steps []map[string]any, prefix string) 
 						break
 					}
 				}
-				if rep := r.run(ctx, sub, fmt.Sprintf("%s%d-", label, n+1)); rep != nil {
+				if rep := r.run(ctx, sub, fmt.Sprintf("%s［%d 回目］", label, n+1)); rep != nil { // 4.［1 回目］1. の形（2026-11-29：4.1-1. は読みにくかった）
 					return rep
 				}
 			}

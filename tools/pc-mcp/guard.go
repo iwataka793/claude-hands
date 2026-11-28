@@ -213,6 +213,11 @@ var allowCmds = map[string]string{
 
 var allowMemberRe = regexp.MustCompile(`(?i)^(unprotect|protect|downloadstring|downloadfile|downloaddata|uploadstring|uploadfile|uploaddata|delete|deletesubkey\w*|deletevalue)$`)
 
+// 資格情報（WinCred・資格情報マネージャー）を API で読む台本（2026-11-29）。Sandboxie は資格情報の読み出しを箱に閉じられない
+// （CredRead・CredEnumerate は本物の保管庫を読む）ので、箱の中でも本物でも、台本の文字に出たら許可が要る。
+// 組み立てた名前（"Cred"+"Read" など）は見えない。残るリスクは PC.md の「箱から見えない場所」。
+var credTextRe = regexp.MustCompile(`(?i)(\bcred(read|enumerate|backupcredentials|unprotect|unmarshalcredential)\w*|\badvapi32\b|\bvaultcli\b|\bvault(enumerate|get)item\w*|\bpasswordvault\b)`)
+
 var textAllowRe = regexp.MustCompile(`(?i)(-verb\s+['"]?runas|hklm:|hkey_local_machine|\\currentversion\\run\b|\\policies\\|-encodedcommand|\bnet\.webclient\b|\bsystem\.net\.http\b)`)
 
 // checkScript は、台本を実行してよいかを決める。
@@ -282,6 +287,10 @@ func checkScriptWhat(info scriptInfo, src string) (block, needAllow, viewNG, wha
 		allowWhy = append(allowWhy, m)
 		whats = append(whats, textWhat(m))
 	}
+	if m := credTextRe.FindString(text); m != "" {
+		allowWhy = append(allowWhy, m+"（資格情報）")
+		whats = append(whats, cmdWhat["資格情報"])
+	}
 	if m := sensitivePathRe.FindString(text); m != "" {
 		allowWhy = append(allowWhy, "場所 "+m)
 		whats = append(whats, targetName(m)+"を読む・変える")
@@ -327,6 +336,10 @@ func boxScriptCheck(info scriptInfo, src string) (block, needAllow, what string)
 			allowWhy = append(allowWhy, "."+m+"()")
 			whats = append(whats, memberWhat(m))
 		}
+	}
+	if m := credTextRe.FindString(text); m != "" {
+		allowWhy = append(allowWhy, m+"（資格情報）")
+		whats = append(whats, cmdWhat["資格情報"])
 	}
 	if m := sensitivePathRe.FindString(text); m != "" {
 		allowWhy = append(allowWhy, "場所 "+m)

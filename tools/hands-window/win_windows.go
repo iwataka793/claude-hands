@@ -84,8 +84,14 @@ func winPrepare() {
 	}
 }
 
-// winPlace：画面（作業できる範囲）の右下に置く。w・h は拡大前の大きさ
-func winPlace(w, h int) {
+// moved：TRY の窓をカオルが動かした（窓を消すか TRY でなくなるまで、その場所を使う。2026-11-29）
+var moved bool
+var placed rect
+var placedOK bool
+
+// winPlace：画面（作業できる範囲）の右下に置く。w・h は拡大前の大きさ。
+// keep のとき（TRY）は、カオルが窓を動かしていれば、その場所のまま大きさだけ変える（画面からはみ出さないように寄せる）
+func winPlace(w, h int, keep bool) {
 	hw := findWin()
 	if hw == 0 {
 		return
@@ -99,7 +105,47 @@ func winPlace(w, h int) {
 	pw, ph := int32(w)*int32(dpi)/96, int32(h)*int32(dpi)/96
 	m := int32(16) * int32(dpi) / 96
 	x, y := wa.R-pw-m, wa.B-ph-m
+	if !keep {
+		moved = false
+	} else {
+		var r rect
+		vis, _, _ := pIsWindowVisible.Call(hw)
+		pGetWindowRect.Call(hw, uintptr(unsafe.Pointer(&r)))
+		if vis != 0 && placedOK && (r.L != placed.L || r.T != placed.T) {
+			moved = true
+		}
+		if moved && vis != 0 {
+			x, y = r.L, r.T
+			if x+pw > wa.R {
+				x = wa.R - pw
+			}
+			if y+ph > wa.B {
+				y = wa.B - ph
+			}
+			if x < wa.L {
+				x = wa.L
+			}
+			if y < wa.T {
+				y = wa.T
+			}
+		}
+	}
 	pSetWindowPos.Call(hw, hwndTopmost, uintptr(x), uintptr(y), uintptr(pw), uintptr(ph), swpNoActivate)
+	placed, placedOK = rect{x, y, x + pw, y + ph}, true
+}
+
+// winWorkH：作業できる範囲の高さ（拡大前の大きさ）。TRY の窓をこれより高くしない
+func winWorkH() int {
+	hw := findWin()
+	var wa rect
+	pSystemParams.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&wa)), 0)
+	dpi := uintptr(96)
+	if hw != 0 {
+		if d, _, _ := pGetDpiForWindow.Call(hw); d != 0 {
+			dpi = d
+		}
+	}
+	return int(wa.B-wa.T) * 96 / int(dpi)
 }
 
 func winShow(on bool) {
@@ -114,6 +160,7 @@ func winShow(on bool) {
 		pShowWindow.Call(h, swShowNoActivate)
 	} else {
 		pShowWindow.Call(h, swHide)
+		moved, placedOK = false, false // 次に出すときは右下から
 	}
 }
 

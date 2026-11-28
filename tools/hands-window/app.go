@@ -367,7 +367,7 @@ func (a *App) apply(st LiveState) {
 	}
 	if st.Show != a.shown || (st.Show && a.size != [2]int{w, h}) {
 		if st.Show {
-			winPlace(w, h)
+			winPlace(w, h, st.Mode == "try")
 			winShow(true)
 		} else {
 			winShow(false)

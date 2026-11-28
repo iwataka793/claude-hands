@@ -17,9 +17,11 @@ import (
 )
 
 const (
-	tryW      = 420
-	tryH      = 300
-	tryResFor = 20 * time.Second // 押したあとの結果を出しておく時間
+	tryW       = 420
+	tryH       = 300
+	tryMaxH    = 640 // TRY の窓の高さの上限（超えた分は一覧を巻く）
+	tryMaxRows = 100
+	tryResFor  = 20 * time.Second // 押したあとの結果を出しておく時間
 )
 
 type tryItem struct {
@@ -99,8 +101,8 @@ func tryView(s *tryState) *TryView {
 	}
 	hd := strings.ToLower(home())
 	for i, it := range s.Items {
-		if i >= 8 {
-			v.Rows = append(v.Rows, TryRow{Text: fmt.Sprintf("ほか %d", len(s.Items)-8), Index: -1})
+		if i >= tryMaxRows { // 一覧は巻けるので、入れるものは全部見せる（多すぎるときだけ切る）
+			v.Rows = append(v.Rows, TryRow{Text: fmt.Sprintf("ほか %d", len(s.Items)-tryMaxRows), Index: -1})
 			break
 		}
 		p := it.Real
@@ -137,7 +139,7 @@ func tryView(s *tryState) *TryView {
 	if s.Registry {
 		v.Notes = append(v.Notes, "レジストリの変更は箱の中だけ（本物には入れない）")
 	}
-	v.Notes = append(v.Notes, "ネットは切ってあります（ネットありでは試していません）")
+	v.Notes = append(v.Notes, "ネットは許可したサイトだけ（中継を通す。ほかへは箱から直接つながらない）")
 	return v
 }
 
@@ -184,7 +186,7 @@ func trySig(id, action string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-// TryOpen：［箱の中で開く］（ネットなしの箱で、カオルが使ってみる）
+// TryOpen：［箱の中で開く］（箱の中で、カオルが使ってみる。ネットは許可したサイトだけ）
 func (a *App) TryOpen() string {
 	s := loadTry()
 	if s == nil || s.Status != "waiting" {
@@ -270,11 +272,21 @@ func (a *App) FitTry(h int) {
 	a.mu.Unlock()
 }
 
+// tryHeight：中身に合わせた高さ。高すぎるときは上限（画面に収まる高さ）にして、一覧だけを巻けるようにする
+// （2026-11-29：17 件出したとき、上限を超えると 300 に戻ってボタンが下に隠れた）
 func (a *App) tryHeight() int {
-	if a.tryFit >= 120 && a.tryFit <= 520 {
-		return a.tryFit
+	h := a.tryFit
+	if h < 120 {
+		return tryH
 	}
-	return tryH
+	max := tryMaxH
+	if wh := winWorkH() - 32; wh >= 200 && wh < max {
+		max = wh
+	}
+	if h > max {
+		h = max
+	}
+	return h
 }
 
 // ---- 箱の中で開く（2026-11-28 の記録：既定のアプリがストアのアプリ（新しいメモ帳など）だと、箱の中では動かず
@@ -362,7 +374,7 @@ func openInBox(real string, run bool) string {
 		return "箱の中で開けませんでした：" + err.Error()
 	}
 	if run && (ext == ".ps1" || ext == ".bat" || ext == ".cmd") {
-		return name + " を箱の中で動かしました（窓は開いたまま残る。ふちが水色・ネットなし）。見終わったら窓を閉じて、［本物に入れる］か［捨てる］を押してください"
+		return name + " を箱の中で動かしました（窓は開いたまま残る。ふちが水色・ネットは許可したサイトだけ）。見終わったら窓を閉じて、［本物に入れる］か［捨てる］を押してください"
 	}
-	return name + " を箱の中で開きました（ふちが水色の窓・ネットなし）。見終わったら閉じてください"
+	return name + " を箱の中で開きました（ふちが水色の窓・ネットは許可したサイトだけ）。見終わったら閉じてください"
 }
