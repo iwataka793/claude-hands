@@ -11,8 +11,8 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 6, on: true, f: 0,
-    board: { fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
+    ver: 7, on: true, f: 0,
+    board: { pokeMin: 90, pokeMax: 170, walkP: 0.25, comboP: 0.5, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
   // 手：コマ単位の入力の列（[コマ, キー, 押す/離す]）
@@ -60,7 +60,7 @@
       const score = big.reduce((a, q) => a + q[1] - q[0], 0) * (big.length === 2 ? 2 : 1);
       if (!best || score > best.score) best = { score, rgb: [r, g, bl], n: big.length };
     }
-    if (best) { b.shadow = best.rgb; SF.learned = (SF.learned || []).concat([[SF.f, best.rgb.join(','), best.n]]).slice(-10); }
+    if (best) { const old = b.shadow; b.shadow = best.rgb; if (shadows().length === 2) { SF.known = (SF.known || []).filter(c => c.join() !== best.rgb.join()).concat([best.rgb]); SF.learned = (SF.learned || []).concat([[SF.f, best.rgb.join(',')]]).slice(-10); } else { b.shadow = old; best = null; } }
     return best;
   }
   SF.learnShadow = learnShadow;
@@ -77,7 +77,8 @@
     if (SF.f % 2 === 0) {
       const s = see();
       // 影（足もとの決まった色）で 2 人の位置。動き（コマの差）で相手が跳んでいるか
-      const sh = shadows();
+      let sh = shadows();
+      if (sh.length !== 2 && SF.known) for (const c of SF.known) { const old = SF.board.shadow; SF.board.shadow = c; const t = shadows(); if (t.length === 2) { sh = t; break; } SF.board.shadow = old; }
       if (sh.length >= 2) {
         sh.sort((a, b) => a.x - b.x);
         let a = sh[0], c = sh[sh.length - 1];
@@ -85,10 +86,10 @@
         SF.me = a.x;
         let lo = -1, tp = H; for (let i = Math.max(0, (c.x >> 1) - 20); i < Math.min(256, (c.x >> 1) + 20); i++) { if (s.low[i] > lo) lo = s.low[i]; if (s.top[i] >= 0 && s.top[i] < tp) tp = s.top[i]; }
         SF.op = { x: c.x, low: lo, top: tp, f: SF.f, w: c.w };
-      } else if (fight && SF.f - (SF.lastLearn || 0) > 30) { SF.lastLearn = SF.f; learnShadow(); }
+      } else if (fight && l1 >= 170 && l2 >= 170 && SF.f - (SF.lastLearn || 0) > 20) { SF.lastLearn = SF.f; learnShadow(); }
       if (SF.me !== null && SF.op && SF.f - SF.op.f < 10 && SF.q.length === 0 && l1 > 0 && l2 > 0) {
         const a = SF.decide({ me: SF.me, op: SF.op, dist: Math.abs(SF.op.x - SF.me), right: SF.op.x > SF.me, life: SF.life, f: SF.f, lastFire }, SF.board);
-        if (a) { SF.act(a, SF.op.x > SF.me); if (a === 'fire') lastFire = SF.f; SF.ev.push([SF.f, a, Math.abs(SF.op.x - SF.me), SF.op.low, l1, l2]); if (SF.ev.length > 300) SF.ev.shift(); }
+        if (a) { SF.act(a, SF.op.x > SF.me); if (a === 'fire' || a === 'pokefire') lastFire = SF.f; SF.ev.push([SF.f, a, Math.abs(SF.op.x - SF.me), SF.op.low, l1, l2]); if (SF.ev.length > 300) SF.ev.shift(); }
       }
     }
     // 1 本の記録：どちらかの体力が 0 になったら
@@ -103,17 +104,25 @@
     if (a === 'fire') SF.seq([[0, ['D'], 4], [3, ['D', F], 4], [3, [F], 4], [1, ['MP'], 4]]); // 波動拳 ↓↘→＋P
     else if (a === 'dp') SF.seq([[0, [F], 3], [3, ['D'], 4], [3, ['D', F], 4], [1, ['LP'], 4]]); // 昇龍拳（弱：対空向き） →↓↘＋P
     else if (a === 'sweep') SF.seq([[0, ['D', 'HK'], 5]]);
+    else if (a === 'poke') SF.seq([[0, ['D', 'MK'], 5]]); // しゃがみ中K
+    else if (a === 'pokefire') SF.seq([[0, ['D', 'MK'], 5], [5, ['D', F], 3], [3, [F], 3], [1, ['MP'], 4]]); // しゃがみ中K→波動拳
+    else if (a === 'jabsweep') SF.seq([[0, ['D', 'LP'], 4], [10, ['D', 'HK'], 5]]); // しゃがみ弱P→足払い
+    else if (a === 'throw') SF.seq([[0, [F], 6], [2, ['HP'], 4]]); // 投げ（近くで前＋強P）
+    else if (a === 'dpm') SF.seq([[0, [F], 3], [3, ['D'], 4], [3, ['D', F], 4], [1, ['MP'], 4]]); // 中昇龍拳
     else if (a === 'block') SF.seq([[0, ['D', B], 18]]);
     else if (a === 'walk') SF.seq([[0, [F], 10]]);
     else if (a === 'back') SF.seq([[0, [B], 10]]);
   };
   SF.decide = (s, b) => {
-    const air = s.op.low >= 0 && s.op.low < b.floor - b.airRise; // 足もと（動きのいちばん下）が床より上
-    if (air && s.dist < b.aaRange) return 'dp';
-    if (s.dist < b.close) return 'sweep';
-    if (s.dist >= b.fireMin && s.f - s.lastFire > b.fireCool) return 'fire';
-    if (s.dist < b.fireMin) return 'block';
-    return null;
+    const air = s.op.low >= 0 && s.op.low < b.floor - b.airRise;
+    const r = Math.random();
+    if (air) return s.dist < b.aaRange ? 'dpm' : (s.dist < b.fireMin ? 'block' : null); // 跳んできたら中昇龍で迎え撃つ
+    if (s.dist < b.throwMax) return r < 0.4 ? 'throw' : (r < 0.8 ? 'jabsweep' : 'dp');
+    if (s.dist < b.close) return r < 0.5 ? 'sweep' : 'jabsweep';
+    if (s.dist >= b.pokeMin && s.dist <= b.pokeMax) return r < b.comboP ? 'pokefire' : (r < 0.8 ? 'poke' : 'block');
+    if (s.dist >= b.fireMin && s.f - s.lastFire > b.fireCool) return r < b.walkP ? 'walk' : 'fire';
+    if (s.dist >= b.fireMin) return r < 0.5 ? 'walk' : null;
+    return 'block';
   };
   SF.stop = () => { SF.on = false; releaseAll(); };
   SF.stats = () => ({ rounds: SF.log.length, wins: SF.log.filter(r => r.win).length, log: SF.log.slice(-6), me: SF.me, op: SF.op, life: SF.life });
