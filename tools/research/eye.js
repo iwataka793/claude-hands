@@ -108,7 +108,7 @@
         const c = rgb(d, gx * o.cell + c2, gy * o.cell + c2);
         if (c === last[k]) { if (stable[k] < 65535) stable[k]++; } else stable[k] = 0;
         last[k] = c;
-        if (stable[k] >= o.stableF && (!occ[k] || stable[k] >= o.stableF * 2)) { bg[k] = c; bgOk[k] = 1; } // 物がいる所でも、2 倍の間まったく変わらなければ背景（残像を消す）
+        if (stable[k] >= o.stableF && !occ[k]) { bg[k] = c; bgOk[k] = 1; } // 物がいる所では背景を覚えない（体の中の一色の所が背景になって穴が開くので。残像は、かたまりごとの staticF で外す）
         const mv = moving[bandOf(gy)] > 0;
         if (mv && !bgOk[k] && !occ[k]) { bg[k] = c; bgOk[k] = 1; } // 流れて新しく見えた所は、物がいなければ背景
         let isFg;

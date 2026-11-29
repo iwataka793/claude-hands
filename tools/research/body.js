@@ -1,4 +1,6 @@
-// 選手の体 v1（2026-11-29）。RESEARCH-DESIGN の 13。ブラウザのページの中で動く（eye.js・brain.js を先に読み込む）
+// 選手の体 v2（2026-11-30）。RESEARCH-DESIGN の 13。ブラウザのページの中で動く（eye.js・brain.js を先に読み込む）
+// v2：抑制。出している途中の操作の列を、状況が大きく変わったら止めて出し直す（相手が跳んだ・飛び道具が来た・目に自信が無くなった）。
+//     目に自信が無いときは守りの役だけ。予測（eye.predict）を頭に渡す
 // 毎コマ：絵を読む（目）→ 地図 → 場面 → 役を選ぶ（頭）→ キーの列（手）。損得は頭が数えて自分で覚える
 // ゲーム・サイトごとの違いは設定（cfg）に置く：どの canvas か・キー・役をどのキーで出すか・名前の付け方
 // 時間の記録：目・頭のミリ秒、コマの間隔（落ちたコマ）。連続写真：数コマごとに小さく写し、あとで 1 枚に並べる（Claude が見る用）
@@ -6,7 +8,7 @@
   const now = () => performance.now();
   function pct(a, p) { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return Math.round(s[Math.floor(s.length * p)] * 100) / 100; }
   function createBody(cfg) {
-    const c = Object.assign({ snapEvery: 15, snaps: 48, idleEvery: 120, budgetEye: 4, budgetBrain: 1, keyTarget: () => document }, cfg);
+    const c = Object.assign({ snapEvery: 15, snaps: 48, idleEvery: 120, budgetEye: 4, budgetBrain: 1, keyTarget: () => document, minConfAct: 0.5, interruptible: ['approach', 'retreat', 'guard', 'poke', 'jab'], commitF: 5 }, cfg);
     const cv = typeof c.canvas === 'string' ? document.querySelector(c.canvas) : c.canvas;
     const cx = cv.getContext('2d', { willReadFrequently: true });
     const eye = createEye(c.eye || {}), brain = createBrain(c.brain || {});
@@ -16,7 +18,7 @@
     B.seq = steps => { let t = B.f; for (const [dt, keys, hold] of steps) { t += dt; for (const k of keys) { B.q.push([t, k, true]); B.q.push([t + (hold || 3), k, false]); } } B.q.sort((a, b) => a[0] - b[0]); };
     B.releaseAll = () => Object.keys(B.held).forEach(k => key(k, false));
     B.tap = (n, ms) => { key(n, true); setTimeout(() => key(n, false), ms || 120); };
-    let lastT = 0, cool = 0, idle = 0, who = null;
+    let lastT = 0, cool = 0, idle = 0, who = null; B.cur = null; B.stops = 0;
     function frame(t) {
       if (!B.on) return;
       B.f++;
@@ -39,15 +41,32 @@
         idle = 0;
         if (op.sigKey && op.sigKey !== who) { who = op.sigKey; brain.setWho(who); }
         if (cool > 0) cool--;
+        const proj = map.tracks.some(t => !t.name && t.w < 60 && t.h < 60 && Math.sign(me.x - t.x) * t.vx > 2);
+        const conf = op.conf === undefined ? 1 : op.conf;
+        // 抑制：出している途中の操作の列を、状況が大きく変わったら止める（止められるのは、止めてよい役か、出し始めて commitF コマ以内）
+        if (B.q.length && B.cur) {
+          let why = null;
+          if (op.air && !B.cur.air && B.cur.role !== 'antiAir') why = 'jump';
+          else if (op.air && B.cur.airS === 'U' && op.vy > brain.o.riseV && B.cur.role !== 'antiAir') why = 'fall'; // 跳び上がり中に守り始めた → 降り始めたら止めて迎え撃つ
+          else if (proj && !B.cur.proj && B.cur.role !== 'guard') why = 'proj';
+          else if (conf < c.minConfAct && !brain.SAFE.includes(B.cur.role)) why = 'unsure';
+          if (why && (c.interruptible.includes(B.cur.role) || B.f - B.cur.f0 < c.commitF)) {
+            B.q = []; B.releaseAll(); cool = 0; B.stops++; B.ev.push([B.f, '!stop', why + ':' + B.cur.role]); B.cur = null;
+          }
+        }
+        if (B.q.length === 0) B.cur = null;
         if (B.q.length === 0 && cool === 0) {
-          const proj = map.tracks.some(t => !t.name && t.w < 60 && t.h < 60 && Math.sign(me.x - t.x) * t.vx > 2);
-          const s = brain.situation(me, op, { proj });
-          const r = brain.choose(s, B.f, r => !!c.roles[r]);
+          const pred = eye.predict ? eye.predict('opponent', brain.o.lead) : null;
+          const s = brain.situation(me, op, { proj, pred });
+          const safeOnly = conf < c.minConfAct; // 目に自信が無いときは守りだけ
+          const projOk = r => !s.proj || brain.SAFE.includes(r) || r === 'projectile' || r === 'antiAir'; // 飛び道具が来ている間は攻めない（守る・下がる・撃ち返す・対空）
+          const r = brain.choose(s, B.f, r => !!c.roles[r] && (!safeOnly || brain.SAFE.includes(r)) && projOk(r));
           if (r) {
             const right = op.x > me.x; B.seq(c.roles[r](right ? 'R' : 'L', right ? 'L' : 'R'));
             cool = (c.cools && c.cools[r]) || 6;
             brain.did(r, s, B.f, life);
-            B.ev.push([B.f, r, s.key]); if (B.ev.length > 400) B.ev.shift();
+            B.cur = { role: r, f0: B.f, air: !!op.air, airS: s.air, proj };
+            B.ev.push([B.f, r, s.key]); if (B.ev.length > (c.evMax || 400)) B.ev.shift();
           }
         }
         // ラウンド：どちらかの体力が 0 になったら記録
@@ -82,7 +101,7 @@
       });
       return out.toDataURL('image/jpeg', 0.7);
     };
-    B.stats = () => ({ f: B.f, eye: { avg: pct(B.perf.eye, 0.5), p95: pct(B.perf.eye, 0.95), max: pct(B.perf.eye, 1 - 1e-9) }, brain: { p95: pct(B.perf.brain, 0.95) }, gapP95: pct(B.perf.gap, 0.95), drops: B.perf.drops, over: B.perf.over, rounds: B.rounds.map(r => (r.win ? 'W' : 'L') + r.me + '-' + r.op + '/' + r.sec + 's'), tracks: B.last && B.last.map.tracks.length, named: B.last && [!!B.last.me, !!B.last.op, !!eye.bar('meLife'), !!eye.bar('opLife')] });
+    B.stats = () => ({ f: B.f, eye: { avg: pct(B.perf.eye, 0.5), p95: pct(B.perf.eye, 0.95), max: pct(B.perf.eye, 1 - 1e-9) }, brain: { p95: pct(B.perf.brain, 0.95) }, gapP95: pct(B.perf.gap, 0.95), drops: B.perf.drops, over: B.perf.over, stops: B.stops, rounds: B.rounds.map(r => (r.win ? 'W' : 'L') + r.me + '-' + r.op + '/' + r.sec + 's'), tracks: B.last && B.last.map.tracks.length, named: B.last && [!!B.last.me, !!B.last.op, !!eye.bar('meLife'), !!eye.bar('opLife')] });
     B.stop = () => { B.on = false; B.releaseAll(); };
     B.start = () => { B.on = true; requestAnimationFrame(frame); return B; };
     return B;

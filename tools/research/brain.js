@@ -1,4 +1,5 @@
-// 選手の頭（判断と手探り）v1（2026-11-29）。RESEARCH-DESIGN の 13「選手の 3 段」の 1・2
+// 選手の頭（判断と手探り）v2（2026-11-30）。RESEARCH-DESIGN の 13「選手の 3 段」の 1・2
+// v2：予測を判断に使う（数コマ後の間合い・跳び上がり中／降り中を分ける）。攻める役と守る役の区別（確信度が低いときに使う）
 // 画面の地図から「場面」を作り、役（対空・置き技・飛び道具・崩し・守り・下がる・近づく など）を選ぶ。
 // 1. 基本の動き：場面ごとの初めの重み（prior）。相手が誰でも同じ
 // 2. 手探り：役を出してから window コマの間に「与えた・受けた」を数え、場面×役ごとの損得で重みを変える。ときどき試していない役も出す
@@ -6,11 +7,14 @@
 // キャラクター・サイト固有のこと（役をどのキーで出すか）は体（body.js）の設定側に置く
 (function (root) {
   const ROLES = ['antiAir', 'poke', 'projectile', 'sweep', 'throw', 'jab', 'guard', 'retreat', 'approach'];
+  const SAFE = ['guard', 'retreat']; // 目に自信が無いときに出してよい役（守り）
   // 基本の動き（初めの重み 0〜1）。格闘ゲームの立ち回りの基本：跳んできたら対空・近づく相手には置き技・
   // 遠ければ飛び道具・近くで止まれば崩し・分からなければ守る・近すぎたら下がる
   function prior(s) {
     const p = { antiAir: 0, poke: 0.1, projectile: 0.1, sweep: 0.05, throw: 0, jab: 0.05, guard: 0.3, retreat: 0.1, approach: 0.05 };
-    if (s.air && (s.d === 'close' || s.d === 'mid')) { p.antiAir = 1; p.guard = 0.4; return p; }
+    if (s.air === 'D' && (s.d === 'close' || s.d === 'mid')) { p.antiAir = 1; p.guard = 0.4; return p; } // 降りてくる相手：迎え撃つ
+    if (s.air === 'U') { p.guard = 0.7; p.antiAir = s.d === 'close' ? 0.3 : 0.05; p.retreat = 0.2; return p; } // 跳び上がり中：まだ早い。守って待つ
+    if (s.air === 'D') { p.guard = 0.6; p.projectile = 0.1; return p; }
     if (s.proj) { p.guard = 0.8; p.projectile = 0.3; return p; }
     if (s.d === 'close') { if (s.m === 'still') { p.throw = 0.6; p.jab = 0.5; } p.sweep = 0.4; p.guard = 0.5; p.retreat = 0.3; }
     else if (s.d === 'mid') { if (s.m === 'in') p.poke = 0.8; else p.poke = 0.6; p.retreat = 0.3; p.projectile = s.m === 'out' ? 0.5 : 0.2; }
@@ -19,17 +23,20 @@
     return p;
   }
   function createBrain(opt) {
-    const o = Object.assign({ window: 75, lr: 0.03, explore: 0.12, cools: {}, dists: [70, 150, 260], approachV: 0.5, roles: ROLES }, opt || {});
+    const o = Object.assign({ window: 75, lr: 0.03, explore: 0.12, cools: {}, dists: [70, 150, 260], approachV: 0.5, roles: ROLES, lead: 6, riseV: 0.5 }, opt || {});
     const B = { o, mem: {}, pending: [], log: [], who: 'default' };
     const table = () => (B.mem[B.who] || (B.mem[B.who] = {}));
     // 場面：間合い・相手が空中か・近づくか離れるか・飛び道具・体力の差
+    // 場面：間合い（いまと lead コマ後の近い方）・近づくか離れるか・空中（U＝跳び上がり中／D＝降り中／G＝地上）・飛び道具
     B.situation = (me, op, extra) => {
-      const dx = Math.abs(op.x - me.x), dd = o.dists;
-      const d = dx < dd[0] ? 'close' : dx < dd[1] ? 'mid' : dx < dd[2] ? 'far' : 'vfar';
+      const dd = o.dists, dx = Math.abs(op.x - me.x), pr = extra && extra.pred;
+      const dxp = pr ? Math.abs(pr.x - me.x) : dx, use = Math.min(dx, dxp); // 近づいてくる相手は、来る先の間合いで考える
+      const d = use < dd[0] ? 'close' : use < dd[1] ? 'mid' : use < dd[2] ? 'far' : 'vfar';
       const toward = Math.sign(me.x - op.x) * op.vx; // 正＝こちらへ
       const m = toward > o.approachV ? 'in' : toward < -o.approachV ? 'out' : 'still';
-      const s = { d, m, air: !!op.air, proj: !!(extra && extra.proj), dx: Math.round(dx) };
-      s.key = d + '|' + m + '|' + (s.air ? 'A' : 'G') + '|' + (s.proj ? 'P' : '-');
+      const air = op.air ? (op.vy < -o.riseV ? 'U' : 'D') : 'G'; // 画面の縦は下が大きい：vy が負＝上がっている
+      const s = { d, m, air, proj: !!(extra && extra.proj), dx: Math.round(dx), dxp: Math.round(dxp) };
+      s.key = d + '|' + m + '|' + air + '|' + (s.proj ? 'P' : '-');
       return s;
     };
     // 役を選ぶ：基本の重み＋覚えた損得。使えない役（ない・冷まし中）は外す
@@ -68,7 +75,7 @@
     B.report = (who) => { const T = B.mem[who || B.who] || {}; const out = {}; for (const k in T) { out[k] = {}; for (const r in T[k]) { const q = T[k][r]; out[k][r] = [q.n, Math.round(q.gave / q.n * 10) / 10, Math.round(q.took / q.n * 10) / 10, Math.round(q.v * 100) / 100]; } } return out; };
     B.export = () => JSON.stringify(B.mem);
     B.import = s => { B.mem = typeof s === 'string' ? JSON.parse(s) : s; };
-    B.prior = prior;
+    B.prior = prior; B.SAFE = SAFE;
     return B;
   }
   root.createBrain = createBrain;
