@@ -3,7 +3,7 @@
 // 手：document への keydown / keyup（矢印・A=弱P・S=中P・Backspace=強P・Z=弱K・X=中K・C=強K・Enter）
 // 作戦の板：SF.board。判断：SF.decide（Claude が止めずに差し替える）。記録：SF.log・SF.ev
 (() => {
-  if (window.SF && SF.stop) SF.stop();
+  if (window.SF && window.SF.stop) window.SF.stop();
   const cv = document.getElementById('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
   const KM = { U: ['ArrowUp', 'ArrowUp', 38], D: ['ArrowDown', 'ArrowDown', 40], L: ['ArrowLeft', 'ArrowLeft', 37], R: ['ArrowRight', 'ArrowRight', 39], LP: ['a', 'KeyA', 65], MP: ['s', 'KeyS', 83], HP: ['Backspace', 'Backspace', 8], LK: ['z', 'KeyZ', 90], MK: ['x', 'KeyX', 88], HK: ['c', 'KeyC', 67], ST: ['Enter', 'Enter', 13] };
   const held = {};
