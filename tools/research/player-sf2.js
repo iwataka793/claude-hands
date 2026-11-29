@@ -11,7 +11,7 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 9, on: true, f: 0,
+    ver: 10, on: true, f: 0,
     board: { approachV: 0.6, tipMin: 120, pokeMin: 90, pokeMax: 170, walkP: 0.08, comboP: 0.15, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 70, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
@@ -64,6 +64,20 @@
     return best;
   }
   SF.learnShadow = learnShadow;
+  // 影が取れないときの目：リュウ＝足もとの帯（y 330〜390）の白い道着、相手＝同じ帯で動いている列（リュウから離れた一番大きいかたまり）
+  function bodyEye(s) {
+    const d = cx.getImageData(0, 330, 512, 60).data, wcol = new Float32Array(256);
+    for (let c = 0; c < 256; c++) for (let y = 0; y < 60; y += 3) { const i = (y * 512 + c * 2) * 4; if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 190 && Math.abs(d[i] - d[i + 2]) < 40) wcol[c]++; }
+    const wh = humps(wcol, 2).filter(q => (q.e - q.s) * 2 >= 16).sort((a, b) => b.m - a.m);
+    if (!wh.length) return false;
+    const me = Math.round(wh[0].x * 2);
+    const m2 = new Float32Array(256); for (let c = 0; c < 256; c++) { let n = 0; for (let y = 180; y < 240; y += 3) if (s.low[c] >= y || s.top[c] >= 0 && s.top[c] <= y && s.low[c] >= y) n++; m2[c] = Math.abs(c * 2 - me) > 40 ? s.mot[c] : 0; }
+    const hs = humps(m2, 2).sort((a, b) => b.m - a.m);
+    if (!hs.length) return false;
+    const h = hs[0]; let lo = -1, tp = H; for (let i = h.s; i < h.e; i++) { if (s.low[i] > lo) lo = s.low[i]; if (s.top[i] >= 0 && s.top[i] < tp) tp = s.top[i]; }
+    SF.me = me; SF.op = { x: Math.round(h.x * 2), low: lo, top: tp, f: SF.f, w: (h.e - h.s) * 2, body: true };
+    return true;
+  }
   function humps(arr, thr) { const out = []; let s = -1, sum = 0, mass = 0; for (let i = 0; i <= 256; i++) { const v = i < 256 ? arr[i] : 0; if (v >= thr) { if (s < 0) { s = i; sum = 0; mass = 0; } sum += v * i; mass += v; } else if (s >= 0) { if (i - s >= 3) out.push({ s, e: i, x: sum / mass, m: mass }); s = -1; } } return out; }
   let lastFire = -999, sample = 0;
   function frame() {
@@ -87,6 +101,7 @@
         SF.me = a.x;
         let lo = -1, tp = H; for (let i = Math.max(0, (c.x >> 1) - 20); i < Math.min(256, (c.x >> 1) + 20); i++) { if (s.low[i] > lo) lo = s.low[i]; if (s.top[i] >= 0 && s.top[i] < tp) tp = s.top[i]; }
         SF.op = { x: c.x, low: lo, top: tp, f: SF.f, w: c.w };
+      } else if (fight && bodyEye(s)) { /* 影が取れない面：体で見た */
       } else if (fight && l1 >= 170 && l2 >= 170 && SF.f - (SF.lastLearn || 0) > 20) { SF.lastLearn = SF.f; learnShadow(); }
       if (SF.me !== null && SF.op && SF.f - SF.op.f < 10 && SF.q.length === 0 && l1 > 0 && l2 > 0) {
         const a = SF.decide({ me: SF.me, op: SF.op, dist: Math.abs(SF.op.x - SF.me), right: SF.op.x > SF.me, life: SF.life, f: SF.f, lastFire }, SF.board);
