@@ -10,7 +10,8 @@ package main
 //   - 失敗したら、その手で止まる（前の手は済んでいる）。E（最後の一押し）もそこで止まり、押すのはカオル
 //   - 同時に 2 つ流さない。STOP で途中でも止まる（stop.go）。手ごとに TIMELINE に残る
 //   - 置き場所は PC の中（devkit\hands\recipes。中身に個人の情報が入りうるので repo には入れない）。前の版は recipes\history に残す
-// まだやらないこと（あとで）：iPhone の手・前の手の結果を次の手に渡す・WATCH（見張り）・記録から自動で台本を作る（操作研究）
+// 連動の手（iPhone・iCloud）と、前の手の結果を次の手に渡す save は recipe_link.go（8 番。2026-11-29）
+// まだやらないこと（あとで）：WATCH（見張り）・記録から自動で台本を作る（操作研究）
 
 import (
 	"context"
@@ -30,6 +31,7 @@ type recipeStep struct {
 	Args map[string]any `json:"args"`
 	Note string         `json:"note,omitempty"` // この手で何をするか（ふつうの言葉）
 	Show bool           `json:"show,omitempty"` // この手の返事を全部返す（既定は最後の手だけ）
+	Save string         `json:"save,omitempty"` // この手の返事（文字）を覚えて、あとの手の {{名前}} に入れる（recipe_link.go）
 }
 
 type recipe struct {
@@ -62,6 +64,7 @@ var recipeTools = map[string]bool{
 	"browser_tabs": true, "browser_read": true, "browser_do": true, "browser_js": true,
 	"pc_powershell": true, "pc_try": true, "pc_files": true, "pc_ui": true, "pc_ui_do": true, "pc_keys": true,
 	"pc_open": true, "pc_windows": true, "pc_status": true, "pc_disk": true, "pc_processes": true, "pc_apps": true, "pc_problems": true,
+	"iphone": true, "icloud": true, // 連動の手（recipe_link.go）
 }
 
 func recipeDir() string        { return filepath.Join(handsUserDir(), "recipes") }
@@ -98,7 +101,13 @@ func saveRecipeFile(r *recipe) error {
 // checkRecipeStep：保存するとき・流すときに、使えない手を止める
 func checkRecipeStep(i int, st recipeStep) error {
 	if !recipeTools[st.Tool] {
-		return fmt.Errorf("%d 手目：%s は台本では使えません（使えるのは読む・ブラウザ・箱・画面の部品の道具。消す・本物で変える・画面を撮る・hands は使えない）", i+1, st.Tool)
+		return fmt.Errorf("%d 手目：%s は台本では使えません（使えるのは読む・ブラウザ・箱・画面の部品の道具と、連動の iphone・icloud。消す・本物で変える・画面を撮る・hands は使えない）", i+1, st.Tool)
+	}
+	if st.Save != "" && !regexp.MustCompile(`^[\p{L}\p{N}_\-]{1,30}$`).MatchString(st.Save) {
+		return fmt.Errorf("%d 手目：save の名前は文字・数字・_・- で 30 文字まで", i+1)
+	}
+	if err := checkLinkStep(i, st); err != nil {
+		return err
 	}
 	if st.Tool == "pc_powershell" {
 		if r, _ := st.Args["real"].(bool); r {
@@ -130,19 +139,19 @@ func (a *Agent) recipeSave(name, about string, params map[string]string, raw jso
 	if len(steps) > recipeMaxSteps {
 		return errText("台本の手は %d まで", recipeMaxSteps)
 	}
-	used := map[string]bool{}
+	saved := map[string]bool{}
 	for i, st := range steps {
 		if err := checkRecipeStep(i, st); err != nil {
 			return errText("%v", err)
 		}
 		b, _ := json.Marshal(st.Args)
 		for _, m := range recipeParamRe.FindAllStringSubmatch(string(b), -1) {
-			used[m[1]] = true
+			if _, ok := params[m[1]]; !ok && !saved[m[1]] {
+				return errText("%d 手目の {{%s}} が params にも、前の手の save にもありません（入れ替える言葉は params に説明を書く。前の手の結果なら、その手に \"save\":\"%s\"）", i+1, m[1], m[1])
+			}
 		}
-	}
-	for p := range used {
-		if _, ok := params[p]; !ok {
-			return errText("手の中の {{%s}} が params にありません（入れ替える言葉と説明を params に書く）", p)
+		if st.Save != "" {
+			saved[st.Save] = true
 		}
 	}
 	r := &recipe{Name: name, About: oneLine(about, 120), Params: params, Steps: steps, Created: time.Now(), Updated: time.Now(), Version: 1}
@@ -258,6 +267,11 @@ func (a *Agent) recipeRun(ctx context.Context, name string, vals map[string]stri
 	ctx, cancel := context.WithTimeout(ctx, recipeMaxTime)
 	defer cancel()
 	start := time.Now()
+	vars := map[string]string{}
+	for k, v := range vals {
+		vars[k] = v
+	}
+	tainted := map[string]bool{} // ブラウザ（ページ）から覚えた値（recipe_link.go の守り）
 	var log, shows []string
 	var last Reply
 	finish := func(ok bool, ng string) {
@@ -276,17 +290,28 @@ func (a *Agent) recipeRun(ctx context.Context, name string, vals map[string]stri
 			finish(false, err.Error())
 			return errText("台本「%s」：%v", name, err)
 		}
-		args := fillParams(st.Args, vals)
+		args := fillParams(st.Args, vars)
 		raw, _ := json.Marshal(args)
 		t0 := time.Now()
-		rep := a.call(ctx, st.Tool, raw)
+		var rep Reply
+		am, _ := args.(map[string]any)
+		switch {
+		case usesTainted(st.Args, tainted) && webTaintOK(st, am) != nil:
+			rep = errText("%v", webTaintOK(st, am))
+		case st.Tool == "iphone" || st.Tool == "icloud":
+			rep = a.callLinkStep(ctx, st, am, start)
+		default:
+			rep = a.call(ctx, st.Tool, raw)
+		}
 		d := time.Since(t0)
 		res := "ok"
 		if rep.IsError {
 			res = "NG: " + strings.SplitN(rep.Text, "\n", 2)[0]
 		}
-		a.st.Audit(st.Tool, "（台本 "+name+" の "+fmt.Sprint(i+1)+" 手目）"+string(raw), res, d)
-		recordCall(st.Tool, raw, rep, d)
+		a.st.Audit(st.Tool, "（台本 "+name+" の "+fmt.Sprint(i+1)+" 手目）"+clip(string(raw), 2000), res, d)
+		if st.Tool != "iphone" { // iPhone の手は iPhone の拡張機能が TIMELINE に書く
+			recordCall(st.Tool, raw, rep, d)
+		}
 		label := st.Note
 		if label == "" {
 			label = st.Tool
@@ -313,6 +338,10 @@ func (a *Agent) recipeRun(ctx context.Context, name string, vals map[string]stri
 			return Reply{Text: out, IsError: true, Lane: rep.Lane, What: rep.What}
 		}
 		log = append(log, fmt.Sprintf("%d. %s（%.1f 秒）", i+1, label, d.Seconds()))
+		if st.Save != "" {
+			vars[st.Save] = clip(strings.TrimSpace(rep.Text), 4000)
+			tainted[st.Save] = strings.HasPrefix(st.Tool, "browser_")
+		}
 		if st.Show {
 			shows = append(shows, fmt.Sprintf("—— %d 手目（%s）の返事 ——\n%s", i+1, label, clip(rep.Text, 3000)))
 		}

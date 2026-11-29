@@ -216,7 +216,13 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
   - 失敗した手で止まる（前の手は済んでいる）。E（最後の一押し）もそこで止まる。止まった所は台本に残る
   - 同時に 2 つは流さない。STOP で途中でも止まる。1 回 120 秒まで（リモートの道具は 140 秒で切れるため）
   - 置き場所は PC の中（`devkit\hands\recipes`。個人の情報が入りうるので repo には入れない）
-- まだ無いもの（あとで）：iPhone の手・前の手の結果を次の手に渡す・WATCH（見張り）・記録から自動で台本を作る・似た台本を道具が自動で添える（操作研究）
+- **連動の手（8 番。pc-73〜・iPhone の拡張機能 mcp-29〜）**：PC と iPhone をまたぐ台本（LINK-DESIGN.md の 2・3）
+  - `{"tool":"iphone","args":{"tool":"iphone_app","args":{…}}}`：iPhone の道具を 1 つ。iPhone の拡張機能の連動の口（127.0.0.1・合言葉は `devkit\iphone-mcp\link.json`。箱からは見えない）に頼む。iPhone のスイッチ・TIMELINE はあちらの決まりのまま（台本では iPhone の許可の窓も出さない）。使えるのはアプリ・クリップボード・押す・打つ・待つ・読む・アラート・steps・ログ・バックアップ（入れ替え・位置・ページの JavaScript・ファイルを書く・画面の画像は無し）。押す文字が最後の一押し（送信・購入・ログインなど）なら E で止まる
+  - `{"tool":"icloud","args":{"action":"put","name":"a.py","text":"…"}}`・`{"action":"get","name":"out.txt","wait":20}`：iCloud Drive の Pythonista の中の `claude-hands` フォルダ（Claude の作業場。カオルのファイルには触らない）に文字のファイルを置く・読む。get の wait はこの台本を流してから変わったものを待つ。片道 5 秒ほど（2026-11-29）。置いた台本は iPhone で `pythonista3://claude-hands/a.py?action=run&root=icloud`（CALL）。置くのは PC が「操作も可」のときだけ
+  - `"save":"名前"`：その手の返事（文字・4000 字まで）を、あとの手の `{{名前}}` に入れる（前の手の結果を次の手に渡す）
+  - 守り：ページ（browser_ の手）から覚えた値は、iPhone では `iphone_app` で http(s) の URL を開くことにしか使えない（打つ・押す・アプリの URL で台本を動かす・iCloud に書く、には使わない。LINK-DESIGN.md の守りの 1）。PC のスイッチがオフなら連動の手も動かない
+  - iPhone は USB でつないでいるときだけ（Wi-Fi ではつながらない。2026-11-29）
+- まだ無いもの（あとで）：WATCH（見張り）・COMPARE（PC と iPhone の画面を並べる）・記録から自動で台本を作る・似た台本を道具が自動で添える（操作研究）
 
 ## 取り置き（2026-11-27 から）
 

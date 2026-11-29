@@ -43,7 +43,7 @@ func TestRecipeSaveRules(t *testing.T) {
 		{[]map[string]any{{"tool": "pc_screenshot", "args": map[string]any{}}}, "台本では使えません"},
 		{[]map[string]any{{"tool": "pc_powershell", "args": map[string]any{"script": "x", "real": true}}}, "real"},
 		{[]map[string]any{{"tool": "pc_try", "args": map[string]any{"action": "offer"}}}, "run・show だけ"},
-		{[]map[string]any{{"tool": "pc_files", "args": map[string]any{"path": "{{dir}}"}}}, "params にありません"},
+		{[]map[string]any{{"tool": "pc_files", "args": map[string]any{"path": "{{dir}}"}}}, "params にも"},
 	}
 	for _, c := range bad {
 		r := handsCall(a, map[string]any{"action": "save", "name": "x", "about": "試し", "steps": c.steps})
