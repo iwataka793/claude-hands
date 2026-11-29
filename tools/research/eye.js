@@ -1,6 +1,8 @@
 // 汎用の目（画像の目）v2（2026-11-29）。RESEARCH-DESIGN の 13
 // v2：⑥ 確信度・最後に見えたコマ・見えている／隠れている ⑦ 画面のずれ（帯ごと・奥と手前で速さが違っても）を測って背景もずらす
 //     ② 隠れている間も位置を見積もって覚え、出てきたら同じ番号で拾う ③ 何コマ先の位置の予測（横はまっすぐ・縦は放物線）
+// v3（11-30）：ByteTrack 風の追いかけ（byte）。小さいかたまりは見失った物の続きにだけ使う・見失った名前付きの物を色のしるしで拾い直す（遠くへ動いても・出直しても同じ番号）
+//     名前付きの物と同じかたまりでは、同じ色の切れはしと残像を外す（違う色の物＝重なった飛び道具は残す）・切れはしは背景を覚えるのを止めない
 // 入力：RGBA の絵（ImageData か {data,width,height}）。ゲームのプログラムは読まない（画面の絵だけ）
 // 出力：画面の地図 EYE.map = { f, ms, tracks:[物], bars:[ゲージ], fg }
 //   物：{ id, name, x, y, w, h, bottom, vx, vy, air, size, age, sig }  ゲージ：{ id, name, value(0〜1), len, max }
@@ -28,6 +30,14 @@
       minSig: 0.2,        // しるしの重なりがこれより低いものは、同じ物と見なさない（⑥）
       minConf: 0.3,       // 確信度がこれより低い物は「見えている」と言わない
       staticF: 30,        // かたまりの中身がこのコマ数まったく変わらなければ背景（残像）として外す。0 で外さない
+      byte: true,         // ByteTrack 風の追いかけ（11-30 採用。false で前の追いかけ）：小さいかたまりは見失った物にだけ当てる・新しい物は birthF コマ続いてから・見失った名前付きの物を色のしるしで拾い直す
+      lowCells: 2,        // byte：この数以上 minCells 未満のかたまりを「弱い手がかり」として残す
+      birthF: 1,          // byte：新しい物を地図に出すまでのコマ数（2 にしても切れはしはほぼ減らず、飛び道具が 1 コマ遅れるので 1）
+      reidSim: 0.6,       // byte：見失った名前付きの物と、新しいかたまりのしるしがこれ以上似ていれば同じ物として拾い直す
+      ttlNamed: 600,      // byte：名前付きの物を見えなくなってから覚えておくコマ数
+      weakUnk: 0.5,       // byte：中身の中で背景を覚えていないセルがこの割合を超えたら「自信の低い手がかり」（名前付きの物と一緒のかたまりでは外す・背景を覚えるのを止めない）
+      warmF: 120,         // byte：始まってこのコマまでは、自信の低い手がかりの決まりを使わない
+      shareSim: 0.3,      // byte：1 つのかたまりを分け合える物どうしの、しるしの似かたの上限
     }, opt || {});
     let W = 0, H = 0, gw = 0, gh = 0, bg, bgOk, stable, last, fg, lab;
     let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null;
@@ -121,13 +131,13 @@
         for (let k = 0; k < gw * gh; k++) { if (dist(last[k], bg[k]) > o.diff) bgOk[k] = 0; fg[k] = stable[k] < 2 ? 1 : 0; }
       }
       // ③ かたまり
-      lab.fill(0); const blobs = []; const stack = [];
+      lab.fill(0); const blobs = [], lows = []; const stack = [];
       for (let k = 0; k < gw * gh; k++) {
         if (!fg[k] || lab[k]) continue;
-        const id = blobs.length + 1; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0, sx = 0, sy = 0; const hist = new Map();
+        const id = blobs.length + lows.length + 1; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0, sx = 0, sy = 0, unk = 0; const hist = new Map();
         stack.push(k); lab[k] = id;
         while (stack.length) {
-          const p = stack.pop(), px = p % gw, py = (p / gw) | 0; n++; sx += px; sy += py;
+          const p = stack.pop(), px = p % gw, py = (p / gw) | 0; n++; sx += px; sy += py; if (!bgOk[p]) unk++;
           if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
           const qc = q4(last[p]); hist.set(qc, (hist.get(qc) || 0) + 1);
           if (px > 0 && fg[p - 1] && !lab[p - 1]) { lab[p - 1] = id; stack.push(p - 1); }
@@ -135,13 +145,15 @@
           if (py > 0 && fg[p - gw] && !lab[p - gw]) { lab[p - gw] = id; stack.push(p - gw); }
           if (py < gh - 1 && fg[p + gw] && !lab[p + gw]) { lab[p + gw] = id; stack.push(p + gw); }
         }
-        if (n < o.minCells) continue;
+        if (n < o.minCells) { if (o.byte && n >= o.lowCells) lows.push({ id, n, x0, y0, x1, y1, cx: sx / n, cy: sy / n, sig: [...hist].sort((a, b) => b[1] - a[1]).slice(0, 8) }); continue; }
         if (o.staticF) { // 残像：中身の 9 割以上が staticF コマ変わらない → 背景として覚えて、物にしない
           let st = 0; for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const q = gy * gw + gx; if (lab[q] === id && stable[q] >= o.staticF) st++; }
           if (st >= n * 0.9) { for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const q = gy * gw + gx; if (lab[q] === id) { bg[q] = last[q]; bgOk[q] = 1; fg[q] = 0; } } continue; }
         }
-        blobs.push({ id, n, x0, y0, x1, y1, cx: sx / n, cy: sy / n, sig: [...hist].sort((a, b) => b[1] - a[1]).slice(0, 8) });
+        const bl = { id, n, x0, y0, x1, y1, cx: sx / n, cy: sy / n, sig: [...hist].sort((a, b) => b[1] - a[1]).slice(0, 8), weak: o.byte && f > o.warmF && unk > n * o.weakUnk, unkHi: unk > n * o.weakUnk }; // weak：背景を覚えていない所が多い（自信の低い手がかり）
+        blobs.push(bl);
       }
+      if (E.debugBlobs) E.debugBlobs(blobs, lows, f, { bgOk, gw });
       // ④ 追う：近くて色が似た物から順に対応づける。1 つのかたまりに 2 つの物が入ったら、しるしの色の位置で分ける
       const C = o.cell, used = new Set(), pairs = [];
       for (const t of tracks) for (const b of blobs) {
@@ -154,18 +166,38 @@
       pairs.sort((a, b) => a[0] - b[0]);
       const tUsed = new Set(), bTracks = new Map();
       for (const [, t, b] of pairs) { if (tUsed.has(t)) continue; tUsed.add(t); if (!bTracks.has(b)) bTracks.set(b, []); bTracks.get(b).push(t); }
-      for (const [b, ts] of bTracks) {
+      for (const [b, ts0] of bTracks) {
         used.add(b);
-        if (ts.length === 1) { upd(ts[0], b.x0, b.y0, b.x1, b.y1, b.cx, b.cy, b.n, b.sig); continue; }
+        let ts = ts0;
+        const named = o.byte ? ts.filter(t => t.name) : [];
+        if (named.length && ts.length > named.length) { // 名前付きの物がいるかたまりでは、名前の無い物のうち、名前付きの物と色が似たもの（体の切れはし）は分け合えない。
+          // 違う色の物（体に重なった飛び道具など）は残る。外れた物はこのコマ当たらなかった扱い
+          const keep = ts.filter(t => t.name || named.every(k => sigSim(t.ref || t.sig, k.ref || k.sig) < o.shareSim));
+          for (const t of ts0) if (!keep.includes(t)) tUsed.delete(t);
+          ts = keep;
+        }
+        if (ts.length === 1) { upd(ts[0], b.x0, b.y0, b.x1, b.y1, b.cx, b.cy, b.n, b.sig); ts[0].weakF = b.unkHi ? (ts[0].weakF || 0) + 1 : 0; continue; }
         for (const t of ts) { // しるしの色に合うセルだけで、その物の位置を出す
-          const keys = new Set(t.sig.slice(0, 4).map(a => a[0])); let n = 0, sx = 0, sy = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-          for (let gy = b.y0; gy <= b.y1; gy++) for (let gx = b.x0; gx <= b.x1; gx++) { const k = gy * gw + gx; if (lab[k] === b.id && keys.has(q4(last[k]))) { n++; sx += gx; sy += gy; if (gx < x0) x0 = gx; if (gx > x1) x1 = gx; if (gy < y0) y0 = gy; if (gy > y1) y1 = gy; } }
+          const keys = new Set(t.sig.slice(0, 4).map(a => a[0])); let n = 0, sx = 0, sy = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, unk = 0;
+          for (let gy = b.y0; gy <= b.y1; gy++) for (let gx = b.x0; gx <= b.x1; gx++) { const k = gy * gw + gx; if (lab[k] === b.id && keys.has(q4(last[k]))) { n++; sx += gx; sy += gy; if (!bgOk[k]) unk++; if (gx < x0) x0 = gx; if (gx > x1) x1 = gx; if (gy < y0) y0 = gy; if (gy > y1) y1 = gy; } }
+          if (named.length && !t.name && f > o.warmF && unk > n * o.weakUnk) { tUsed.delete(t); continue; } // 名前付きの物と一緒のかたまりで、名前の無い物の中身が背景を覚えていない所ばかり（残像）なら外す
           if (n >= 2) upd(t, x0, y0, x1, y1, sx / n, sy / n, n, null); else t.miss++;
+        }
+      }
+      if (o.byte) { // 2 段目：まだ当たっていない物に、弱い手がかり（小さいかたまり）を当てる（線が切れないように）
+        const lp = [];
+        for (const t of tracks) { if (tUsed.has(t) || t.age < 3) continue; for (const b of lows) { const dd = Math.hypot(b.cx * C - (t.x + t.vx), b.cy * C - (t.y + t.vy)); if (dd > o.maxJump / 2 + (t.w || 0) / 2) continue; const ss = sigSim(t.ref || t.sig, b.sig); if (ss < o.minSig) continue; lp.push([dd / o.maxJump - ss, t, b]); } }
+        lp.sort((a, b) => a[0] - b[0]); const lUsed = new Set();
+        for (const [, t, b] of lp) { if (tUsed.has(t) || lUsed.has(b)) continue; tUsed.add(t); lUsed.add(b); t.x = b.cx * C; t.y = b.cy * C; t.miss = 0; t.seenF = f; t.conf = t.conf * 0.9 + 0.03; t.age++; } // 位置だけ直す（大きさ・しるしは前のまま）
+        // 3 段目：見失った名前付きの物を、新しいかたまりのしるしで拾い直す（遠くへ動いても・出直しても同じ番号）
+        for (const b of blobs) { if (used.has(b)) continue; let best = null, bs = o.reidSim;
+          for (const t of tracks) { if (!t.name || tUsed.has(t)) continue; const sz = b.n / (t.size || b.n); if (sz < 0.5 || sz > 2) continue; const ss = sigSim(t.ref || t.sig, b.sig); if (ss > bs) { bs = ss; best = t; } }
+          if (best) { used.add(b); tUsed.add(best); best.vx = 0; best.vy = 0; best.ph = []; best.age = Math.max(best.age, 31); upd(best, b.x0, b.y0, b.x1, b.y1, b.cx, b.cy, b.n, b.sig); }
         }
       }
       for (const t of tracks) if (!tUsed.has(t) || t.miss > 0) { if (t.miss > 0 || !tUsed.has(t)) { if (!tUsed.has(t)) t.miss++; t.x += t.vx; t.vx *= 0.995; t.conf *= 0.9; } }
       for (const b of blobs) if (!used.has(b)) { const t = { id: nextId++, name: null, x: b.cx * C, y: b.cy * C, vx: 0, vy: 0, miss: 0, age: 0, sig: b.sig, ref: null, base: null, bh: [], ph: [], conf: 0.5, seenF: f }; upd(t, b.x0, b.y0, b.x1, b.y1, b.cx, b.cy, b.n, b.sig); tracks.push(t); }
-      tracks = tracks.filter(t => t.miss <= o.ttl);
+      tracks = tracks.filter(t => t.miss <= (o.byte && t.name ? o.ttlNamed : o.ttl));
       // 二重の番号をまとめる：枠が大きく重なり、しるしも似ていれば、古い方（名前のある方）に残す
       for (let i = 0; i < tracks.length; i++) for (let j = i + 1; j < tracks.length; j++) {
         const a = tracks[i], b = tracks[j]; if (a.dead || b.dead || a.miss || b.miss) continue;
@@ -176,13 +208,14 @@
       tracks = tracks.filter(t => !t.dead);
       // 物がいる所（少し広げた枠）には、次のコマで背景を覚えない（止まっている人が背景に吸い込まれないように）
       occ.fill(0);
-      for (const t of tracks) { if (t.age < 3 || t.miss > 10) continue; const x0 = Math.max(0, Math.floor((t.x - t.w / 2) / C) - 2), x1 = Math.min(gw - 1, Math.ceil((t.x + t.w / 2) / C) + 2), y0 = Math.max(0, Math.floor((t.bottom - t.h) / C) - 2), y1 = Math.min(gh - 1, Math.ceil(t.bottom / C) + 2); for (let gy = y0; gy <= y1; gy++) occ.fill(1, gy * gw + x0, gy * gw + x1 + 1); }
+      // 名前が無く、ずっと背景を覚えていない所だけでできている物（切れはし）は、背景を覚えるのを止めない（byte）
+      for (const t of tracks) { if (t.age < 3 || t.miss > 10) continue; if (o.byte && !t.name && (t.weakF || 0) > o.stableF) continue; const x0 = Math.max(0, Math.floor((t.x - t.w / 2) / C) - 2), x1 = Math.min(gw - 1, Math.ceil((t.x + t.w / 2) / C) + 2), y0 = Math.max(0, Math.floor((t.bottom - t.h) / C) - 2), y1 = Math.min(gh - 1, Math.ceil(t.bottom / C) + 2); for (let gy = y0; gy <= y1; gy++) occ.fill(1, gy * gw + x0, gy * gw + x1 + 1); }
       // ⑤ 遅い道
       if (f % o.slowEvery === 1) { findBars(d); rebind(); }
       readBars(d);
       const ms = now() - t0;
       perf.n++; perf.sum += ms; perf.last = ms; if (ms > perf.max) perf.max = ms; if (ms > o.budgetMs) perf.over++; perf.hist.push(ms); if (perf.hist.length > 300) perf.hist.shift();
-      E.map = { f, ms, fg: Math.round(fgFrac * 100), tracks: tracks.filter(t => t.miss === 0 && t.conf >= o.minConf).map(out), hidden: tracks.filter(t => t.miss > 0 || t.conf < o.minConf).filter(t => t.name || t.age > 20).map(out), lost: tracks.filter(t => t.miss > 0 && t.name).map(t => t.name), cam: cam.slice(), unsure: tracks.filter(t => t.name && t.conf < 0.5).map(t => t.name), bars: bars.map(b => ({ id: b.id, name: b.name, value: b.max ? b.len / b.max : 0, len: b.len, max: b.max, y: b.y, x0: b.x0, x1: b.x1, color: b.color, changed: b.changed })) };
+      E.map = { f, ms, fg: Math.round(fgFrac * 100), tracks: tracks.filter(t => t.miss === 0 && t.conf >= o.minConf && (!o.byte || t.age >= o.birthF || t.name)).map(out), hidden: tracks.filter(t => t.miss > 0 || t.conf < o.minConf).filter(t => t.name || t.age > 20).map(out), lost: tracks.filter(t => t.miss > 0 && t.name).map(t => t.name), cam: cam.slice(), unsure: tracks.filter(t => t.name && t.conf < 0.5).map(t => t.name), bars: bars.map(b => ({ id: b.id, name: b.name, value: b.max ? b.len / b.max : 0, len: b.len, max: b.max, y: b.y, x0: b.x0, x1: b.x1, color: b.color, changed: b.changed })) };
       return E.map;
     }
     function upd(t, x0, y0, x1, y1, cx, cy, n, sig) {
