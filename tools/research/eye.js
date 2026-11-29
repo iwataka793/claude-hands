@@ -43,6 +43,8 @@
       aliveF: 30,         // alive：このコマ数の中で変わった点を「動いている点」と数える
       aliveFrac: 0.02,    // alive：かたまりの中の動いている点がこの割合（か 2 点）以上なら生きている
       keepAge: 10,        // alive：このコマ数以上追った物の色を守る
+      colorTrack: true,   // 説明で教わった物は、背景の引き算を使わず「その物にだけ多い色」で追う（CamShift の考え。11-30 本物の画面でスクロールのたびに背景がずれて人物が消えた）
+      cMin: 0.25,         // colorTrack：教わったときの色の点の数のこの割合以上が見つかれば「見えている」
     }, opt || {});
     let W = 0, H = 0, gw = 0, gh = 0, bg, bgOk, stable, last, fg, lab;
     let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null, keep = null, ign = null, floorY = null;
@@ -106,6 +108,21 @@
       }
     }
 
+    // 教わった色で探す：前の位置の周り（広め）で色の重心を出し、そこを中心に教わった大きさの 1.2 倍の窓で、色の点の広がり（上下 3% を除く）を枠にする
+    function colorFind(t) {
+      const C = o.cell, mj = o.maxJump, rw = Math.max(t.rw || t.w || 16, 16), rh = Math.max(t.rh || t.h || 16, 16), cm = t.cmap;
+      const cl = (v, m) => Math.max(0, Math.min(m - 1, v));
+      const scan = (x0, x1, y0, y1, keepPts) => { let sw = 0, sx = 0, sy = 0, n = 0; const xs = [], ys = []; for (let gy = cl(Math.floor(y0 / C), gh); gy <= cl(Math.floor(y1 / C), gh); gy++) for (let gx = cl(Math.floor(x0 / C), gw); gx <= cl(Math.floor(x1 / C), gw); gx++) { const k = gy * gw + gx; if (ign[k]) continue; const w = cm.get(q4(last[k])); if (!w) continue; sw += w; sx += w * gx; sy += w * gy; n++; if (keepPts) { xs.push(gx); ys.push(gy); } } return { sw, n, cx: sw ? sx / sw : 0, cy: sw ? sy / sw : 0, xs, ys }; };
+      const px = t.x + (t.vx || 0), pb = t.bottom;
+      const a = scan(px - rw / 2 - mj, px + rw / 2 + mj, pb - rh - mj, pb + mj, false);
+      if (a.n < t.cref * o.cMin) return null;
+      const cx = (a.cx + 0.5) * C, cy = (a.cy + 0.5) * C;
+      const b = scan(cx - rw * 0.6, cx + rw * 0.6, cy - rh * 0.6, cy + rh * 0.6, true);
+      if (b.n < t.cref * o.cMin) return null;
+      const pc = (arr, p) => { const s = arr.slice().sort((u, v) => u - v); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+      return { x0: pc(b.xs, 0.03), x1: pc(b.xs, 0.97), y0: pc(b.ys, 0.03), y1: pc(b.ys, 0.97), cx: b.cx, cy: b.cy, n: b.n };
+    }
+
     function step(img) {
       const t0 = now(); f++;
       if (img.width !== W || img.height !== H) init(img.width, img.height);
@@ -164,8 +181,15 @@
       }
       if (E.debugBlobs) E.debugBlobs(blobs, lows, f, { bgOk, gw });
       // ④ 追う：近くて色が似た物から順に対応づける。1 つのかたまりに 2 つの物が入ったら、しるしの色の位置で分ける
-      const C = o.cell, used = new Set(), pairs = [];
+      const C = o.cell, used = new Set(), pairs = [], cUsed = new Set();
+      if (o.colorTrack) for (const t of tracks) { // 教わった物は色で追う。その枠にほぼ入るかたまりは、その物の一部として使い済みにする（名前の無い写しを作らない）
+        if (!t.cmap) continue;
+        const r = colorFind(t); if (!r) continue;
+        upd(t, r.x0, r.y0, r.x1, r.y1, r.cx, r.cy, r.n, null); t.conf = Math.max(t.conf, Math.min(1, r.n / t.cref)); cUsed.add(t);
+        for (const b of blobs) { const ix = Math.max(0, Math.min(b.x1, r.x1 + 1) - Math.max(b.x0, r.x0 - 1) + 1), iy = Math.max(0, Math.min(b.y1, r.y1 + 1) - Math.max(b.y0, r.y0 - 1) + 1); if (ix * iy >= (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1) * 0.6) used.add(b); }
+      }
       for (const t of tracks) for (const b of blobs) {
+        if (cUsed.has(t) || used.has(b)) continue;
         const bx = b.cx * C, by = b.cy * C, dd = Math.hypot(bx - (t.x + t.vx), by - (t.y + t.vy));
         if (dd > o.maxJump + Math.min(t.w || 0, (b.x1 - b.x0 + 1) * C) / 2 + t.miss * 2) continue; // 許す距離は横幅で（背の高さでは広げない）
         const ss = sigSim(t.ref || t.sig, b.sig);
@@ -173,7 +197,7 @@
         pairs.push([dd / o.maxJump - ss, t, b]);
       }
       pairs.sort((a, b) => a[0] - b[0]);
-      const tUsed = new Set(), bTracks = new Map();
+      const tUsed = new Set(cUsed), bTracks = new Map();
       for (const [, t, b] of pairs) { if (tUsed.has(t)) continue; tUsed.add(t); if (!bTracks.has(b)) bTracks.set(b, []); bTracks.get(b).push(t); }
       for (const [b, ts0] of bTracks) {
         used.add(b);
@@ -304,6 +328,11 @@
     E.brief = b => {
       if (!W) return 'まだ画面を見ていない';
       const out = [], C = o.cell, used = new Set();
+      // 物の色の重み：枠の中での割合 a と、画面の残り（どの枠にも・無視する所にも入らない所）での割合 g から a/(a+g)。その物にだけ多い色ほど 1 に近い
+      const boxes = (b.actors || []).map(a => a.box || (() => { const u = a.id !== undefined ? tracks.find(v => v.id === a.id) : null; return u ? [u.x - u.w / 2, u.bottom - u.h, u.w, u.h] : null; })());
+      const inAny = (gx, gy) => boxes.some(bx => bx && gx * C + C / 2 >= bx[0] && gx * C + C / 2 <= bx[0] + bx[2] && gy * C + C / 2 >= bx[1] && gy * C + C / 2 <= bx[1] + bx[3]);
+      const gH = new Map(); let gT = 0;
+      for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx; if (inAny(gx, gy) || (b.ignore && ign[k])) continue; const q = q4(last[k]); gH.set(q, (gH.get(q) || 0) + 1); gT++; }
       if (b.ignore) { ign.fill(0); for (const [x, y, w, h] of b.ignore) for (let gy = Math.max(0, Math.floor(y / C)); gy <= Math.min(gh - 1, Math.floor((y + h) / C)); gy++) for (let gx = Math.max(0, Math.floor(x / C)); gx <= Math.min(gw - 1, Math.floor((x + w) / C)); gx++) ign[gy * gw + gx] = 1; out.push('無視する所 ' + b.ignore.length); }
       if (b.floor !== undefined) { floorY = b.floor; out.push('床 ' + b.floor); }
       for (const a of b.actors || []) {
@@ -313,13 +342,17 @@
         const inH = new Map(), ring = new Map();
         for (let gy = Math.max(0, gy0 - 3); gy <= Math.min(gh - 1, gy1 + 3); gy++) for (let gx = Math.max(0, gx0 - 3); gx <= Math.min(gw - 1, gx1 + 3); gx++) { const q = q4(last[gy * gw + gx]), inside = gx >= gx0 && gx <= gx1 && gy >= gy0 && gy <= gy1, m = inside ? inH : ring; m.set(q, (m.get(q) || 0) + 1); }
         const sig = [...inH].filter(([q, n]) => n >= 3 && (ring.get(q) || 0) < n / 4).sort((x, y) => y[1] - x[1]).slice(0, 8);
+        let aT = 0; for (const [, n] of inH) aT += n;
+        const cmap = new Map(); let cref = 0;
+        for (const [q, n, w] of [...inH].filter(([, n]) => n >= 3).map(([q, n]) => { const aa = n / aT, gg = (gH.get(q) || 0) / (gT || 1); return [q, n, aa / (aa + gg)]; }).filter(x => x[2] >= 0.5).sort((x, y) => y[1] * y[2] - x[1] * x[2]).slice(0, 12)) { cmap.set(q, w); cref += n; }
         if (!t) { let bo = 0; for (const u of tracks) { if (used.has(u) || u.miss) continue; const ix = Math.max(0, Math.min(u.x + u.w / 2, box[0] + box[2]) - Math.max(u.x - u.w / 2, box[0])), iy = Math.max(0, Math.min(u.bottom, box[1] + box[3]) - Math.max(u.bottom - u.h, box[1])), ov = ix * iy; if (ov < box[2] * box[3] * 0.4 || ov < u.w * u.h * 0.4) continue; if (ov > bo) { bo = ov; t = u; } } } // 枠と大きく重なり、枠よりずっと大きくない物だけ使う（2 人を包む大きな物は使わない）
         if (!t) { t = { id: nextId++, name: null, x: box[0] + box[2] / 2, y: box[1] + box[3] / 2, vx: 0, vy: 0, miss: 0, age: o.keepAge, sig, ref: null, base: null, bh: [], ph: [], conf: 0.6, seenF: f, w: box[2], h: box[3], bottom: box[1] + box[3], size: sig.reduce((s, x) => s + x[1], 0) }; tracks.push(t); }
         for (const u of tracks) if (u.name === a.name && u !== t) u.name = null;
         used.add(t);
+        if (o.colorTrack && cmap.size) { t.cmap = cmap; t.cref = cref; }
         Object.assign(t, { name: a.name, ref: sig.length ? sig : t.sig, live: 1, rw: box[2], rh: box[3], briefed: f, age: Math.max(t.age, o.keepAge), x: box[0] + box[2] / 2, bottom: box[1] + box[3], w: Math.max(t.w, box[2]), h: Math.max(t.h, box[3]) });
         memo.tracks = memo.tracks.filter(r => r.name !== a.name).concat([{ name: a.name, sig: t.ref, size: t.size, near: null }]);
-        out.push(a.name + '＝' + t.id + '（色 ' + sig.length + '）');
+        out.push(a.name + '＝' + t.id + '（色 ' + sig.length + '・追う色 ' + cmap.size + '）');
       }
       return out.join('・');
     };
