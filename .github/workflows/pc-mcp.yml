@@ -68,6 +68,8 @@ jobs:
         run: |
           pip install -q playwright
           python3 ../hands-window/test/try_window.py
+      - name: LIVE の窓の Go の試験（外からの入口など）
+        run: (cd ../hands-window && go mod tidy && go test -count=1 -v .)
       - name: Windows 用にビルド
         run: |
           V="0.1.${{ github.run_number }}+${GITHUB_SHA::7}"

@@ -332,6 +332,7 @@ func (a *App) startup(ctx context.Context) { a.ctx = ctx }
 func (a *App) domReady(ctx context.Context) {
 	winPrepare()
 	go a.loop()
+	go a.remoteLoop() // 外からの入口（remote.go：スマホから見る・止める）
 }
 
 func (a *App) loop() {

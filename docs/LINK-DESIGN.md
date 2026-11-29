@@ -161,7 +161,7 @@ PC・WEB（Chrome）・iPhone を「3 つの手」と呼ぶ。PC と WEB は同�
 - COMPARE：`hands action=compare url=…`（台本の手も）。左 PC の Chrome・右 iPhone の Safari を 1 枚に（pc-75〜）
 - 2 つ動く iPhone の拡張機能：札を持っていない方は持った方に回す（mcp-31〜）
 - WATCH：スイッチの窓に AUTO の段（`devkit\hands\auto.txt`。切り替えるのはカオルだけ・全部オフと STOP で off）。動くのは AUTO が on で、その手のスイッチも入っている間だけ（2026-11-29 カオル）。最初の見張りは「開発に役立つもの」として iPhone のアプリが落ちた記録を PC に写す（iPhone の拡張機能の中・1 分ごと・iPhone を持っているときだけ・見張りのためにはつながない。mcp-32〜・pc-76〜）。見張りは道具の中に決めたものだけで、Claude は足せない（足すのはコードの変更。カオルに聞いてから）
-- まだ：外からの入口
+- 外からの入口（pc-77〜）：iCloud Drive の Pythonista の `claude-hands-remote` に stop.py・status.py（repo の tools/hands-window/remote）。iPhone の Pythonista で動かすと、PC の LIVE の窓が「止める」（全部のスイッチと AUTO をオフ）・「見る」（status.txt にスイッチ・今の作業・最後の動き）に答える。入口でできるのはこの 2 つだけ（入れる・動かすは無い）。PC にネットの口は開けない。30 分より古い頼みは捨てる・入れ直した直後は前の頼みを実行しない。Siri から呼ぶなら、カオルがショートカットで「Pythonista の台本を動かす」を作る（まだ）
 
 ## やる順番
 
