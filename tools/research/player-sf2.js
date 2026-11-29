@@ -9,8 +9,8 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 2, on: true, f: 0,
-    board: { fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true },
+    ver: 3, on: true, f: 0,
+    board: { fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 190 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
   // 手：コマ単位の入力の列（[コマ, キー, 押す/離す]）
@@ -38,6 +38,12 @@
     prevBand = band;
     return { mot, white, low, top, moving };
   }
+  function shadows() {
+    const b = SF.board, y0 = b.shY0, h = b.shY1 - b.shY0, d = cx.getImageData(0, y0, 512, h).data, cnt = new Float32Array(256);
+    for (let c = 0; c < 256; c++) for (let y = 0; y < h; y += 2) { const i = (y * 512 + c * 2) * 4; if (Math.abs(d[i] - b.shadow[0]) <= b.shTol && Math.abs(d[i + 1] - b.shadow[1]) <= b.shTol && Math.abs(d[i + 2] - b.shadow[2]) <= b.shTol) cnt[c]++; }
+    return humps(cnt, 1).filter(q => q.e - q.s >= 6).map(q => ({ x: Math.round(q.x * 2), w: (q.e - q.s) * 2, m: q.m }));
+  }
+  SF.shadows = shadows;
   function humps(arr, thr) { const out = []; let s = -1, sum = 0, mass = 0; for (let i = 0; i <= 256; i++) { const v = i < 256 ? arr[i] : 0; if (v >= thr) { if (s < 0) { s = i; sum = 0; mass = 0; } sum += v * i; mass += v; } else if (s >= 0) { if (i - s >= 3) out.push({ s, e: i, x: sum / mass, m: mass }); s = -1; } } return out; }
   let lastFire = -999, sample = 0;
   function frame() {
@@ -50,13 +56,16 @@
     SF.life = [l1, l2]; SF.fight = fight;
     if (SF.f % 2 === 0) {
       const s = see();
-      const wh = humps(s.white, 3);
-      if (wh.length) { const w = wh.sort((a, b) => b.m - a.m)[0]; SF.me = Math.round(w.x * 2); }
-      if (s.moving < 200) {
-        const hs = humps(s.mot, 2).filter(h => SF.me === null || Math.abs(h.x * 2 - SF.me) > 40).sort((a, b) => b.m - a.m);
-        if (hs.length) { const h = hs[0]; let lo = -1, tp = H; for (let i = h.s; i < h.e; i++) { if (s.low[i] > lo) lo = s.low[i]; if (s.top[i] >= 0 && s.top[i] < tp) tp = s.top[i]; } SF.op = { x: Math.round(h.x * 2), low: lo, top: tp, f: SF.f }; }
-      }
-      // 判断
+      // 影（足もとの決まった色）で 2 人の位置。動き（コマの差）で相手が跳んでいるか
+      const sh = shadows();
+      if (sh.length >= 2) {
+        sh.sort((a, b) => a.x - b.x);
+        let a = sh[0], c = sh[sh.length - 1];
+        if (SF.me !== null && Math.abs(c.x - SF.me) < Math.abs(a.x - SF.me)) [a, c] = [c, a];
+        SF.me = a.x;
+        let lo = -1, tp = H; for (let i = Math.max(0, (c.x >> 1) - 20); i < Math.min(256, (c.x >> 1) + 20); i++) { if (s.low[i] > lo) lo = s.low[i]; if (s.top[i] >= 0 && s.top[i] < tp) tp = s.top[i]; }
+        SF.op = { x: c.x, low: lo, top: tp, f: SF.f, w: c.w };
+      } else if (sh.length === 1 && SF.me !== null) { SF.near = SF.f; }
       if (SF.me !== null && SF.op && SF.f - SF.op.f < 10 && SF.q.length === 0 && l1 > 0 && l2 > 0) {
         const a = SF.decide({ me: SF.me, op: SF.op, dist: Math.abs(SF.op.x - SF.me), right: SF.op.x > SF.me, life: SF.life, f: SF.f, lastFire }, SF.board);
         if (a) { SF.act(a, SF.op.x > SF.me); if (a === 'fire') lastFire = SF.f; SF.ev.push([SF.f, a, Math.abs(SF.op.x - SF.me), SF.op.low, l1, l2]); if (SF.ev.length > 300) SF.ev.shift(); }
@@ -79,7 +88,7 @@
     else if (a === 'back') SF.seq([[0, [B], 10]]);
   };
   SF.decide = (s, b) => {
-    const air = s.op.low >= 0 && s.op.low < 190 - b.airRise; // 足もと（動きのいちばん下）が床より上
+    const air = s.op.low >= 0 && s.op.low < b.floor - b.airRise; // 足もと（動きのいちばん下）が床より上
     if (air && s.dist < b.aaRange) return 'dp';
     if (s.dist < b.close) return 'sweep';
     if (s.dist >= b.fireMin && s.f - s.lastFire > b.fireCool) return 'fire';
