@@ -60,6 +60,8 @@ jobs:
           tools = [t["name"] for t in rs[2]["result"]["tools"]]
           print("道具:", tools)
           assert len(tools) == 15, tools
+          mf = [t["name"] for t in json.load(open("manifest.json", encoding="utf-8"))["tools"]]
+          assert sorted(mf) == sorted(tools), ("manifest.json の道具の一覧が、本物の道具と違う", sorted(set(mf) ^ set(tools)))
           st = rs[3]["result"]["content"][0]["text"]
           print(st)
           assert "動いていない" in st

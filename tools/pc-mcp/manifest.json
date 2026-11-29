@@ -26,20 +26,8 @@
       "description": "スイッチ・許可・最近の記録"
     },
     {
-      "name": "pc_disk",
-      "description": "容量を調べる"
-    },
-    {
-      "name": "pc_problems",
-      "description": "不具合の記録を集める"
-    },
-    {
-      "name": "pc_processes",
-      "description": "動いているプログラム"
-    },
-    {
-      "name": "pc_apps",
-      "description": "入っているアプリ・起動時に動くもの"
+      "name": "pc_check",
+      "description": "調べる：容量・動いているプログラム・入っているアプリ・不具合の記録"
     },
     {
       "name": "pc_files",
@@ -50,28 +38,16 @@
       "description": "画面を撮る"
     },
     {
-      "name": "pc_windows",
-      "description": "開いている窓"
-    },
-    {
       "name": "pc_ui",
-      "description": "窓の中の部品"
+      "description": "窓の中の部品・開いている窓の一覧を見る"
     },
     {
       "name": "pc_powershell",
       "description": "PowerShell を実行（変える台本は箱の中で）"
     },
     {
-      "name": "pc_open",
-      "description": "開く"
-    },
-    {
-      "name": "pc_ui_do",
-      "description": "部品を押す・入れる"
-    },
-    {
-      "name": "pc_keys",
-      "description": "キーボードで打つ"
+      "name": "pc_do",
+      "description": "画面を動かす：部品を押す・文字を入れる・キーを打つ・開く"
     },
     {
       "name": "pc_trash",
@@ -80,6 +56,10 @@
     {
       "name": "pc_try",
       "description": "箱で試す（Claude の作業場）"
+    },
+    {
+      "name": "hands",
+      "description": "作業のまとまり・記録・台本（RECIPE）・PC と iPhone を並べる"
     },
     {
       "name": "browser_tabs",

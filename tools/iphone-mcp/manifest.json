@@ -55,6 +55,10 @@
       "description": "画面を動かす（押す・文字で押す・なぞる・打つ・ボタン・確認の窓・スクロール・アプリ。1 手でも並べても）"
     },
     {
+      "name": "iphone_wait",
+      "description": "文字が出るまで（消えるまで）待つ"
+    },
+    {
       "name": "iphone_app",
       "description": "アプリを前に出す・終わらせる"
     },
