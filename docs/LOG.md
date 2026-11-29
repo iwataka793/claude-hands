@@ -2,6 +2,26 @@
 
 新しいものが上。
 
+## 2026-11-29 夕の区切り（次のセッションへの引き継ぎ）：次は操作研究（ブラウザの操作を速くする）
+
+**次のセッションの Claude へ**：CLAUDE.md の「最初にやること」のとおり、docs/OPERATIONS.md を全部、この LOG.md の上の方（この区切りから下の 2026-11-29 朝まで）、docs/RESEARCH-DESIGN.md を全部、docs/PC.md の「ブラウザ」「速く使うコツ」「台本」を読んでから始める。
+
+### いまの状態（2026-11-29 17:06）
+
+- 入っている版：PC の拡張機能・常駐役 **pc-83**（0.1.83）、iPhone の拡張機能 **mcp-38**（0.1.38）。入れ直し用（devkit\installers）は pc-71 のまま（必要になったら入れ替える）
+- 道具は **30 個**（PC 15：pc_status・pc_files・pc_check・pc_ui・pc_do・pc_powershell・pc_screenshot・pc_trash・pc_try・hands・browser_tabs・browser_read・browser_do・browser_js・browser_screenshot／iPhone 15：iphone_status・iphone_info・iphone_do・iphone_elements・iphone_screenshot・iphone_app・iphone_wait・iphone_clipboard・iphone_files・iphone_backup・iphone_logs・iphone_web・iphone_location・iphone_devkit・iphone_lc_install）。前の名前（pc_ui_do・pc_keys・iphone_tap など）は台本の中だけで使える
+- 道具は会話では「あとで読み込む」形で来る：最初に ToolSearch で `select:` に名前を並べて 1 回で読み込む（名前の頭は `mcp__remote-devices__PC_claude-hands___` と `mcp__remote-devices__iPhone_claude-hands___`）。読み込んだら pc_status・iphone_status でスイッチを見て、カオルに短く伝えてから始める
+- スイッチ：17:01 に PC・iPhone・ブラウザが「操作も可」、AUTO（見張り）が ON。使わない時間 30 分で自動でオフになる。足りないときは道具に why を付けて呼ぶと、カオルの PC に許可の窓が出る（切り替えるのはカオルだけ）
+- CHECK-ALL の A・B は全部済み。残りは C（12/1 18:25〜12/2 06:54 の SideStore の Refresh All）と D（前からの残り）
+- 次の入れ替えで入るもの：hands-protect.ps1 の記録のファイル名の直し（claude-hands-boxtpl.txt）。急がない
+- 入れ替えのときの約束：pc-setup はスイッチをオフに戻すので、カオルへの案内は「TRY の窓 → pc-setup → 拡張機能 2 つ → スイッチの窓で入れ直す（AUTO も）」までを 1 回で書く（今日はこれを書き忘れて 1 往復増えた）。Claude が作った台本・版は、渡す前に箱（ClaudeBox）で落として中身を確かめる（OPERATIONS 2-1）。今日はこれでカオルの確かめを 2 回にできた
+
+### 次にやること：操作研究（OPERATIONS の 20・RESEARCH-DESIGN.md）
+
+- カオル（11-29 17:06）：「次は web 操作の高速化の研究に移行」。最後の目標はブラウザ版のストリートファイター II でベガを倒す（カオルは手本を見せない・キーを教えない）
+- 第 1 歩の候補（RESEARCH-DESIGN の 6・8）：①いまの速さを測る（ふつうのサイトで、往復の数・秒・読む量。OPERATIONS 16 の残り）②同じ会話の中のくり返しを台本にして hands action=run で流す（すでにある）③browser_do を広げる（「〜が出たら」「〜まで繰り返す」「この部品があるか」）④記録（TIMELINE）から台本を自動で作り、最初のブラウザの道具の返事に「似た手順があります」を添える
+- 始める前に「とにかくログ」：いまの browser_* が 1 手で何秒・何文字返すかを、記録で取ってから作る。作る順はカオルと決める（頼まれていない機能は作らない）
+
 ## 2026-11-29 夕 2：入れ替え（pc-81・mcp-36）と、Claude だけでの確かめ
 
 - カオルの 1 回目：TRY の窓 → pc-setup → 拡張機能 2 つ。pc-setup で Sandboxie の設定のパスワードを聞かれ、入れても「NG 箱の設定：Template（パスワードが違うかもしれない）」。ほかの箱の確かめは全部 OK（管理者なしでは書けない・外へ直接つながらない・見せない場所 18 か所は開けない・資格情報は注意のまま）
