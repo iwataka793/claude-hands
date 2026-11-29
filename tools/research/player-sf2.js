@@ -11,7 +11,7 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 11, on: true, f: 0,
+    ver: 12, on: true, f: 0,
     board: { approachV: 0.6, tipMin: 120, pokeMin: 90, pokeMax: 170, walkP: 0.08, comboP: 0.15, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 70, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238, sigFloorY: 395, sigAir: 45 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
@@ -84,7 +84,7 @@
     const d = cx.getImageData(0, 200, 512, 196).data, cnt = (x0, x1) => { const m = new Map(); for (let y = 0; y < 196; y += 2) for (let x = x0; x < x1; x += 2) { const k = qk(d, (y * 512 + x) * 4); m.set(k, (m.get(k) || 0) + 1); } return m; };
     const op = cnt(285, 380), me = cnt(110, 205), bg1 = cnt(0, 80), bg2 = cnt(440, 512), mid = cnt(215, 275);
     const sig = [...op].filter(([k, n]) => n >= 6 && !me.has(k) && !bg1.has(k) && !bg2.has(k) && (mid.get(k) || 0) < n / 4).sort((a, b) => b[1] - a[1]).slice(0, 10).map(a => a[0]);
-    if (sig.length >= 2) { SF.sig = new Set(sig); SF.sigAt = SF.f; }
+    if (sig.length >= 2) { SF.sig = new Set(sig); SF.sigAt = SF.f; const e = sigEye(); SF.sigBase = e ? e.lowY : null; }
     return sig.length;
   }
   SF.learnSig = learnSig;
@@ -121,7 +121,7 @@
         let me = null;
         if (sh.length >= 2) { sh.sort((a, b) => Math.abs(b.x - se.x) - Math.abs(a.x - se.x)); me = sh[0].x; }
         else if (bodyEye(s)) me = SF.me;
-        if (me !== null) { SF.me = me; SF.op = { x: se.x, low: se.lowY < SF.board.sigFloorY - SF.board.sigAir ? 0 : SF.board.floor, top: se.topY, f: SF.f, sig: true, lowY: se.lowY }; }
+        if (me !== null) { SF.me = me; SF.op = { x: se.x, low: (SF.sigBase != null && se.lowY < SF.sigBase - SF.board.sigAir) ? 0 : SF.board.floor, top: se.topY, f: SF.f, sig: true, lowY: se.lowY }; }
       } else if (sh.length >= 2) {
         sh.sort((a, b) => a.x - b.x);
         let a = sh[0], c = sh[sh.length - 1];
