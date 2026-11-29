@@ -156,8 +156,8 @@ func stepsFinal(steps []map[string]any) string {
 				t, _ = st["text"].(string)
 			}
 		}
-		if w := finalWord(t); w != "" {
-			return t + "」（" + w
+		if finalWord(t) != "" {
+			return t
 		}
 	}
 	return ""

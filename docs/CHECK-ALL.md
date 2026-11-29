@@ -5,19 +5,19 @@
 
 ## A. 次の入れ替え（pc-77・mcp-32。TRY の窓で待っている）のあとすぐ
 
-1. この会話から iPhone の道具が使える（もう 1 つの iPhone の拡張機能が iPhone を持っていても、そちらへ回る）
-2. COMPARE：`hands action=compare url=…` を 1 つのサイトで（左 PC・右 iPhone の 1 枚）
+（済 11-29）1. この会話から iPhone の道具が使える（もう 1 つの iPhone の拡張機能が iPhone を持っていても、そちらへ回る）
+（済 11-29）2. COMPARE：`hands action=compare url=…` を 1 つのサイトで（左 PC・右 iPhone の 1 枚）
 3. AUTO（見張り）：カオルがスイッチの窓で ON → TIMELINE に「見張りを始めた（今ある分は見たことにした）」。アプリを 1 つ落とせるなら、写されるか
 4. スマホの Pythonista で `claude-hands-remote/status.py`（様子）→ `stop.py`（全部止まる・AUTO も OFF。いちばん最後）
-5. 台本：iCloud が空のファイルを先に届けても、待って中身を読む（iphone-roundtrip を流し直す）
-6. 台本に CredRead と書くと、箱でも許可が要る（pc-70 の直し。まだ実機で見ていない）
+（済 11-29）5. 台本：iCloud が空のファイルを先に届けても、待って中身を読む（iphone-roundtrip を流し直す）
+（済 11-29）6. 台本に CredRead と書くと、箱でも許可が要る（pc-70 の直し。まだ実機で見ていない）
 7. iPhone のバックアップ：作っている最中を「キャンセル」「作成中」で見分ける（mcp-28。1 日より古くなったときに ensure で）
 
 ## B. stage/offline-1 を main に入れたあと（PC・スマホが無い間に作った分）
 
 8. TRY の［本物に入れる］の照らし合わせ：ふつうに入る。食い違ったときに「違ったところ」が返事と記録に出る（09:53 の 1 回だけの誤判定の原因を、次に起きたときに残す）
-10a. 道具が 30 個になった（PC 10・ブラウザ 5・iPhone 15）：前の会話を知らない Claude で「迷わず使えるか」（LINK-DESIGN.md の決まり）。iphone_do の 1 手・何手か・最後の一押しで止まる・alert の read が見るだけで使える／pc_do（click・keys・open）・pc_ui の what=windows・pc_check の 4 つ／前の名前で書いた台本（iphone-roundtrip など）がそのまま流れる
-9. WDA がトンネルの口だけで待つ：`iphone_status` の「WDA の待つ口」が「トンネルの口だけ（fd…::1）」になり、ふつうに押せる。Wi-Fi から届かない（PC から iPhone の Wi-Fi の住所の 8100 番に届かないことを、WDA が動いている間に確かめる。11-27 と同じやり方）。トンネルで答えないときは前のやり方に戻ったことが status に出る
+（済 11-29）10a. 道具が 30 個になった（PC 10・ブラウザ 5・iPhone 15）：前の会話を知らない Claude で「迷わず使えるか」（LINK-DESIGN.md の決まり）。iphone_do の 1 手・何手か・最後の一押しで止まる・alert の read が見るだけで使える／pc_do（click・keys・open）・pc_ui の what=windows・pc_check の 4 つ／前の名前で書いた台本（iphone-roundtrip など）がそのまま流れる
+（済 11-29）9. WDA がトンネルの口だけで待つ：`iphone_status` の「WDA の待つ口」が「トンネルの口だけ（fd…::1）」になり、ふつうに押せる。Wi-Fi から届かない（PC から iPhone の Wi-Fi の住所の 8100 番に届かないことを、WDA が動いている間に確かめる。11-27 と同じやり方）。トンネルで答えないときは前のやり方に戻ったことが status に出る
 
 ## C. 日にちが決まっているもの
 

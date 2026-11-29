@@ -34,6 +34,17 @@ func remoteSeenFile() string { return filepath.Join(handsDir(), "status", "remot
 
 // remoteLoop：頼みを見張る（この窓が動いている間ずっと。スイッチがオフでも「止める」「見る」は受ける）
 func (a *App) remoteLoop() {
+	// 起きたときに、今ある頼みを見たことにしておく（はじめて見る頼みを実行しない決まりは「入れ直した直後に前の頼みを実行しない」ため。
+	// 2026-11-29：控えが無いまま最初に来た status を捨ててしまった → 起きたときに控えを作り、そのあとに来た頼みは答える）
+	if _, ok := readSeen(); !ok {
+		seen := map[string]time.Time{}
+		for kind, f := range map[string]string{"stop": "stop.txt", "status": "status-request.txt"} {
+			if fi, err := os.Stat(filepath.Join(remoteDir(), f)); err == nil {
+				seen[kind] = fi.ModTime()
+			}
+		}
+		writeSeen(seen)
+	}
 	for {
 		a.remoteOnce(time.Now())
 		time.Sleep(remoteEvery)

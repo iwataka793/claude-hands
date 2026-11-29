@@ -80,7 +80,15 @@ try {
       $d = @()
       if (((Q GlobalSettings EditAdminOnly) -join '') -ne 'y') { $d += 'EditAdminOnly' }
       foreach ($k in $set.Keys) { if (((Q $box $k) -join '') -ne $set[$k]) { $d += $k } }
-      if (((Q $box Template) -join '|') -ne ($tpl -join '|')) { $d += 'Template' }
+      # Template は並びを見ない。決まりのものが全部あること。ほかに足されたもの（Sandboxie が足したなど）は名前を出し、
+      # 中身を開く（Open… で始まるもの）か読む・止めるを外すもの（Disable…・…Access）だけ違いに数える（2026-11-29：一覧が 1 文字でも違うと NG になり、
+      # 正しいパスワードでも「パスワードが違うかもしれない」と出ていた）
+      $now = @(Q $box Template)
+      $miss = @($tpl | Where-Object { $now -notcontains $_ })
+      $extra = @($now | Where-Object { $_ -and ($tpl -notcontains $_) })
+      $risky = @($extra | Where-Object { $_ -match '^(Open|Disable)|Access' })
+      if ($miss.Count -or $risky.Count) { $d += "Template（足りない：$($miss -join '・')／開く種類の足し：$($risky -join '・')）" }
+      $script:tplExtra = @($extra | Where-Object { $risky -notcontains $_ })
       if (((Q $box ClosedFilePath) -join '|') -ne ($closed -join '|')) { $d += 'ClosedFilePath' }
       if (((Q $box NetworkAccess) -join '|') -ne ($net -join '|')) { $d += 'NetworkAccess' }
       if (((Q GlobalSettings NetworkEnableWFP) -join '') -ne 'y') { $d += 'NetworkEnableWFP' }
@@ -101,7 +109,7 @@ try {
       W set, GlobalSettings, NetworkEnableWFP, y
       W set, GlobalSettings, EditAdminOnly, y
     }
-    $script:pw = $null
+    $script:pw = $null; $script:asked = $false; $script:tplExtra = @()
     $diff = @(BoxDiff)
     if (-not $diff.Count) {
       "OK 箱：$box は決まりどおり（書かなかった）"
@@ -111,14 +119,23 @@ try {
       if ($diff2.Count) {
         # 断られた：設定のパスワードがある。カオルに 1 回だけ聞く（画面に出さない）
         Write-Host "箱の設定を直します（違うところ：$($diff -join '、')）。"
+        $script:asked = $true
         $sec = Read-Host -AsSecureString 'Sandboxie の設定のパスワードを貼って Enter（iCloud パスワードの「Sandboxie 設定（PC）」）'
         $script:pw = [Runtime.InteropServices.Marshal]::PtrToStringUni([Runtime.InteropServices.Marshal]::SecureStringToGlobalAllocUnicode($sec))
         ApplyBox
         $script:pw = $null
         $diff2 = @(BoxDiff)
       }
-      if ($diff2.Count) { "NG 箱の設定：$($diff2 -join '、')（パスワードが違うかもしれない）" } else { "OK 箱：$box（ネットは中継だけ・見せない場所 $($closed.Count) か所・管理者なし）を書いた" }
+      if ($diff2.Count) {
+        # パスワードを入れて書いても、何も変わらなかったか（パスワード違い）・一部だけ戻ったか（Sandboxie が変えている）を分けて言う
+        if ($script:asked -and (($diff2 -join '|') -eq ($diff -join '|'))) { "NG 箱の設定：$($diff2 -join '、')（書けなかった。パスワードが違うかもしれない）" }
+        else { "NG 箱の設定：$($diff2 -join '、')（書いても戻った。Sandboxie の側で変わっている。Claude に見せる）" }
+      } else { "OK 箱：$box（ネットは中継だけ・見せない場所 $($closed.Count) か所・管理者なし）を書いた" }
     }
+    if ($script:tplExtra.Count) { "注意 箱の Template に決まり以外のもの：$($script:tplExtra -join '・')（Sandboxie が足したもの。開く種類ではないので、そのまま）" }
+    # Claude があとで読めるように、箱の設定の確かめを残す（Sandboxie の設定ファイルは Claude からは読めない決まりのため。パスワードは書かない）
+    @("時刻 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "決まりと違ったところ：$($diff -join '、')", "Template（いま）：$(@(Q $box Template) -join '・')",
+      "Template（決まり）：$($tpl -join '・')") | Set-Content -Encoding UTF8 (Join-Path $env:TEMP 'claude-hands-protect.txt')
     # 箱から通してよいサイトの一覧（無いときだけ作る。変えるのはカオル：管理者でメモ帳を開いて直す。Claude は読むだけ）
     $allow = "$H\net-allow.txt"
     if (-not (Test-Path -LiteralPath $allow)) {
