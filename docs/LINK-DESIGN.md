@@ -160,7 +160,7 @@ PC・WEB（Chrome）・iPhone を「3 つの手」と呼ぶ。PC と WEB は同�
 - SEND：文字は save → iphone_clipboard、ファイルは icloud put → iPhone の台本。CALL：icloud put した Pythonista の台本を iphone_app url で動かし、結果を icloud get で受ける。ショートカットは iphone_app url（shortcuts://）
 - COMPARE：`hands action=compare url=…`（台本の手も）。左 PC の Chrome・右 iPhone の Safari を 1 枚に（pc-75〜）
 - 2 つ動く iPhone の拡張機能：札を持っていない方は持った方に回す（mcp-31〜）
-- WATCH：スイッチの窓に AUTO の段（`devkit\hands\auto.txt`。切り替えるのはカオルだけ・全部オフと STOP で off）。動くのは AUTO が on で、その手のスイッチも入っている間だけ（2026-11-29 カオル）。最初の見張りは「開発に役立つもの」として iPhone のアプリが落ちた記録を PC に写す（iPhone の拡張機能の中・1 分ごと・iPhone を持っているときだけ・見張りのためにはつながない。mcp-31〜）。見張りは道具の中に決めたものだけで、Claude は足せない（足すのはコードの変更。カオルに聞いてから）
+- WATCH：スイッチの窓に AUTO の段（`devkit\hands\auto.txt`。切り替えるのはカオルだけ・全部オフと STOP で off）。動くのは AUTO が on で、その手のスイッチも入っている間だけ（2026-11-29 カオル）。最初の見張りは「開発に役立つもの」として iPhone のアプリが落ちた記録を PC に写す（iPhone の拡張機能の中・1 分ごと・iPhone を持っているときだけ・見張りのためにはつながない。mcp-32〜・pc-76〜）。見張りは道具の中に決めたものだけで、Claude は足せない（足すのはコードの変更。カオルに聞いてから）
 - まだ：外からの入口
 
 ## やる順番
