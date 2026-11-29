@@ -134,8 +134,11 @@ try {
     }
     if ($script:tplExtra.Count) { "注意 箱の Template に決まり以外のもの：$($script:tplExtra -join '・')（Sandboxie が足したもの。開く種類ではないので、そのまま）" }
     # Claude があとで読めるように、箱の設定の確かめを残す（Sandboxie の設定ファイルは Claude からは読めない決まりのため。パスワードは書かない）
-    @("時刻 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "決まりと違ったところ：$($diff -join '、')", "Template（いま）：$(@(Q $box Template) -join '・')",
-      "Template（決まり）：$($tpl -join '・')") | Set-Content -Encoding UTF8 (Join-Path $env:TEMP 'claude-hands-protect.txt')
+    # （2026-11-29 直し：前は claude-hands-protect.txt に書いて、この台本の記録（Start-Transcript）と同じ名前でぶつかり、後ろの確かめが飛んだ）
+    try {
+      @("時刻 $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')", "決まりと違ったところ：$($diff -join '、')", "Template（いま）：$(@(Q $box Template) -join '・')",
+        "Template（決まり）：$($tpl -join '・')") | Set-Content -Encoding UTF8 (Join-Path $env:TEMP 'claude-hands-boxtpl.txt')
+    } catch { "注意 箱の設定の記録を書けなかった：$($_.Exception.Message)" }
     # 箱から通してよいサイトの一覧（無いときだけ作る。変えるのはカオル：管理者でメモ帳を開いて直す。Claude は読むだけ）
     $allow = "$H\net-allow.txt"
     if (-not (Test-Path -LiteralPath $allow)) {
