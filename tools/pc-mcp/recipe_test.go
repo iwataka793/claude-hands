@@ -125,3 +125,38 @@ func TestFillParams(t *testing.T) {
 		t.Errorf("%s", b)
 	}
 }
+
+// まとめた道具の名前の読み替え（台本用）
+func TestPCAlias(t *testing.T) {
+	cases := []struct {
+		tool string
+		args map[string]any
+		want string
+		gone string
+	}{
+		{"pc_do", map[string]any{"action": "keys", "text": "a"}, "pc_keys", "action"},
+		{"pc_do", map[string]any{"action": "open", "target": "notepad"}, "pc_open", "action"},
+		{"pc_do", map[string]any{"action": "click", "target": "OK"}, "pc_ui_do", ""},
+		{"pc_ui", map[string]any{"what": "windows", "all": true}, "pc_windows", "what"},
+		{"pc_ui", map[string]any{"window": "x"}, "pc_ui", "what"},
+		{"pc_check", map[string]any{"what": "apps", "max": 5.0}, "pc_apps", "what"},
+		{"pc_check", map[string]any{"what": "processes"}, "pc_processes", "what"},
+		{"pc_check", map[string]any{"what": "problems"}, "pc_problems", "what"},
+		{"pc_check", map[string]any{}, "pc_disk", "what"},
+		{"pc_files", map[string]any{"path": "x"}, "pc_files", ""},
+	}
+	for _, c := range cases {
+		got, a := pcAlias(c.tool, c.args)
+		if got != c.want {
+			t.Errorf("%s %v → %s（ほしい %s）", c.tool, c.args, got, c.want)
+		}
+		if c.gone != "" {
+			if _, ok := a[c.gone]; ok && c.want != "pc_ui_do" {
+				t.Errorf("%s：%s が残った", c.want, c.gone)
+			}
+		}
+	}
+	if _, a := pcAlias("pc_do", map[string]any{"action": "click"}); a["action"] != "click" {
+		t.Error("pc_ui_do の action を消した")
+	}
+}

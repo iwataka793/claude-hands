@@ -194,18 +194,9 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | iphone_elements | 見るだけ〜 | 画面の部品を「種類 「文字」 中心(x,y)」で |
 | iphone_info | 見るだけ〜 | 中の様子：summary（既定）/ processes / apps / crashes。WDA なし |
 | iphone_files（list / read / pull） | 見るだけ〜 | アプリの中のファイル（省略で LiveContainer）、`app=media` で写真などのフォルダ。pull は PC の `devkit\iphone-mcp\files` へ |
-| iphone_alert（read） | 見るだけ〜 | ポップアップの文とボタンを読む |
 | iphone_wait | 見るだけ〜 | 文字が出るまで（`gone` なら消えるまで）待つ |
-| iphone_tap | 操作も可 | (x, y) をタップ。`count=2` でダブルタップ、`hold` で長押し。WDA の単位（390x844） |
-| iphone_swipe | 操作も可 | スワイプ |
-| iphone_tap_text | 操作も可 | 文字で部品を探して押す（例「実行」）。`partial` で一部一致 |
-| iphone_type | 操作も可 | 文字を打つ。`field` で欄を指定、`clear` で消してから、`enter` で改行 |
-| iphone_button | 操作も可 | home / volumeup / volumedown / lock / unlock / hide_keyboard / notifications / control_center / back |
-| iphone_pinch | 操作も可 | 拡大・縮小（`scale`） |
-| iphone_alert（accept / dismiss） | 操作も可 | ポップアップのボタンを押す（`button` で文字を選ぶ） |
-| iphone_scroll_to | 操作も可 | 文字が出るまでスクロール。端で止まる。`tap` で押す |
+| iphone_do | 操作も可（alert の read・wait・sleep だけなら見るだけ〜） | 画面を動かす手を `steps` に 1 つ以上（2026-11-29 に前の 9 つの道具をまとめた。前の名前は台本・回した頼みで 1 版だけ読み替える）。手：tap・tap_text・swipe・type・button・pinch・alert・scroll_to・app・wait・sleep。1 手なら前と同じく画面が変わったときだけ画面を付ける。最後の一押し（送信など）を押す手は E で止まる。前の道具ごとの中身：`alert（read）`：ポップアップの文とボタンを読む／`tap`：(x, y) をタップ。`count=2` でダブルタップ、`hold` で長押し。WDA の単位（390x844）／`swipe`：スワイプ／`tap_text`：文字で部品を探して押す（例「実行」）。`partial` で一部一致／`type`：文字を打つ。`field` で欄を指定、`clear` で消してから、`enter` で改行／`button`：home / volumeup / volumedown / lock / unlock / hide_keyboard / notifications / control_center / back／`pinch`：拡大・縮小（`scale`）／`alert（accept / dismiss）`：ポップアップのボタンを押す（`button` で文字を選ぶ）／`scroll_to`：文字が出るまでスクロール。端で止まる。`tap` で押す／`steps`：上の操作を並べて 1 回で行う。失敗したらそこで止めてその時の画面を返す |
 | iphone_app | 操作も可 | activate / launch / terminate / state / url。`bundle` はホーム画面の名前（標準アプリは日本語名）か bundle id。省略時 LiveContainer |
-| iphone_steps | 操作も可 | 上の操作を並べて 1 回で行う。失敗したらそこで止めてその時の画面を返す |
 | iphone_backup | 操作も可 | iCloud バックアップ（下の「バックアップ」）。read：最後の時刻を読む／ensure：1 日より古いときだけ「今すぐバックアップを作成」を押して確かめる（mcp-26〜） |
 | iphone_files（write / push） | 操作も可 | アプリの中にファイルを書く・置く（テストのデータ・設定） |
 | iphone_clipboard | 操作も可 | クリップボードを読む・入れる（パスワードが入っていることがあるので、読むのは要るときだけ） |

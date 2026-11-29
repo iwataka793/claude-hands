@@ -87,7 +87,7 @@ PC・WEB（Chrome）・iPhone を「3 つの手」と呼ぶ。PC と WEB は同�
   - 見張りは hands_watch 1 つ
 - 今の道具の棚卸しの候補：iPhone の細かい操作（タップ・文字でタップ・スワイプ・ピンチ・スクロール・文字を打つ・ボタン・確認の窓・待つ・まとめて動かす）を 1 つの iphone_do に（browser_do と同じ形。browser_do はうまく動いている）。PC の画面の操作（部品を押す・キーを押す・開く・窓）を 1 つの pc_do に
 - まとめすぎると 1 つの道具の使い方が複雑になり、かえって使い間違える。まとめるたびに、前の会話を知らない Claude で「迷わず使えるか」を試して確かめる。迷うならまとめない
-- **案（2026-11-29。まだ作らない。カオルが見て決める）**：今は 44 個（PC 16・ブラウザ 5・iPhone 23）→ **30 個**
+- **2026-11-29 カオル「道具 30 個」で作った（stage/offline-1。mcp-33・pc-78〜の見込み）**：44 個（PC 16・ブラウザ 5・iPhone 23）→ **30 個**（PC 10・ブラウザ 5・iPhone 15）。常駐役の中の名前（pc_ui_do・pc_keys・pc_open・pc_windows・pc_disk など）は変えず、Claude に見せる名前だけをまとめた（守り・道・記録は前と同じ）。前の名前で書いた台本は読み替える（iPhone は iPhone の拡張機能が、PC は常駐役の台本が）。表は下のまま
   | まとめるもの | 今 | 案 | 減る |
   | --- | --- | --- | --- |
   | iPhone の細かい操作 | iphone_tap・tap_text・swipe・pinch・type・button・alert・scroll_to・steps（9） | **iphone_do**（browser_do と同じ形の手の並び。1 手だけでも使える。alert の read は iphone_do の read 手で） | 8 |

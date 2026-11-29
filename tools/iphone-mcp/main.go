@@ -256,9 +256,9 @@ type appIn struct {
 
 type stepsIn struct {
 	whyArg
-	Steps []map[string]any `json:"steps" jsonschema:"上から順に行う操作。1 つは {\"do\": 種類, ...引数}。種類と引数は同じ名前の道具と同じ：tap{x,y,count,hold} / swipe{from_x,from_y,to_x,to_y,duration} / tap_text{text,index,partial,count,hold} / type{text,field,partial,clear,enter} / button{name} / pinch{scale} / alert{action,button} / wait{text,partial,gone,seconds} / scroll_to{text,partial,direction,max,tap} / app{action,bundle,url} / sleep{seconds}"`
+	Steps []map[string]any `json:"steps" jsonschema:"上から順に行う手（1 つでもよい）。1 つは {\"do\": 種類, ...引数}：tap{x,y,count,hold} / swipe{from_x,from_y,to_x,to_y,duration} / tap_text{text,index,partial,count,hold} / type{text,field,partial,clear,enter} / button{name} / pinch{scale} / alert{action,button} / wait{text,partial,gone,seconds} / scroll_to{text,partial,direction,max,tap} / app{action,bundle,url} / sleep{seconds}"`
 	Pause float64          `json:"pause,omitempty" jsonschema:"操作と操作のあいだに待つ秒数（既定 0.3）"`
-	Show  string           `json:"show,omitempty" jsonschema:"最後の画面を付けるか：always（既定）／changed／never"`
+	Show  string           `json:"show,omitempty" jsonschema:"最後の画面を付けるか：1 手なら changed（既定。変わったときだけ）、2 手以上なら always（既定）／never"`
 	Log   string           `json:"log,omitempty" jsonschema:"始めてから出たログのうち、この正規表現に合う行も返す"`
 }
 
@@ -392,79 +392,6 @@ func (a *app) register(s *mcp.Server) {
 			return text(fmt.Sprintf("部品 %d 個のうち：\n%s", total, out)), nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_tap", Description: "画面の (x, y) をタップする。count=2 でダブルタップ、hold で長押し。操作のあと、画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。画面が変わったら縮めた画面も付く（show で変えられる）。操作も可のときだけ"},
-		func(ctx context.Context, req *mcp.CallToolRequest, in tapIn) (*mcp.CallToolResult, any, error) {
-			if r := a.gate(ModeOperate); r != nil {
-				return r, nil, nil
-			}
-			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opTap(ctx, in.X, in.Y, in.Count, in.Hold) }), nil, nil
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_swipe", Description: "画面をスワイプ（ドラッグ）する。操作のあと、画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。画面が変わったら縮めた画面も付く（show で変えられる）。操作も可のときだけ"},
-		func(ctx context.Context, req *mcp.CallToolRequest, in swipeIn) (*mcp.CallToolResult, any, error) {
-			if r := a.gate(ModeOperate); r != nil {
-				return r, nil, nil
-			}
-			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opSwipe(ctx, in.FromX, in.FromY, in.ToX, in.ToY, in.Duration) }), nil, nil
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_tap_text", Description: "画面の部品を文字で探して押す（例：LiveContainer の「実行」）。count=2 でダブルタップ、hold で長押し。操作のあと、画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。画面が変わったら縮めた画面も付く（show で変えられる）。操作も可のときだけ"},
-		func(ctx context.Context, req *mcp.CallToolRequest, in tapTextIn) (*mcp.CallToolResult, any, error) {
-			if r := a.gate(ModeOperate); r != nil {
-				return r, nil, nil
-			}
-			if w := finalWord(in.Text); w != "" { // E：戻せない操作の最後のボタン
-				return fail("E（戻せない操作の最後の一押し）：iPhone の「%s」は Claude は押しません（「%s」）。ここまで進めた画面をカオルに見せて、押すのはカオル", in.Text, w), nil, nil
-			}
-			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) {
-				return a.opTapText(ctx, in.Text, in.Index, in.Partial, in.Count, in.Hold)
-			}), nil, nil
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_type", Description: "文字を打つ。field で入力欄を指定するとその欄を押してから打つ（clear で消してから、enter で最後に改行）。操作のあと、画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。画面が変わったら縮めた画面も付く（show で変えられる）。操作も可のときだけ"},
-		func(ctx context.Context, req *mcp.CallToolRequest, in typeIn) (*mcp.CallToolResult, any, error) {
-			if r := a.gate(ModeOperate); r != nil {
-				return r, nil, nil
-			}
-			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) {
-				return a.opType(ctx, in.Text, in.Field, in.Partial, in.Clear, in.Enter)
-			}), nil, nil
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_button", Description: "ボタンや決まった動き：home（ホームに戻る）/ volumeup / volumedown / lock / unlock（パスコードが要るときは外せない）/ hide_keyboard / notifications / control_center / back。操作のあと、画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。画面が変わったら縮めた画面も付く（show で変えられる）。操作も可のときだけ"},
-		func(ctx context.Context, req *mcp.CallToolRequest, in buttonIn) (*mcp.CallToolResult, any, error) {
-			if r := a.gate(ModeOperate); r != nil {
-				return r, nil, nil
-			}
-			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opButton(ctx, in.Name) }), nil, nil
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_pinch", Description: "前のアプリの画面をピンチで拡大・縮小する。操作のあと、画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。画面が変わったら縮めた画面も付く（show で変えられる）。操作も可のときだけ"},
-		func(ctx context.Context, req *mcp.CallToolRequest, in pinchIn) (*mcp.CallToolResult, any, error) {
-			if r := a.gate(ModeOperate); r != nil {
-				return r, nil, nil
-			}
-			return a.act(ctx, afterOpts{Show: in.Show}, func() (string, error) { return a.opPinch(ctx, in.Scale, in.Velocity) }), nil, nil
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_alert", Description: "ポップアップ（「許可しますか？」など）を読む（read・見るだけで使える）か、ボタンを押す（accept / dismiss・操作も可のときだけ。button で押す文字を選べる）"},
-		func(ctx context.Context, req *mcp.CallToolRequest, in alertIn) (*mcp.CallToolResult, any, error) {
-			if in.Action == "" || in.Action == "read" {
-				if r := a.gate(ModeView); r != nil {
-					return r, nil, nil
-				}
-				m, err := a.opAlert(ctx, "read", "")
-				if err != nil {
-					return fail("%v", err), nil, nil
-				}
-				return text(m), nil, nil
-			}
-			if r := a.gate(ModeOperate); r != nil {
-				return r, nil, nil
-			}
-			return a.act(ctx, afterOpts{Show: in.Show}, func() (string, error) { return a.opAlert(ctx, in.Action, in.Button) }), nil, nil
-		})
-
 	mcp.AddTool(s, &mcp.Tool{Name: "iphone_wait", Description: "画面に文字が出るまで（gone なら消えるまで）待つ。読み込みの終わりを待つのに使う。見るだけで使える"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in waitIn) (*mcp.CallToolResult, any, error) {
 			if r := a.gate(ModeView); r != nil {
@@ -476,16 +403,6 @@ func (a *app) register(s *mcp.Server) {
 				return a.after(ctx, afterOpts{Show: "always", Settle: 0.5}, start, nil, err.Error(), true), nil, nil
 			}
 			return a.after(ctx, afterOpts{Show: in.Show, Settle: 1}, start, nil, m, false), nil, nil
-		})
-
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_scroll_to", Description: "文字が画面に出るまでスクロールする（tap なら見つけて押す）。端まで来たら止まる。操作のあと、画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。画面が変わったら縮めた画面も付く（show で変えられる）。操作も可のときだけ"},
-		func(ctx context.Context, req *mcp.CallToolRequest, in scrollToIn) (*mcp.CallToolResult, any, error) {
-			if r := a.gate(ModeOperate); r != nil {
-				return r, nil, nil
-			}
-			return a.act(ctx, afterOpts{Show: in.Show}, func() (string, error) {
-				return a.opScrollTo(ctx, in.Text, in.Partial, in.Direction, in.Max, in.Tap)
-			}), nil, nil
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "iphone_app", Description: "アプリを前に出す（activate）・起動し直す（launch）・終わらせる（terminate）・様子を見る（state）・URL を開く（url）。bundle はホーム画面の名前か bundle id（省くと LiveContainer）。操作のあと、画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。画面が変わったら縮めた画面も付く（show で変えられる）。操作も可のときだけ"},
@@ -515,10 +432,43 @@ func (a *app) register(s *mcp.Server) {
 			return text(msg), nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_steps", Description: "いくつかの操作を上から順に 1 回で行う（例：アプリを開く → 欄に打つ → ボタンを押す → 文字が出るまで待つ）。途中で失敗したらそこで止め、何番目で何が起きたかと、その時の画面を返す。最後に画面（既定）と、log を指定すれば合うログを返す。操作も可のときだけ"},
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_do", Description: "iPhone の画面を動かす（押す・文字で押す・なぞる・打つ・ボタン・ピンチ・確認の窓・スクロール・アプリ・待つ）。steps に 1 つ以上の手を上から順に：1 手だけでもよい（例 [{\"do\":\"tap_text\",\"text\":\"実行\"}]）。手の種類：tap{x,y,count,hold}／tap_text{text,index,partial,count,hold}／swipe{from_x,from_y,to_x,to_y,duration}／type{text,field,partial,clear,enter}／button{name：home・volumeup・volumedown・lock・unlock・hide_keyboard・notifications・control_center・back}／pinch{scale,velocity}／alert{action：read・accept・dismiss,button}／scroll_to{text,partial,direction,max,tap}／app{action：activate・launch・terminate・state・url,bundle,url}／wait{text,partial,gone,seconds}／sleep{seconds}。途中で失敗したらそこで止め、何番目で何が起きたかと画面を返す。操作のあと画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。送信・購入・ログインなどの最後の一押し（E）は押さない。操作も可のとき（alert の read・wait・sleep だけなら見るだけでも）"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in stepsIn) (*mcp.CallToolResult, any, error) {
-			if r := a.gate(ModeOperate); r != nil {
+			need := ModeView
+			for _, st := range in.Steps {
+				if !viewOnlyStep(st) {
+					need = ModeOperate
+					break
+				}
+			}
+			if r := a.gate(need); r != nil {
 				return r, nil, nil
+			}
+			if w := stepsFinal(in.Steps); w != "" { // E：戻せない操作の最後のボタン
+				return fail("E（戻せない操作の最後の一押し）：iPhone の「%s」は Claude は押しません。ここまで進めた画面をカオルに見せて、押すのはカオル", w), nil, nil
+			}
+			if len(in.Steps) == 1 {
+				// 1 手だけ：前の 1 つずつの道具と同じ（前後の画面を比べて、変わったときだけ画面を付ける）
+				b, _ := json.Marshal(in.Steps[0])
+				var st stepArgs
+				if err := json.Unmarshal(b, &st); err != nil {
+					return fail("手の書き方がおかしい：%v", err), nil, nil
+				}
+				if st.Do == "alert" && (st.Action == "" || st.Action == "read") {
+					m, err := a.opAlert(ctx, "read", "")
+					if err != nil {
+						return fail("%v", err), nil, nil
+					}
+					return text(m), nil, nil
+				}
+				if st.Do == "app" && st.Action == "state" {
+					m, err := a.opApp(ctx, "state", st.Bundle, "")
+					if err != nil {
+						return fail("%v", err), nil, nil
+					}
+					return text(m), nil, nil
+				}
+				return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.runStep(ctx, st) }), nil, nil
 			}
 			return a.runSteps(ctx, in), nil, nil
 		})

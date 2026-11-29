@@ -102,3 +102,33 @@ func TestForward(t *testing.T) {
 		t.Errorf("文：%+v", res.Content[1])
 	}
 }
+
+// 前の名前の読み替え・最後の一押し・見るだけの手
+func TestIPhoneDo(t *testing.T) {
+	tool, args := toDo("iphone_tap_text", map[string]any{"text": "実行", "show": "never", "why": "w"})
+	steps, _ := args["steps"].([]any)
+	if tool != "iphone_do" || len(steps) != 1 || args["show"] != "never" || args["why"] != "w" {
+		t.Fatalf("読み替え：%s %v", tool, args)
+	}
+	if st := steps[0].(map[string]any); st["do"] != "tap_text" || st["text"] != "実行" || st["show"] != nil {
+		t.Errorf("手：%v", st)
+	}
+	if tool, _ := toDo("iphone_steps", map[string]any{"steps": []any{}}); tool != "iphone_do" {
+		t.Errorf("steps の読み替え：%s", tool)
+	}
+	if tool, _ := toDo("iphone_app", nil); tool != "iphone_app" {
+		t.Errorf("読み替えないものまで変えた")
+	}
+	if w := stepsFinal([]map[string]any{{"do": "tap", "x": 1.0}, {"do": "tap_text", "text": "送信"}}); w == "" {
+		t.Error("送信を押す手を見つけられない")
+	}
+	if w := stepsFinal([]map[string]any{{"do": "scroll_to", "text": "購入する", "tap": true}}); w == "" {
+		t.Error("scroll_to で押す最後の一押しを見つけられない")
+	}
+	if w := stepsFinal([]map[string]any{{"do": "tap_text", "text": "設定"}}); w != "" {
+		t.Errorf("ふつうの文字で止めた：%s", w)
+	}
+	if !viewOnlyStep(map[string]any{"do": "alert"}) || viewOnlyStep(map[string]any{"do": "alert", "action": "accept"}) || viewOnlyStep(map[string]any{"do": "tap"}) {
+		t.Error("見るだけの手の見分け")
+	}
+}

@@ -32,9 +32,8 @@ import (
 
 // 台本から使える iPhone の道具
 var linkTools = map[string]bool{
-	"iphone_app": true, "iphone_clipboard": true, "iphone_tap_text": true, "iphone_tap": true, "iphone_swipe": true,
-	"iphone_type": true, "iphone_button": true, "iphone_wait": true, "iphone_scroll_to": true, "iphone_elements": true,
-	"iphone_info": true, "iphone_alert": true, "iphone_steps": true, "iphone_logs": true, "iphone_backup": true,
+	"iphone_app": true, "iphone_clipboard": true, "iphone_do": true, "iphone_wait": true, "iphone_elements": true,
+	"iphone_info": true, "iphone_logs": true, "iphone_backup": true,
 	"iphone_screenshot": true, // COMPARE（PC と iPhone の画面を並べる。常駐役が画像を受け取る）
 }
 
@@ -126,6 +125,7 @@ func startLink(s *mcp.Server, stateDir string) {
 
 // linkCall：台本の 1 手を、ふつうの呼び出しと同じ道で動かす
 func linkCall(ctx context.Context, cs *mcp.ClientSession, q linkReq) linkRes {
+	q.Tool, q.Args = toDo(q.Tool, q.Args) // 前の名前（iphone_tap_text など）で書いた台本も動くように
 	if !q.Forward && !linkTools[q.Tool] {
 		return linkRes{Text: fmt.Sprintf("%s は台本では使えません（使える iPhone の道具：アプリ・クリップボード・押す・打つ・待つ・読む・画面・バックアップなど）", q.Tool)}
 	}

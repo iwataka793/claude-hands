@@ -65,6 +65,7 @@ var recipeTools = map[string]bool{
 	"pc_powershell": true, "pc_try": true, "pc_files": true, "pc_ui": true, "pc_ui_do": true, "pc_keys": true,
 	"pc_open": true, "pc_windows": true, "pc_status": true, "pc_disk": true, "pc_processes": true, "pc_apps": true, "pc_problems": true,
 	"iphone": true, "icloud": true, "compare": true, // 連動の手（recipe_link.go・compare.go）
+	"pc_do": true, "pc_check": true, // まとめた道具の名前（pcAlias で常駐役の中の名前に読み替える）
 }
 
 func recipeDir() string        { return filepath.Join(handsUserDir(), "recipes") }
@@ -301,7 +302,11 @@ func (a *Agent) recipeRun(ctx context.Context, name string, vals map[string]stri
 		case st.Tool == "iphone" || st.Tool == "icloud" || st.Tool == "compare":
 			rep = a.callLinkStep(ctx, st, am, start)
 		default:
-			rep = a.call(ctx, st.Tool, raw)
+			t, am2 := pcAlias(st.Tool, am)
+			if t != st.Tool {
+				raw, _ = json.Marshal(am2)
+			}
+			rep = a.call(ctx, t, raw)
 		}
 		d := time.Since(t0)
 		res := "ok"
@@ -356,4 +361,45 @@ func (a *Agent) recipeRun(ctx context.Context, name string, vals map[string]stri
 		out += "\n\n—— 最後の手の返事 ——\n" + clip(last.Text, 6000)
 	}
 	return Reply{Text: out}
+}
+
+// pcAlias：まとめた道具の名前（pc_do・pc_ui の what=windows・pc_check）を、常駐役の中の名前に読み替える（台本用。MCP の側は mcpserver.go の route）
+func pcAlias(tool string, args map[string]any) (string, map[string]any) {
+	cp := func(drop ...string) map[string]any {
+		out := map[string]any{}
+		for k, v := range args {
+			out[k] = v
+		}
+		for _, d := range drop {
+			delete(out, d)
+		}
+		return out
+	}
+	str := func(k string) string { v, _ := args[k].(string); return strings.ToLower(v) }
+	switch tool {
+	case "pc_do":
+		switch str("action") {
+		case "keys":
+			return "pc_keys", cp("action")
+		case "open":
+			return "pc_open", cp("action")
+		}
+		return "pc_ui_do", args
+	case "pc_ui":
+		if str("what") == "windows" {
+			return "pc_windows", cp("what", "window", "filter", "depth", "max")
+		}
+		return "pc_ui", cp("what")
+	case "pc_check":
+		switch str("what") {
+		case "processes":
+			return "pc_processes", cp("what")
+		case "apps":
+			return "pc_apps", cp("what")
+		case "problems":
+			return "pc_problems", cp("what")
+		}
+		return "pc_disk", cp("what")
+	}
+	return tool, args
 }

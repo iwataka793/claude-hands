@@ -51,16 +51,8 @@
       "description": "画面の部品の一覧"
     },
     {
-      "name": "iphone_tap",
-      "description": "タップ"
-    },
-    {
-      "name": "iphone_swipe",
-      "description": "スワイプ"
-    },
-    {
-      "name": "iphone_tap_text",
-      "description": "文字で部品を探して押す"
+      "name": "iphone_do",
+      "description": "画面を動かす（押す・文字で押す・なぞる・打つ・ボタン・確認の窓・スクロール・アプリ。1 手でも並べても）"
     },
     {
       "name": "iphone_app",

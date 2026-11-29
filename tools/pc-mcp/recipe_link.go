@@ -31,10 +31,12 @@ import (
 )
 
 // 台本から使える iPhone の道具（tools/iphone-mcp/link.go の linkTools と同じ）
+// iphone_tap_text などの前の名前は、iPhone の拡張機能が iphone_do に読み替える（2026-11-29 に道具をまとめた。前の台本のため）
 var recipeIPhoneTools = map[string]bool{
-	"iphone_app": true, "iphone_clipboard": true, "iphone_tap_text": true, "iphone_tap": true, "iphone_swipe": true,
-	"iphone_type": true, "iphone_button": true, "iphone_wait": true, "iphone_scroll_to": true, "iphone_elements": true,
-	"iphone_info": true, "iphone_alert": true, "iphone_steps": true, "iphone_logs": true, "iphone_backup": true,
+	"iphone_app": true, "iphone_clipboard": true, "iphone_do": true, "iphone_wait": true, "iphone_elements": true,
+	"iphone_info": true, "iphone_logs": true, "iphone_backup": true,
+	"iphone_tap_text": true, "iphone_tap": true, "iphone_swipe": true, "iphone_type": true, "iphone_button": true,
+	"iphone_scroll_to": true, "iphone_alert": true, "iphone_steps": true,
 }
 
 var (
@@ -101,7 +103,12 @@ func iphoneFinal(tool string, args map[string]any) string {
 	case "iphone_alert":
 		s, _ := args["button"].(string)
 		return finalWord(s)
-	case "iphone_steps":
+	case "iphone_scroll_to":
+		if tap, _ := args["tap"].(bool); tap {
+			s, _ := args["text"].(string)
+			return finalWord(s)
+		}
+	case "iphone_steps", "iphone_do":
 		steps, _ := args["steps"].([]any)
 		for _, x := range steps {
 			m, _ := x.(map[string]any)
@@ -113,6 +120,10 @@ func iphoneFinal(tool string, args map[string]any) string {
 				}
 			case "alert":
 				if w := iphoneFinal("iphone_alert", m); w != "" {
+					return w
+				}
+			case "scroll_to":
+				if w := iphoneFinal("iphone_scroll_to", m); w != "" {
 					return w
 				}
 			}

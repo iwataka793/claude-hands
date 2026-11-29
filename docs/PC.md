@@ -79,18 +79,12 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 | 道具 | スイッチ | 中身 |
 | --- | --- | --- |
 | pc_status | いつでも | 常駐役・スイッチ・許可・C の空き（100 GB・50 GB の決まり）・取り置き（件数・大きさ・新しい 3 つ）・毎日の点検（最後の復元ポイント）・OneDrive への最後の写し・最近の記録 8 行 |
-| pc_disk | 見るだけ〜 | ドライブの空き。`path` の中を大きい順（`files` で 50 MB 以上のファイルも）。膨らみやすい場所の大きさ（path を省いたとき） |
-| pc_problems | 見るだけ〜 | イベントログのエラー（`warnings` で警告も）、落ちた・固まったアプリの回数、エラー報告（WER）、クラッシュのダンプ、`reliability` で信頼性モニター。`app` で絞る |
-| pc_processes | 見るだけ〜 | メモリの重い順（同じ名前はまとめる）か、`sort: cpu` で CPU（1 秒測る） |
-| pc_apps | 見るだけ〜 | 入っているアプリ（`sort: size/date`、`store` でストアのアプリも）か、`kind: startup` で起動時に動くもの |
+| pc_check | 見るだけ〜 | 調べもの（2026-11-29 に 4 つをまとめた）：what=disk：ドライブの空き。`path` の中を大きい順（`files` で 50 MB 以上のファイルも）。膨らみやすい場所の大きさ（path を省いたとき）／what=problems：イベントログのエラー（`warnings` で警告も）、落ちた・固まったアプリの回数、エラー報告（WER）、クラッシュのダンプ、`reliability` で信頼性モニター。`app` で絞る／what=processes：メモリの重い順（同じ名前はまとめる）か、`sort: cpu` で CPU（1 秒測る）／what=apps：入っているアプリ（`sort: size/date`、`store` でストアのアプリも）か、`kind: startup` で起動時に動くもの |
 | pc_files | 見るだけ〜 | list（一覧）・read（中身。`head`・`tail`・`pattern` で行を絞る。UTF-8・Shift_JIS・UTF-16 を見分ける）・find（名前の形で探す。`sort: new/big`）・info |
 | pc_screenshot | 見るだけ〜 | 画面全体か窓（`window`）。返事に「画像の座標 → 画面の座標」の換算が付く |
-| pc_windows | 見るだけ〜 | 開いている窓（題名・プログラム・pid・位置。いま前の窓に印） |
-| pc_ui | 見るだけ〜 | 窓の中の部品（種類・名前・id・値・位置）。文書の欄は中身の先頭も出る。`filter` で絞る |
+| pc_ui | 見るだけ〜 | 窓の中の部品（種類・名前・id・値・位置）。文書の欄は中身の先頭も出る。`filter` で絞る。`what=windows` で開いている窓（題名・プログラム・pid・位置。いま前の窓に印）（2026-11-29 に pc_windows をまとめた） |
 | pc_powershell | 見るだけ〜 | 読むだけの台本（Get- / Test- / Measure- / Select- など）は本物の PC でそのまま。**何かを変える台本は既定で箱（ClaudeBox）の中**（pc-61〜。道 B。下の「Claude の命令は最初から箱の中で」）。`real: true` で本物を変える（道 C。許可が要るものを除く）。見るだけでは読む台本だけ |
-| pc_open | 操作も可 | アプリ・ファイル・フォルダ・URL を開く |
-| pc_ui_do | 操作も可 | 部品を名前か id で探して click・set_value・toggle・expand・select など。位置で押す click_xy（`from_image` で画像の座標のまま） |
-| pc_keys | 操作も可 | 打つ（`text`、日本語は `paste: true` が確実）・特別なキー（`keys`：^s・%{F4}・{TAB} など）・`enter`。`window` を前に出せなければ打たない |
+| pc_do | 操作も可 | 画面を動かす（2026-11-29 に 3 つをまとめた）：action=click など：部品を名前か id で探して click・set_value・toggle・expand・select など。位置で押す click_xy（`from_image` で画像の座標のまま）／action=keys：打つ（`text`、日本語は `paste: true` が確実）・特別なキー（`keys`：^s・%{F4}・{TAB} など）・`enter`。`window` を前に出せなければ打たない／action=open（target・args）：アプリ・ファイル・フォルダ・URL を開く |
 | pc_try | 操作も可 | 箱で試す（Claude の作業場。pc-57〜）：ClaudeBox の中でファイル（`path`）か PowerShell の台本（`script`）を動かす。返事に終わりのコード・画面の文字・増えた／変わった（前 → 後）／消えたファイル。続けて run できる。`action`：run（既定。`args`・`seconds` 既定 60 最大 110・`offer`・`lines`）・show・offer（TRY の窓に出す）・discard。本物に入れるのは TRY の窓（カオル）だけ（下の「箱で試す」） |
 | hands | 見るだけ〜（undo・save は操作も可） | 作業のまとまり：start・done（DONE の報告）・log（TIMELINE）・undo（まとめて戻す）。下の「作業のまとまり」。**台本（RECIPE）**：recipes・recipe・save・run（下の「台本」） |
 | pc_trash | 操作も可 | 消す（完全には消さない）：**取り置き**（30 日）に写して中身が合うのを確かめてから、元を消す（ごみ箱は通さない。2026-11-28 から。C を 2 回使わないため）。取り置きに入らない大きいもの・C の空きが少ないときは止まる → カオルに聞いてから `recycle: true`（ごみ箱だけ）。消す前にカオルに確かめる決まり（下の「取り置き」） |
@@ -263,6 +257,12 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - 箱の中の設定（包みの台本 wrap.ps1 が毎回入れる。箱の中だけ）：HTTP(S)_PROXY・PowerShell の既定の中継・Internet Settings の中継
 - 記録：`devkit\hands\try\net.log`（通した・止めた）。pc_try の返事に「この回に中継が通したサイト・止めたもの」が出る
 - pc-setup.bat の最後（box-check.ps1）が、箱から直接 example.com・1.1.1.1 につながらないことを毎回確かめる
+- **一覧にないサイトが要るとき（2026-11-29 カオル「決まりは適切に調整して」で Claude が決めた）**：
+  1. 一覧のサイト（GitHub・PyPI・npm・Go・PowerShell Gallery）から取るものは、箱の中でそのまま（今までどおり）
+  2. 一覧にないサイトから**ファイルを 1 つ取るだけ**なら、箱のネットは広げない：Claude 用の Chrome（browser_ の道具）で devkit\downloads に落とす（落とす前に名前・出どころ・大きさをカオルに言って許可をもらう＝前からの決まり）→ pc_try で Defender を通して箱で試す（箱の中はネットなしでも動くものだけ）
+  3. 試しの中で**外とやりとりし続けるもの**（ログイン・アカウント・送る・買う・知らないサイトへ何度もつなぐ）は、箱では試さない。何をしたいかをカオルに言って相談する
+  4. 同じサイトが 2 回以上要ったら、一覧に足す案（サイトの名前・何に使うか・どの台本で要ったか）を Claude が出す。足すのはカオル（管理者のメモ帳で net-allow.txt）。Claude からは一覧を変えられない（今までどおり）
+  5. 箱の中で中継が止めたサイトは pc_try の返事に出る（「止めたもの」）。それを見て 2〜4 のどれにするかを決める
 - **画面を持つ道具**（2026-11-28 に試しの HTA で確かめた）：pc_try の返事に「箱の中の窓」（題名に [#]）が出る。文書（.hta・.html・.xlsx など）は包みの台本が窓を開くだけにする（PowerShell は文書を中継の形で動かせない。.hta は mshta.exe、.txt・.log・.csv は notepad.exe を名指し）
   - **pc_ui は箱の中の窓の中身が見えない**：外から読めたのは題名の帯と最小化・閉じるだけ（HTML の入力欄・ボタンは出ない）。→ **pc_screenshot で見て、pc_ui_do の click_xy（from_image）で押す**
   - **打つのは pc_keys の text（キーを打つ）で届いた。paste（クリップボードから貼る）は箱の中に届かなかった**（日本語を打つときは要注意）

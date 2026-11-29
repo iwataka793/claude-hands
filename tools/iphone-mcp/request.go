@@ -104,7 +104,7 @@ func askTask() string {
 var iphoneAction = map[string]string{
 	"iphone_screenshot": "iPhone の画面を撮る", "iphone_elements": "iPhone の画面の部品を読む", "iphone_info": "iPhone の中の様子を見る",
 	"iphone_logs": "iPhone のログを読む", "iphone_files": "iPhone のアプリのファイルを読む・置く", "iphone_clipboard": "iPhone のクリップボードを読む・書く",
-	"iphone_tap": "iPhone の画面を押す", "iphone_tap_text": "iPhone の画面の文字を押す", "iphone_type": "iPhone で文字を打つ",
+	"iphone_do": "iPhone の画面を動かす", "iphone_tap": "iPhone の画面を押す", "iphone_tap_text": "iPhone の画面の文字を押す", "iphone_type": "iPhone で文字を打つ",
 	"iphone_swipe": "iPhone の画面をなぞる", "iphone_steps": "iPhone をまとめて操作する", "iphone_app": "iPhone のアプリを開く・閉じる",
 	"iphone_scroll_to": "iPhone の画面をスクロールする", "iphone_button": "iPhone のボタン（ホーム・音量など）を押す",
 	"iphone_alert": "iPhone の確認の窓に答える", "iphone_web": "iPhone でページを開く", "iphone_location": "iPhone の位置を仮に変える",

@@ -1,6 +1,8 @@
 package main
 
-// iphone_steps：いくつかの操作を 1 回の呼び出しで順に行う。
+// iphone_do：iPhone の画面を動かす手を 1 回の呼び出しで順に行う（1 手でもよい）。
+// 2026-11-29 に、前の 1 つずつの道具（iphone_tap・tap_text・swipe・type・button・pinch・alert・scroll_to・steps）を
+// この 1 つにまとめた（道具の数を 44 → 30。docs/LINK-DESIGN.md の「道具の数」。カオル「道具 30 個」）。
 
 import (
 	"context"
@@ -124,4 +126,68 @@ func joinLines(lines []string, last string) string {
 		out += l + "\n"
 	}
 	return out + last
+}
+
+// viewOnlyStep：見るだけで使える手（確かめの窓を読む・待つ・休む）
+func viewOnlyStep(st map[string]any) bool {
+	do, _ := st["do"].(string)
+	act, _ := st["action"].(string)
+	switch do {
+	case "wait", "sleep":
+		return true
+	case "alert":
+		return act == "" || act == "read"
+	}
+	return false
+}
+
+// stepsFinal：手の中に、最後の一押し（送信・購入など）を押す手があればその文字
+func stepsFinal(steps []map[string]any) string {
+	for _, st := range steps {
+		do, _ := st["do"].(string)
+		var t string
+		switch do {
+		case "tap_text":
+			t, _ = st["text"].(string)
+		case "alert":
+			t, _ = st["button"].(string)
+		case "scroll_to":
+			if tap, _ := st["tap"].(bool); tap {
+				t, _ = st["text"].(string)
+			}
+		}
+		if w := finalWord(t); w != "" {
+			return t + "」（" + w
+		}
+	}
+	return ""
+}
+
+// oldStepTools：前の 1 つずつの道具の名前 → iphone_do の手の種類（台本・回した頼みの読み替え。1 版だけ）
+var oldStepTools = map[string]string{
+	"iphone_tap": "tap", "iphone_tap_text": "tap_text", "iphone_swipe": "swipe", "iphone_type": "type",
+	"iphone_button": "button", "iphone_pinch": "pinch", "iphone_alert": "alert", "iphone_scroll_to": "scroll_to",
+}
+
+// toDo：前の名前の呼び出しを iphone_do の形にする（台本に前の名前が残っていても動くように）
+func toDo(tool string, args map[string]any) (string, map[string]any) {
+	if tool == "iphone_steps" {
+		return "iphone_do", args
+	}
+	do, ok := oldStepTools[tool]
+	if !ok {
+		return tool, args
+	}
+	step := map[string]any{"do": do}
+	out := map[string]any{}
+	for k, v := range args {
+		switch k {
+		case "show", "log", "why":
+			out[k] = v
+		default:
+			step[k] = v
+		}
+	}
+	out["steps"] = []any{step}
+	return "iphone_do", out
 }

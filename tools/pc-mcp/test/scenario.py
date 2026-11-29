@@ -57,7 +57,18 @@ AGENT_CWD.mkdir(parents=True, exist_ok=True)
 os.chdir(AGENT_CWD)
 
 
+# 2026-11-29 に道具をまとめた（pc_do・pc_ui の what=windows・pc_check）。前の名前で書いた試験は、新しい名前に読み替えて呼ぶ（読み替えそのものも試す）
+ALIAS = {
+    "pc_windows": ("pc_ui", {"what": "windows"}), "pc_ui_do": ("pc_do", {}), "pc_keys": ("pc_do", {"action": "keys"}),
+    "pc_open": ("pc_do", {"action": "open"}), "pc_disk": ("pc_check", {"what": "disk"}), "pc_processes": ("pc_check", {"what": "processes"}),
+    "pc_apps": ("pc_check", {"what": "apps"}), "pc_problems": ("pc_check", {"what": "problems"}),
+}
+
+
 def call(name, args=None, timeout=300):
+    if name in ALIAS:
+        name, extra = ALIAS[name]
+        args = {**(args or {}), **extra}
     msgs = [
         {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}},
         {"jsonrpc": "2.0", "method": "notifications/initialized"},
