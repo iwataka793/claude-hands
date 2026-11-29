@@ -7,6 +7,7 @@
 // v3：番号付きシート（markSheet。物ごとに番号の枠を描き、番号と物の表を返す。名前は nameMark(番号, 名前) で付ける。Set-of-Mark の考え方）
 //     当たったときの原因分け（hits）：自分の体力が減ったら、その前 hitLook コマの記録から「目（見失い・取り違え・飛び道具の見落とし）」か
 //     「手・頭（出している途中・守ったのに・選んだ役）」かを分けて残す。hitSheet(i) でその前後の番号付きシート
+// 見覚え（look.js を先に読み込んだときだけ）：B.look.learn(名前, 絵, x, y, w, h) で覚え、設定の looks:[{ name, region, every, min }] を every コマごとに探す。見つけた所は B.last.seen
 (function (root) {
   const now = () => performance.now();
   function pct(a, p) { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return Math.round(s[Math.floor(s.length * p)] * 100) / 100; }
@@ -14,8 +15,8 @@
     const c = Object.assign({ snapEvery: 15, snaps: 48, idleEvery: 120, budgetEye: 4, budgetBrain: 1, keyTarget: () => document, minConfAct: 0.5, interruptible: ['approach', 'retreat', 'guard', 'poke', 'jab'], commitF: 5, hitLook: 30, hitDrop: 2, hitGap: 30, hitsMax: 50, hitImgs: 20, jumpPx: 60 }, cfg);
     const cv = typeof c.canvas === 'string' ? document.querySelector(c.canvas) : c.canvas;
     const cx = cv.getContext('2d', { willReadFrequently: true });
-    const eye = createEye(c.eye || {}), brain = createBrain(c.brain || {});
-    const B = { eye, brain, cfg: c, on: true, f: 0, q: [], held: {}, rounds: [], round: null, ev: [], snaps: [], perf: { eye: [], brain: [], gap: [], drops: 0, over: 0 }, last: null };
+    const eye = createEye(c.eye || {}), brain = createBrain(c.brain || {}), look = typeof createLook === 'function' ? createLook(c.look || {}) : null;
+    const B = { eye, brain, look, seen: {}, cfg: c, on: true, f: 0, q: [], held: {}, rounds: [], round: null, ev: [], snaps: [], perf: { eye: [], brain: [], gap: [], drops: 0, over: 0 }, last: null };
     // 手：キーの列（[コマ, キー, 押す/離す]）
     const key = (n, down) => { if (!!B.held[n] === down) return; B.held[n] = down; const m = c.keys[n]; if (!m) return; c.keyTarget().dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
     B.seq = steps => { let t = B.f; for (const [dt, keys, hold] of steps) { t += dt; for (const k of keys) { B.q.push([t, k, true]); B.q.push([t + (hold || 3), k, false]); } } B.q.sort((a, b) => a[0] - b[0]); };
@@ -31,7 +32,9 @@
       while (B.q.length && B.q[0][0] <= B.f) { const [, k, d] = B.q.shift(); key(k, d); }
       // 目
       const t0 = now();
-      const map = eye.step(cx.getImageData(0, 0, cv.width, cv.height));
+      const img = cx.getImageData(0, 0, cv.width, cv.height), map = eye.step(img);
+      if (look && c.looks) for (const L of c.looks) if (B.f % (L.every || 1) === 0) { const g = look.find(L.name, img, { region: L.region, min: L.min, frame: B.f }); B.seen[L.name] = g[0] ? Object.assign(g[0], { f: B.f }) : null; }
+      B.img = img;
       const te = now() - t0; B.perf.eye.push(te); if (B.perf.eye.length > 600) B.perf.eye.shift();
       if (c.autoName) c.autoName(B, map); // 名前の付け方（ゲームごと）。Claude が付けた名前はメモから付け直る
       const me = eye.byName('me'), op = eye.byName('opponent'), lb1 = eye.bar('meLife'), lb2 = eye.bar('opLife');
@@ -39,7 +42,7 @@
       const lifeRaw = lb1 && lb2 ? { me: Math.round(lb1.value * 100), op: Math.round(lb2.value * 100) } : null; // 相手を見失っていても体力は読む（当たったかを数えるため）
       const h = { f: B.f, opVis: !!(op && (op.conf === undefined ? 1 : op.conf) >= c.minConfAct), opx: op ? op.x : null, proj: false, chose: null, key: null };
       const life = fight ? { me: Math.round(lb1.value * 100), op: Math.round(lb2.value * 100) } : { me: -1, op: -1 };
-      B.last = { f: B.f, map, me, op, life, fight };
+      B.last = { f: B.f, map, me, op, life, fight, seen: B.seen };
       // 頭
       const t1 = now();
       brain.tick(B.f, life);
