@@ -237,7 +237,7 @@
 
     // ゲージ：上下の帯で、同じ色が長く続く横の線（2 行続けて同じ）を探す
     function findBars(d) {
-      bars = bars.filter(B => B.name || B.changed || f - B.born < 600 || bars.length < 8); // 長さが変わらない候補（空の色の行など）は片付ける
+      bars = bars.filter(B => B.name || ((B.changed || f - B.born < 600 || bars.length < 8) && !(B.lowSince && f - B.lowSince > 60))); // 長さが変わらない候補（空の色の行など）と、短いまま 60 コマたった名前の無い候補（暗い画面の黒い線など）は片付ける（11-30 本物の画面で、残った黒い候補が本物のゲージをふさいでいた）
       for (const [a, b] of o.barBands) {
         for (let y = Math.floor(H * a) + 1; y < Math.floor(H * b) - 2; y += 2) {
           let x = 0;
@@ -245,7 +245,9 @@
             const c = rgb(d, x, y); let e = x + 1; while (e < W && rgb(d, e, y) === c) e++;
             const len = e - x;
             if (len >= o.barMinLen && len < W * 0.95 && rgb(d, x + (len >> 1), y + 2) === c) {
-              if (!bars.some(B => Math.abs(B.y - y) <= 6 && x < B.x1 && e > B.x0)) bars.push({ id: 'b' + (nextBar++), name: null, y, x0: x, x1: e, color: c, len, max: len, born: f, changed: false });
+              const same = bars.find(B => Math.abs(B.y - y) <= 12 && x < B.x1 && e > B.x0 && dist(B.color, c) < 30); // 同じ色で 12 ピクセル以内の重なる行＝同じゲージの別の段
+              if (same) { if (x < same.x0 || e > same.x1) { same.x0 = Math.min(same.x0, x); same.x1 = Math.max(same.x1, e); same.max = Math.max(same.max, same.x1 - same.x0); } } // 減った途中で見つけたゲージも、満タンの画面で本当の長さに広げる
+              else if (!bars.some(B => Math.abs(B.y - y) <= 6 && x < B.x1 && e > B.x0)) bars.push({ id: 'b' + (nextBar++), name: null, y, x0: x, x1: e, color: c, len, max: len, born: f, changed: false });
             }
             x = e;
           }
@@ -257,6 +259,7 @@
       for (const B of bars) {
         let n = 0; for (let x = B.x0; x < B.x1; x++) if (dist(rgb(d, x, B.y), B.color) < 30) n++;
         if (Math.abs(n - B.len) > 3) B.changed = true; B.len = n; if (n > B.max) B.max = n;
+        if (n < o.barMinLen / 2) { if (!B.lowSince) B.lowSince = f; } else B.lowSince = 0;
       }
     }
     // 名前のメモから付け直す：名前の無い物に、同じ名前の物がいまいなければ、しるしが一番似たものを当てる

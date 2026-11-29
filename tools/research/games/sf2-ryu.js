@@ -70,8 +70,10 @@
     autoName(B, map) {
       const eye = B.eye;
       if (!eye.bar('meLife') || !eye.bar('opLife')) {
-        const ys = map.bars.filter(b => yellow(b.color) && b.len > 100).sort((a, b) => a.x0 - b.x0);
-        if (ys.length >= 2) { eye.name(ys[0].id, 'meLife'); eye.name(ys[ys.length - 1].id, 'opLife'); }
+        // 左半分のいちばん長い黄色＝自分・右半分＝相手（11-30 本物の画面で、左のゲージの上の段と下の段を自分・相手にしていた）
+        const W2 = (B.cv ? B.cv.width : 512) / 2, cx = b => (b.x0 + b.x1) / 2, ys = map.bars.filter(b => yellow(b.color) && b.len > 100);
+        const L = ys.filter(b => cx(b) < W2).sort((a, b) => b.len - a.len)[0], R = ys.filter(b => cx(b) > W2).sort((a, b) => b.len - a.len)[0];
+        if (L && R) { eye.name(L.id, 'meLife'); eye.name(R.id, 'opLife'); }
       }
       const b1 = eye.bar('meLife'), b2 = eye.bar('opLife');
       if (b1 && b2 && b1.value > 0.97 && b2.value > 0.97 && B.f - (B._named || -999) > 240) {
