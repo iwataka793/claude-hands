@@ -11,7 +11,7 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 7, on: true, f: 0,
+    ver: 8, on: true, f: 0,
     board: { pokeMin: 90, pokeMax: 170, walkP: 0.25, comboP: 0.5, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
@@ -79,6 +79,7 @@
       // 影（足もとの決まった色）で 2 人の位置。動き（コマの差）で相手が跳んでいるか
       let sh = shadows();
       if (sh.length !== 2 && SF.known) for (const c of SF.known) { const old = SF.board.shadow; SF.board.shadow = c; const t = shadows(); if (t.length === 2) { sh = t; break; } SF.board.shadow = old; }
+      if (sh.length === 1 && sh[0].w > 100) { const q = sh[0], a1 = { x: q.x - q.w / 4 | 0, w: q.w / 2 }, a2 = { x: q.x + q.w / 4 | 0, w: q.w / 2 }; sh = [a1, a2]; } // 近づいて影がつながったら真ん中で分ける
       if (sh.length >= 2) {
         sh.sort((a, b) => a.x - b.x);
         let a = sh[0], c = sh[sh.length - 1];
