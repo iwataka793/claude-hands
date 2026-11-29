@@ -4,11 +4,14 @@
 // 毎コマ：絵を読む（目）→ 地図 → 場面 → 役を選ぶ（頭）→ キーの列（手）。損得は頭が数えて自分で覚える
 // ゲーム・サイトごとの違いは設定（cfg）に置く：どの canvas か・キー・役をどのキーで出すか・名前の付け方
 // 時間の記録：目・頭のミリ秒、コマの間隔（落ちたコマ）。連続写真：数コマごとに小さく写し、あとで 1 枚に並べる（Claude が見る用）
+// v3：番号付きシート（markSheet。物ごとに番号の枠を描き、番号と物の表を返す。名前は nameMark(番号, 名前) で付ける。Set-of-Mark の考え方）
+//     当たったときの原因分け（hits）：自分の体力が減ったら、その前 hitLook コマの記録から「目（見失い・取り違え・飛び道具の見落とし）」か
+//     「手・頭（出している途中・守ったのに・選んだ役）」かを分けて残す。hitSheet(i) でその前後の番号付きシート
 (function (root) {
   const now = () => performance.now();
   function pct(a, p) { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return Math.round(s[Math.floor(s.length * p)] * 100) / 100; }
   function createBody(cfg) {
-    const c = Object.assign({ snapEvery: 15, snaps: 48, idleEvery: 120, budgetEye: 4, budgetBrain: 1, keyTarget: () => document, minConfAct: 0.5, interruptible: ['approach', 'retreat', 'guard', 'poke', 'jab'], commitF: 5 }, cfg);
+    const c = Object.assign({ snapEvery: 15, snaps: 48, idleEvery: 120, budgetEye: 4, budgetBrain: 1, keyTarget: () => document, minConfAct: 0.5, interruptible: ['approach', 'retreat', 'guard', 'poke', 'jab'], commitF: 5, hitLook: 30, hitDrop: 2, hitGap: 30, hitsMax: 50, hitImgs: 20, jumpPx: 60 }, cfg);
     const cv = typeof c.canvas === 'string' ? document.querySelector(c.canvas) : c.canvas;
     const cx = cv.getContext('2d', { willReadFrequently: true });
     const eye = createEye(c.eye || {}), brain = createBrain(c.brain || {});
@@ -19,6 +22,7 @@
     B.releaseAll = () => Object.keys(B.held).forEach(k => key(k, false));
     B.tap = (n, ms) => { key(n, true); setTimeout(() => key(n, false), ms || 120); };
     let lastT = 0, cool = 0, idle = 0, who = null; B.cur = null; B.stops = 0;
+    const hist = [], lifeH = []; let hitOpen = null; B.hits = [];
     function frame(t) {
       if (!B.on) return;
       B.f++;
@@ -32,6 +36,8 @@
       if (c.autoName) c.autoName(B, map); // 名前の付け方（ゲームごと）。Claude が付けた名前はメモから付け直る
       const me = eye.byName('me'), op = eye.byName('opponent'), lb1 = eye.bar('meLife'), lb2 = eye.bar('opLife');
       const fight = !!(me && op && lb1 && lb2 && (c.inPlay ? c.inPlay(B, map) : true));
+      const lifeRaw = lb1 && lb2 ? { me: Math.round(lb1.value * 100), op: Math.round(lb2.value * 100) } : null; // 相手を見失っていても体力は読む（当たったかを数えるため）
+      const h = { f: B.f, opVis: !!(op && (op.conf === undefined ? 1 : op.conf) >= c.minConfAct), opx: op ? op.x : null, proj: false, chose: null, key: null };
       const life = fight ? { me: Math.round(lb1.value * 100), op: Math.round(lb2.value * 100) } : { me: -1, op: -1 };
       B.last = { f: B.f, map, me, op, life, fight };
       // 頭
@@ -41,7 +47,7 @@
         idle = 0;
         if (op.sigKey && op.sigKey !== who) { who = op.sigKey; brain.setWho(who); }
         if (cool > 0) cool--;
-        const proj = map.tracks.some(t => !t.name && t.w < 60 && t.h < 60 && Math.sign(me.x - t.x) * t.vx > 2);
+        const proj = map.tracks.some(t => !t.name && t.w < 60 && t.h < 60 && Math.sign(me.x - t.x) * t.vx > 2); h.proj = proj;
         const conf = op.conf === undefined ? 1 : op.conf;
         // 抑制：出している途中の操作の列を、状況が大きく変わったら止める（止められるのは、止めてよい役か、出し始めて commitF コマ以内）
         if (B.q.length && B.cur) {
@@ -65,7 +71,7 @@
             const right = op.x > me.x; B.seq(c.roles[r](right ? 'R' : 'L', right ? 'L' : 'R'));
             cool = (c.cools && c.cools[r]) || 6;
             brain.did(r, s, B.f, life);
-            B.cur = { role: r, f0: B.f, air: !!op.air, airS: s.air, proj };
+            B.cur = { role: r, f0: B.f, air: !!op.air, airS: s.air, proj }; h.chose = r; h.key = s.key;
             B.ev.push([B.f, r, s.key]); if (B.ev.length > (c.evMax || 400)) B.ev.shift();
           }
         }
@@ -75,18 +81,59 @@
       } else if (c.idleKeys && c.idleKeys.length && (c.inMenu ? c.inMenu(B, map) : true)) { // 試合の外（設定の inMenu で確かめる）：決まったキーを順に押して進める
         idle++; if (idle % c.idleEvery === 0) B.tap(c.idleKeys[(idle / c.idleEvery) % c.idleKeys.length]);
       }
+      if (lifeRaw && (B.round || fight)) { hist.push(h); if (hist.length > c.hitLook + 5) hist.shift(); hitCheck(lifeRaw, map, me); } else { lifeH.length = 0; hitOpen = null; }
       const tb = now() - t1; B.perf.brain.push(tb); if (B.perf.brain.length > 600) B.perf.brain.shift();
       if (te > c.budgetEye || tb > c.budgetBrain) B.perf.over++;
       // 連続写真（小さく写すだけ。並べるのはあとで）
       if (B.f % c.snapEvery === 0) snap(map);
       requestAnimationFrame(frame);
     }
-    function snap(map) {
-      let s = B.snaps.length >= c.snaps ? B.snaps.shift() : { cv: document.createElement('canvas') };
+    // 当たったか：自分の体力が 4 コマ前より hitDrop 点以上減ったら「当たった」。hitGap コマ続けて減る間は同じ 1 回（連続技）
+    function hitCheck(life, map, me) {
+      lifeH.push(life.me); if (lifeH.length > 5) lifeH.shift();
+      if (hitOpen && B.f - hitOpen.last > c.hitGap) hitOpen = null;
+      const base = lifeH[0];
+      if (lifeH.length < 5 || base - life.me < c.hitDrop || life.me > base) { if (hitOpen && life.me < hitOpen.low) { hitOpen.dmg += hitOpen.low - life.me; hitOpen.low = life.me; hitOpen.last = B.f; } return; }
+      if (hitOpen) { if (life.me < hitOpen.low) { hitOpen.dmg += hitOpen.low - life.me; hitOpen.low = life.me; hitOpen.last = B.f; } return; }
+      const look = hist.length > 2 ? hist.slice(-c.hitLook - 1, -1) : hist.slice(); // 減ったと気づいたコマの前までの hitLook コマを見る（気づいたコマに選んだ役は数えない）
+      const hit = { f: B.f, dmg: base - life.me, low: life.me, last: B.f, life: [life.me, life.op] };
+      Object.assign(hit, why(look, map, me));
+      B.hits.push(hit); if (B.hits.length > c.hitsMax) B.hits.shift();
+      if (c.hitImgs > 0) { hit.snaps = B.snaps.slice(-3).map(copySnap).concat([makeSnap(map, { cv: document.createElement('canvas') })]); const withImg = B.hits.filter(x => x.snaps); if (withImg.length > c.hitImgs) withImg[0].snaps = null; }
+      hitOpen = hit; B.ev.push([B.f, '!hit', hit.cause + ':' + (hit.role || '-')]);
+    }
+    // 原因分け。目：取り違え（直前 5 コマ相手が見えず、同じくらいの大きさの名前の無い物がいる。または相手が 1 コマで jumpPx 以上飛んだ）・
+    // 見失い（直前 5 コマ相手が見えず、代わりの物もいない。または見えていたコマが 6 割未満）・飛び道具の見落とし
+    // （当たったとき、名前の無い小さい物が自分に重なっていて、その前に飛び道具と気づいていない）
+    // 手・頭：出している途中（その間に役を選んでいない）・守ったのに（最後に選んだのが守りの役）・選んだ役（それ以外）
+    function why(look, map, me) {
+      const n = look.length || 1, vis = look.filter(x => x.opVis).length / n;
+      let jump = 0; for (let i = 1; i < look.length; i++) if (look[i].opVis && look[i - 1].opVis && look[i].opx !== null && look[i - 1].opx !== null) jump = Math.max(jump, Math.abs(look[i].opx - look[i - 1].opx));
+      const chose = look.filter(x => x.chose), lastC = chose[chose.length - 1], sawProj = look.some(x => x.proj);
+      const near = me ? map.tracks.filter(t => !t.name && t.w < 60 && t.h < 60 && Math.abs(t.x - me.x) < (t.w + me.w) / 2 + 10) : [];
+      const base = { vis: Math.round(vis * 100), jump: Math.round(jump), role: lastC ? lastC.chose : (B.cur ? B.cur.role : null), key: lastC ? lastC.key : null, ago: lastC ? B.f - lastC.f : null };
+      if (look.slice(-5).every(x => !x.opVis)) { // 直前に相手が見えていない：目に見えている代わりの物がいるか
+        const o = eye.find('opponent'), alt = o ? map.tracks.filter(t => !t.name && Math.abs(t.w - o.w) < o.w * 0.5 && Math.abs(t.h - o.h) < o.h * 0.5) : [];
+        if (alt.length) return Object.assign(base, { cause: 'eye:swap', alt: alt.map(t => t.id) });
+        return Object.assign(base, { cause: 'eye:lost' });
+      }
+      if (vis < 0.6) return Object.assign(base, { cause: 'eye:lost' });
+      if (jump > c.jumpPx) return Object.assign(base, { cause: 'eye:swap' });
+      if (near.length && !sawProj) return Object.assign(base, { cause: 'eye:projMiss' });
+      if (!lastC) return Object.assign(base, { cause: 'act:busy' });
+      if (brain.SAFE.includes(lastC.chose)) return Object.assign(base, { cause: 'act:guard' });
+      return Object.assign(base, { cause: 'act:choice' });
+    }
+    function makeSnap(map, s) {
       s.cv.width = 160; s.cv.height = Math.round(160 * cv.height / cv.width);
       s.cv.getContext('2d').drawImage(cv, 0, 0, s.cv.width, s.cv.height);
-      s.f = B.f; s.tracks = map.tracks.map(t => [t.name || t.id, t.x, t.y, t.w, t.h, t.bottom, t.air]); s.act = B.ev.length ? B.ev[B.ev.length - 1] : null; s.life = B.last && B.last.life;
-      B.snaps.push(s);
+      s.f = B.f; s.tracks = map.tracks.map(t => [t.name || t.id, t.x, t.y, t.w, t.h, t.bottom, t.air, t.id, t.conf === undefined ? 1 : t.conf]); s.act = B.ev.length ? B.ev[B.ev.length - 1] : null; s.life = B.last && B.last.life;
+      return s;
+    }
+    function copySnap(s) { const d = { cv: document.createElement('canvas') }; d.cv.width = s.cv.width; d.cv.height = s.cv.height; d.cv.getContext('2d').drawImage(s.cv, 0, 0); return Object.assign(d, { f: s.f, tracks: s.tracks, act: s.act, life: s.life }); }
+    function snap(map) {
+      const s = B.snaps.length >= c.snaps ? B.snaps.shift() : { cv: document.createElement('canvas') };
+      B.snaps.push(makeSnap(map, s));
     }
     // 連続写真を 1 枚に（目が見た枠・名前・空中・出した役を描き込む）。返すのは画像の dataURL
     B.sheet = (n, cols) => {
@@ -101,7 +148,33 @@
       });
       return out.toDataURL('image/jpeg', 0.7);
     };
-    B.stats = () => ({ f: B.f, eye: { avg: pct(B.perf.eye, 0.5), p95: pct(B.perf.eye, 0.95), max: pct(B.perf.eye, 1 - 1e-9) }, brain: { p95: pct(B.perf.brain, 0.95) }, gapP95: pct(B.perf.gap, 0.95), drops: B.perf.drops, over: B.perf.over, stops: B.stops, rounds: B.rounds.map(r => (r.win ? 'W' : 'L') + r.me + '-' + r.op + '/' + r.sec + 's'), tracks: B.last && B.last.map.tracks.length, named: B.last && [!!B.last.me, !!B.last.op, !!eye.bar('meLife'), !!eye.bar('opLife')] });
+    // 番号付きシート：物ごとに番号の枠と番号を描く。番号はこのシートの中で同じ物なら同じ（目の id ごと）。
+    // 返すのは { img, marks:[{ no, id, name, x, y, w, h, air, conf, frames }], frames:[{ i, f, act, life }] }。Haiku・Claude には番号で答えてもらう
+    function markSheet(list, cols) {
+      cols = cols || 4; const n = list.length, w = 160, h = n ? list[0].cv.height : 120, rows = Math.ceil(n / cols) || 1;
+      const out = document.createElement('canvas'); out.width = w * cols; out.height = (h + 14) * rows; const o = out.getContext('2d'); o.fillStyle = '#000'; o.fillRect(0, 0, out.width, out.height);
+      const k = w / cv.width, nos = new Map(), marks = [], frames = [];
+      list.forEach((s, i) => {
+        const x = (i % cols) * w, y = Math.floor(i / cols) * (h + 14);
+        o.drawImage(s.cv, x, y); o.lineWidth = 1;
+        for (const [nm, tx, ty, tw, th, bot, air, id, conf] of s.tracks) {
+          const key = id === undefined ? nm : id;
+          let m = nos.get(key); if (!m) { m = { no: nos.size + 1, id: key, frames: 0 }; nos.set(key, m); marks.push(m); }
+          Object.assign(m, { name: typeof nm === 'string' ? nm : null, x: Math.round(tx), y: Math.round(ty), w: Math.round(tw), h: Math.round(th), air: !!air, conf: Math.round((conf === undefined ? 1 : conf) * 100) }); m.frames++;
+          const col = nm === 'me' ? '#0f0' : nm === 'opponent' ? (air ? '#f0f' : '#f00') : '#ff0', bx = x + (tx - tw / 2) * k, by = y + (bot - th) * k;
+          o.strokeStyle = col; o.strokeRect(bx, by, tw * k, th * k);
+          const lab = String(m.no); o.font = 'bold 10px sans-serif'; o.fillStyle = '#000'; o.fillRect(bx, by, 7 * lab.length + 2, 11); o.fillStyle = col; o.fillText(lab, bx + 1, by + 9);
+        }
+        o.fillStyle = '#fff'; o.font = '10px sans-serif'; o.fillText((i + 1) + ') ' + s.f + ' ' + (s.act ? s.act[1] : '') + ' ' + (s.life ? s.life.me + '/' + s.life.op : ''), x + 2, y + h + 11);
+        frames.push({ i: i + 1, f: s.f, act: s.act ? s.act[1] : null, life: s.life || null });
+      });
+      return { img: out.toDataURL('image/jpeg', 0.7), marks, frames };
+    }
+    B.markSheet = (n, cols) => markSheet(B.snaps.slice(-Math.min(n || 16, B.snaps.length)), cols);
+    B.hitSheet = (i, cols) => { const ht = B.hits[i < 0 ? B.hits.length + i : i]; return ht && ht.snaps ? Object.assign(markSheet(ht.snaps, cols || 4), { hit: Object.assign({}, ht, { snaps: undefined }) }) : null; };
+    B.nameMark = (sheet, no, name) => { const m = sheet && sheet.marks.find(x => x.no === no); return m && typeof m.id === 'number' ? eye.name(m.id, name) : false; }; // シートの番号で名前を付ける
+    B.hitReport = () => { const o = {}; for (const ht of B.hits) { const k = ht.cause; o[k] = o[k] || { n: 0, dmg: 0 }; o[k].n++; o[k].dmg += ht.dmg; } return o; };
+    B.stats = () => ({ f: B.f, eye: { avg: pct(B.perf.eye, 0.5), p95: pct(B.perf.eye, 0.95), max: pct(B.perf.eye, 1 - 1e-9) }, brain: { p95: pct(B.perf.brain, 0.95) }, gapP95: pct(B.perf.gap, 0.95), drops: B.perf.drops, over: B.perf.over, stops: B.stops, rounds: B.rounds.map(r => (r.win ? 'W' : 'L') + r.me + '-' + r.op + '/' + r.sec + 's'), tracks: B.last && B.last.map.tracks.length, hits: B.hitReport(), named: B.last && [!!B.last.me, !!B.last.op, !!eye.bar('meLife'), !!eye.bar('opLife')] });
     B.stop = () => { B.on = false; B.releaseAll(); };
     B.start = () => { B.on = true; requestAnimationFrame(frame); return B; };
     return B;
