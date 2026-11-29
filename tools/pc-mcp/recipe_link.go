@@ -75,6 +75,10 @@ func checkLinkStep(i int, st recipeStep) error {
 				return fmt.Errorf("%d 手目：iphone の args は {…} で書く", i+1)
 			}
 		}
+	case "compare":
+		if u, _ := st.Args["url"].(string); !httpURLRe.MatchString(u) && !recipeParamRe.MatchString(u) {
+			return fmt.Errorf("%d 手目：compare の url は http(s) の URL", i+1)
+		}
 	case "icloud":
 		act, _ := st.Args["action"].(string)
 		name, _ := st.Args["name"].(string)
@@ -131,6 +135,8 @@ func webTaintOK(st recipeStep, filled map[string]any) error {
 		return fmt.Errorf("ページから覚えた値は、iPhone では http(s) の URL を開くことにしか使えません（打ち込む・押す・アプリの URL で動かすには使わない。LINK-DESIGN.md の守り）")
 	case "icloud":
 		return fmt.Errorf("ページから覚えた値は iCloud のファイルに書きません（iPhone の台本に流れ込むため）")
+	case "compare":
+		return nil // http(s) の URL を開くだけ（compareRun が確かめる）
 	}
 	return nil
 }
@@ -169,6 +175,9 @@ func (a *Agent) callLinkStep(ctx context.Context, st recipeStep, args map[string
 		return callIPhoneLink(ctx, t, in)
 	case "icloud":
 		return icloudStep(ctx, args, runStart)
+	case "compare":
+		u, _ := args["url"].(string)
+		return a.compareRun(ctx, u)
 	}
 	return errText("知らない連動の手：%s", st.Tool)
 }
@@ -195,15 +204,16 @@ func callIPhoneLink(ctx context.Context, tool string, args map[string]any) Reply
 		return errText("iPhone の拡張機能に届きません（Claude デスクトップが閉じている・拡張機能が起き直した直後など）：%v", err)
 	}
 	defer res.Body.Close()
-	rb, _ := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	rb, _ := io.ReadAll(io.LimitReader(res.Body, 32<<20))
 	var r struct {
-		OK   bool   `json:"ok"`
-		Text string `json:"text"`
+		OK     bool    `json:"ok"`
+		Text   string  `json:"text"`
+		Images []Image `json:"images"`
 	}
 	if res.StatusCode != 200 || json.Unmarshal(rb, &r) != nil {
 		return errText("iPhone の連動の口の返事が変です（%d）：%s", res.StatusCode, clip(string(rb), 300))
 	}
-	return Reply{Text: r.Text, IsError: !r.OK, Lane: "D"}
+	return Reply{Text: r.Text, IsError: !r.OK, Lane: "D", Images: r.Images}
 }
 
 func icloudStep(ctx context.Context, args map[string]any, runStart time.Time) Reply {

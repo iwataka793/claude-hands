@@ -308,9 +308,12 @@ func (a *Agent) hands(ctx context.Context, raw json.RawMessage) Reply {
 		Params map[string]string `json:"params"`
 		Steps  json.RawMessage   `json:"steps"`
 		Values map[string]string `json:"values"`
+		URL    string            `json:"url"`
 	}
 	_ = json.Unmarshal(raw, &in)
 	switch in.Action {
+	case "compare":
+		return a.compareRun(ctx, in.URL)
 	case "recipes":
 		return a.recipeList()
 	case "recipe":

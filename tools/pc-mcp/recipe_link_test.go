@@ -1,8 +1,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
 	"net"
 	"net/http"
 	"os"
@@ -132,5 +138,38 @@ func TestICloudGetEmpty(t *testing.T) {
 	}()
 	if r := icloudStep(context.Background(), map[string]any{"action": "get", "name": "o.txt", "wait": 5.0}, start); r.IsError || r.Text != "できた" {
 		t.Errorf("書かれるのを待てない：%s", r.Text)
+	}
+}
+
+// COMPARE：2 枚を同じ高さで左右に並べる
+func TestSideBySide(t *testing.T) {
+	mk := func(w, h int, c color.RGBA) []byte {
+		im := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.Draw(im, im.Bounds(), &image.Uniform{c}, image.Point{}, draw.Src)
+		var b bytes.Buffer
+		_ = png.Encode(&b, im)
+		return b.Bytes()
+	}
+	out, err := sideBySide(mk(1400, 800, color.RGBA{255, 0, 0, 255}), mk(390, 844, color.RGBA{0, 0, 255, 255}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	im, err := jpeg.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := im.Bounds()
+	wantW := 1400*compareH/800 + compareGap + 390*compareH/844
+	if b.Dy() != compareH || b.Dx() != wantW {
+		t.Errorf("大きさ %v（ほしい %dx%d）", b, wantW, compareH)
+	}
+	if r, _, bl, _ := im.At(10, 10).RGBA(); r < 0xc000 || bl > 0x4000 {
+		t.Errorf("左が PC（赤）でない")
+	}
+	if r, _, bl, _ := im.At(b.Dx()-10, 10).RGBA(); bl < 0xc000 || r > 0x4000 {
+		t.Errorf("右が iPhone（青）でない")
+	}
+	if r := (&Agent{}).compareRun(context.Background(), "pythonista3://x"); !r.IsError {
+		t.Error("http(s) でない URL を開いた")
 	}
 }

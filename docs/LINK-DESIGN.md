@@ -158,7 +158,9 @@ PC・WEB（Chrome）・iPhone を「3 つの手」と呼ぶ。PC と WEB は同�
 - 作る前の確かめ 5 つ（下の「PC で確かめること」）は LOG.md の 11-29 朝 5。iPhone の接続は拡張機能に置いたまま（起き直しは入れ替えのときだけで、困っていない）。Wi-Fi ではつながらないので、連動は USB のとき
 - RECIPE に連動の手：`iphone`（iPhone の道具）・`icloud`（iCloud Drive の claude-hands フォルダに置く・読む）・`save`（前の手の結果を次の手へ）。iPhone の拡張機能は 127.0.0.1 の連動の口で受けて、ふつうの呼び出しと同じ道（スイッチ・TIMELINE）で動かす。使い方と守りは PC.md の「台本」
 - SEND：文字は save → iphone_clipboard、ファイルは icloud put → iPhone の台本。CALL：icloud put した Pythonista の台本を iphone_app url で動かし、結果を icloud get で受ける。ショートカットは iphone_app url（shortcuts://）
-- まだ：COMPARE・WATCH（AUTO の段）・外からの入口
+- COMPARE：`hands action=compare url=…`（台本の手も）。左 PC の Chrome・右 iPhone の Safari を 1 枚に（pc-75〜）
+- 2 つ動く iPhone の拡張機能：札を持っていない方は持った方に回す（mcp-31〜）
+- まだ：WATCH（AUTO の段）・外からの入口
 
 ## やる順番
 

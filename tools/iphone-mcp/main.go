@@ -86,8 +86,8 @@ func main() {
 
 	s := mcp.NewServer(&mcp.Implementation{Name: "iphone", Version: version}, nil)
 	a.register(s)
-	s.AddReceivingMiddleware(timelineMiddleware) // TIMELINE（3 つの手の記録）
-	startLink(s, stateDir)                       // 連動の口（link.go。PC の台本から iPhone の手を動かす）
+	s.AddReceivingMiddleware(timelineMiddleware, forwardMiddleware(stateDir)) // TIMELINE（3 つの手の記録）・札を持った方へ回す（link.go）
+	startLink(s, stateDir)                                                    // 連動の口（link.go。PC の台本から iPhone の手を動かす）
 	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		slog.Error("server", "error", err)
 	}

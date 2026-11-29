@@ -64,7 +64,7 @@ var recipeTools = map[string]bool{
 	"browser_tabs": true, "browser_read": true, "browser_do": true, "browser_js": true,
 	"pc_powershell": true, "pc_try": true, "pc_files": true, "pc_ui": true, "pc_ui_do": true, "pc_keys": true,
 	"pc_open": true, "pc_windows": true, "pc_status": true, "pc_disk": true, "pc_processes": true, "pc_apps": true, "pc_problems": true,
-	"iphone": true, "icloud": true, // 連動の手（recipe_link.go）
+	"iphone": true, "icloud": true, "compare": true, // 連動の手（recipe_link.go・compare.go）
 }
 
 func recipeDir() string        { return filepath.Join(handsUserDir(), "recipes") }
@@ -298,7 +298,7 @@ func (a *Agent) recipeRun(ctx context.Context, name string, vals map[string]stri
 		switch {
 		case usesTainted(st.Args, tainted) && webTaintOK(st, am) != nil:
 			rep = errText("%v", webTaintOK(st, am))
-		case st.Tool == "iphone" || st.Tool == "icloud":
+		case st.Tool == "iphone" || st.Tool == "icloud" || st.Tool == "compare":
 			rep = a.callLinkStep(ctx, st, am, start)
 		default:
 			rep = a.call(ctx, st.Tool, raw)

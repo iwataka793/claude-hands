@@ -11,6 +11,7 @@ package main
 //   - 拡張機能が 2 つ動いていたら、あとから起きた方が link.json を書く（どちらも同じ iPhone を同じ決まりで動かす）
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -34,6 +35,7 @@ var linkTools = map[string]bool{
 	"iphone_app": true, "iphone_clipboard": true, "iphone_tap_text": true, "iphone_tap": true, "iphone_swipe": true,
 	"iphone_type": true, "iphone_button": true, "iphone_wait": true, "iphone_scroll_to": true, "iphone_elements": true,
 	"iphone_info": true, "iphone_alert": true, "iphone_steps": true, "iphone_logs": true, "iphone_backup": true,
+	"iphone_screenshot": true, // COMPARE（PC と iPhone の画面を並べる。常駐役が画像を受け取る）
 }
 
 type linkFile struct {
@@ -46,11 +48,20 @@ type linkFile struct {
 type linkReq struct {
 	Tool string         `json:"tool"`
 	Args map[string]any `json:"args"`
+	// Forward：もう 1 つの iPhone の拡張機能（札を持っていない方）が、ふつうの呼び出しをそのまま回してきたもの。
+	// 台本の決まり（linkTools・why を外す）は使わず、ふつうの呼び出しと同じに動かす
+	Forward bool `json:"forward,omitempty"`
+}
+
+type linkImg struct {
+	Data []byte `json:"data"`
+	MIME string `json:"mime"`
 }
 
 type linkRes struct {
-	OK   bool   `json:"ok"`
-	Text string `json:"text"`
+	OK     bool      `json:"ok"`
+	Text   string    `json:"text"`
+	Images []linkImg `json:"images,omitempty"`
 }
 
 func linkPath(stateDir string) string { return filepath.Join(stateDir, "link.json") }
@@ -62,10 +73,12 @@ var onHold func()
 func startLink(s *mcp.Server, stateDir string) {
 	ctx := context.Background()
 	st, ct := mcp.NewInMemoryTransports()
-	if _, err := s.Connect(ctx, st, nil); err != nil {
+	ss, err := s.Connect(ctx, st, nil)
+	if err != nil {
 		slog.Warn("link server", "error", err)
 		return
 	}
+	linkSession = ss
 	cl := mcp.NewClient(&mcp.Implementation{Name: "hands-recipe", Version: version}, nil)
 	cs, err := cl.Connect(ctx, ct, nil)
 	if err != nil {
@@ -80,7 +93,7 @@ func startLink(s *mcp.Server, stateDir string) {
 	kb := make([]byte, 32)
 	_, _ = rand.Read(kb)
 	key := hex.EncodeToString(kb)
-	lf := linkFile{Port: ln.Addr().(*net.TCPAddr).Port, Key: key, PID: os.Getpid(), Version: version}
+	lf := linkFile{Port: ln.Addr().(*net.TCPAddr).Port, Key: key, PID: selfPID, Version: version}
 	b, _ := json.Marshal(lf)
 	// link.json を書くのは、起きたときと、iPhone の札（device.go の holdPort）を取ったとき。
 	// 拡張機能が 2 つ動いていると、札を持っていない方に台本が届き、札を取れずに止まった（2026-11-29）→ 札を持った方が書き直す
@@ -113,12 +126,12 @@ func startLink(s *mcp.Server, stateDir string) {
 
 // linkCall：台本の 1 手を、ふつうの呼び出しと同じ道で動かす
 func linkCall(ctx context.Context, cs *mcp.ClientSession, q linkReq) linkRes {
-	if !linkTools[q.Tool] {
-		return linkRes{Text: fmt.Sprintf("%s は台本では使えません（使える iPhone の道具：アプリ・クリップボード・押す・打つ・待つ・読む・バックアップなど）", q.Tool)}
+	if !q.Forward && !linkTools[q.Tool] {
+		return linkRes{Text: fmt.Sprintf("%s は台本では使えません（使える iPhone の道具：アプリ・クリップボード・押す・打つ・待つ・読む・画面・バックアップなど）", q.Tool)}
 	}
 	args := map[string]any{}
 	for k, v := range q.Args {
-		if k == "why" {
+		if k == "why" && !q.Forward {
 			continue // 台本ではカオルの許可の窓を出さない
 		}
 		args[k] = v
@@ -130,17 +143,95 @@ func linkCall(ctx context.Context, cs *mcp.ClientSession, q linkReq) linkRes {
 		return linkRes{Text: err.Error()}
 	}
 	var ts []string
-	imgs := 0
+	var imgs []linkImg
 	for _, c := range res.Content {
 		switch x := c.(type) {
 		case *mcp.TextContent:
 			ts = append(ts, x.Text)
 		case *mcp.ImageContent:
-			imgs++
+			imgs = append(imgs, linkImg{Data: x.Data, MIME: x.MIMEType})
 		}
 	}
-	if imgs > 0 {
-		ts = append(ts, fmt.Sprintf("（画面 %d 枚は台本では返さない。前後の画面は devkit\\hands\\iphone-shots に残る）", imgs))
+	return linkRes{OK: !res.IsError, Text: strings.Join(ts, "\n"), Images: imgs}
+}
+
+// selfPID：自分（試験では変える）
+var selfPID = os.Getpid()
+
+// linkSession：連動の口のつなぎ（回してきた頼みをもう一度回さないため）
+var linkSession *mcp.ServerSession
+
+// busyMsg：device.go の Ensure が、もう 1 つの拡張機能が札を持っているときに返す文
+const busyMsg = "別の iPhone の道具"
+
+// forwardMiddleware：札を持っていない方に来た呼び出しは、札を持っている方の連動の口へ回す（2026-11-29）。
+// Claude デスクトップは iPhone の拡張機能を 2 つ動かすことがあり（同じ Claude.exe の下。起動が 2 回並ぶ件）、
+// 片方が iPhone を持つと、もう片方の会話から最大 30 分 iPhone を使えなかった。
+func forwardMiddleware(stateDir string) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			res, err := next(ctx, method, req)
+			if method != "tools/call" || err != nil {
+				return res, err
+			}
+			r, ok := res.(*mcp.CallToolResult)
+			if !ok || r == nil || !r.IsError || len(r.Content) == 0 {
+				return res, err
+			}
+			if t, ok := r.Content[0].(*mcp.TextContent); !ok || !strings.Contains(t.Text, busyMsg) {
+				return res, err
+			}
+			if linkSession != nil && req.GetSession() == linkSession {
+				return res, err // 回してきたものは、もう回さない
+			}
+			p, ok := req.GetParams().(*mcp.CallToolParamsRaw)
+			if !ok {
+				return res, err
+			}
+			var args map[string]any
+			_ = json.Unmarshal(p.Arguments, &args)
+			fr, ferr := forwardCall(ctx, stateDir, p.Name, args)
+			if ferr != nil {
+				slog.Warn("forward", "error", ferr)
+				return res, err
+			}
+			out := &mcp.CallToolResult{IsError: !fr.OK}
+			for _, im := range fr.Images {
+				out.Content = append(out.Content, &mcp.ImageContent{Data: im.Data, MIMEType: im.MIME})
+			}
+			out.Content = append(out.Content, &mcp.TextContent{Text: fr.Text + "\n（iPhone を持っているもう 1 つの iPhone の拡張機能に頼んだ）"})
+			return out, nil
+		}
 	}
-	return linkRes{OK: !res.IsError, Text: strings.Join(ts, "\n")}
+}
+
+func forwardCall(ctx context.Context, stateDir, tool string, args map[string]any) (linkRes, error) {
+	b, err := os.ReadFile(linkPath(stateDir))
+	if err != nil {
+		return linkRes{}, err
+	}
+	var lf linkFile
+	if err := json.Unmarshal(b, &lf); err != nil || lf.Port == 0 {
+		return linkRes{}, fmt.Errorf("link.json が読めない")
+	}
+	if lf.PID == selfPID {
+		return linkRes{}, fmt.Errorf("link.json は自分（札を持った方がまだ書いていない）")
+	}
+	body, _ := json.Marshal(linkReq{Tool: tool, Args: args, Forward: true})
+	req, _ := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("http://127.0.0.1:%d/call", lf.Port), bytes.NewReader(body))
+	req.Header.Set("X-Hands-Key", lf.Key)
+	cl := &http.Client{Timeout: 130 * time.Second}
+	res, err := cl.Do(req)
+	if err != nil {
+		return linkRes{}, err
+	}
+	defer res.Body.Close()
+	var r linkRes
+	if res.StatusCode != 200 {
+		return linkRes{}, fmt.Errorf("連動の口：%d", res.StatusCode)
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&r); err != nil {
+		return linkRes{}, err
+	}
+	return r, nil
 }

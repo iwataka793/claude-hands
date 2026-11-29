@@ -55,12 +55,13 @@ func keepRunning(tool string, raw json.RawMessage) bool {
 	case "pc_trash":
 		return true
 	case "hands":
-		// 台本を流す（run）は STOP で止める。ほか（start・done・undo など）は短いので最後まで
+		// 台本を流す（run）・並べる（compare）は STOP で止める。ほか（start・done・undo など）は短いので最後まで
 		var in struct {
 			Action string `json:"action"`
 		}
 		_ = json.Unmarshal(raw, &in)
-		return strings.ToLower(in.Action) != "run"
+		act := strings.ToLower(in.Action)
+		return act != "run" && act != "compare"
 	case "pc_try":
 		var in struct {
 			Action string `json:"action"`

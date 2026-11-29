@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -59,5 +60,45 @@ func TestLink(t *testing.T) {
 	}
 	if _, r := post(lf.Key, linkReq{Tool: "iphone_location"}); r.OK {
 		t.Errorf("使えない道具が動いた：%+v", r)
+	}
+}
+
+// 札を持っていない方：「別の iPhone の道具」で失敗したら、link.json の先（札を持った方）へ回し、画像も返す
+func TestForward(t *testing.T) {
+	holder := mcp.NewServer(&mcp.Implementation{Name: "holder", Version: "0"}, nil)
+	mcp.AddTool(holder, &mcp.Tool{Name: "iphone_lc_install"}, func(ctx context.Context, req *mcp.CallToolRequest, in fakeIn) (*mcp.CallToolResult, any, error) {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.ImageContent{Data: []byte{1, 2}, MIMEType: "image/jpeg"}, &mcp.TextContent{Text: "持っている方で動いた：" + in.Why}}}, nil, nil
+	})
+	dir := t.TempDir()
+	startLink(holder, dir)
+	old := selfPID
+	selfPID = -1 // 自分は link.json の持ち主ではない
+	defer func() { selfPID = old }()
+
+	other := mcp.NewServer(&mcp.Implementation{Name: "other", Version: "0"}, nil)
+	mcp.AddTool(other, &mcp.Tool{Name: "iphone_lc_install"}, func(ctx context.Context, req *mcp.CallToolRequest, in fakeIn) (*mcp.CallToolResult, any, error) {
+		return fail("別の iPhone の道具（Claude のほかの会話など）が iPhone を使っています"), nil, nil
+	})
+	other.AddReceivingMiddleware(forwardMiddleware(dir))
+	st, ct := mcp.NewInMemoryTransports()
+	if _, err := other.Connect(context.Background(), st, nil); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "c", Version: "0"}, nil).Connect(context.Background(), ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "iphone_lc_install", Arguments: map[string]any{"why": "理由"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.IsError || len(res.Content) != 2 {
+		t.Fatalf("回せていない：%+v", res.Content)
+	}
+	if im, ok := res.Content[0].(*mcp.ImageContent); !ok || len(im.Data) != 2 {
+		t.Errorf("画像が返らない")
+	}
+	if tx, ok := res.Content[1].(*mcp.TextContent); !ok || !strings.Contains(tx.Text, "持っている方で動いた：理由") {
+		t.Errorf("文：%+v", res.Content[1])
 	}
 }
