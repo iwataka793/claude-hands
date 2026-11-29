@@ -8,7 +8,8 @@ package main
 //   - icloud：iCloud Drive の Claude 用のフォルダ（Pythonista の iCloud の中の claude-hands）に文字のファイルを置く・読む。
 //     {"tool":"icloud","args":{"action":"put","name":"a.py","text":"…"}}／{"action":"get","name":"out.txt","wait":20}。
 //     片道 5 秒ほどで iPhone に届く（2026-11-29 に測った）。置いた台本は iPhone で
-//     iphone_app url「pythonista3://claude-hands/a.py?action=run&root=icloud」で動かす（CALL）
+//     iphone_app url「pythonista3://claude-hands/a.py?action=run&root=icloud」で動かす（CALL）。
+//     Pythonista の open() は既定が ascii なので、日本語を書く台本は encoding='utf-8' を付ける（2026-11-29 に空のファイルになった）
 //   - 手の "save":"名前"：その手の返事（文字）を覚えて、あとの手の {{名前}} に入れる（前の手の結果を次の手に渡す）
 //
 // 守り（LINK-DESIGN.md の「守り」の 1）：ブラウザの手（ページ）から覚えた値は、iPhone では
@@ -240,7 +241,8 @@ func icloudStep(ctx context.Context, args map[string]any, runStart time.Time) Re
 		end := time.Now().Add(time.Duration(wait * float64(time.Second)))
 		for {
 			// 待つときは、この台本を流し始めてから変わったものだけ（前の回の結果を読まない）
-			if fi, err := os.Stat(p); err == nil && (wait == 0 || fi.ModTime().After(runStart.Add(-2*time.Second))) {
+			// 待つときは空のものも待つ（iCloud は先に空のファイルが届くことがある・iPhone の台本が書く途中で失敗すると空のまま。2026-11-29）
+			if fi, err := os.Stat(p); err == nil && (wait == 0 || (fi.ModTime().After(runStart.Add(-2*time.Second)) && fi.Size() > 0)) {
 				if fi.Size() > icloudMaxGet {
 					return errText("%s は大きすぎます（%d バイト。64 KB まで）", name, fi.Size())
 				}
@@ -251,6 +253,9 @@ func icloudStep(ctx context.Context, args map[string]any, runStart time.Time) Re
 			}
 			if time.Now().After(end) {
 				if wait > 0 {
+					if fi, err := os.Stat(p); err == nil && fi.Size() == 0 {
+						return errText("%.0f 秒待っても claude-hands/%s が空のままです（iPhone の台本が書く途中で止まったかもしれない。Pythonista の Console を見る。文字を書くときは open(…, 'w', encoding='utf-8')）", wait, name)
+					}
 					return errText("%.0f 秒待っても claude-hands/%s が届きません（iPhone の台本が動いていない・iCloud が遅い）", wait, name)
 				}
 				return errText("claude-hands/%s がありません", name)

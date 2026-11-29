@@ -55,6 +55,9 @@ type linkRes struct {
 
 func linkPath(stateDir string) string { return filepath.Join(stateDir, "link.json") }
 
+// onHold：iPhone の札を取ったときに呼ぶ（連動の口の控えを書き直す）
+var onHold func()
+
 // startLink：受け口を開く。失敗しても道具は動く（台本から iPhone を使えないだけ）
 func startLink(s *mcp.Server, stateDir string) {
 	ctx := context.Background()
@@ -79,11 +82,15 @@ func startLink(s *mcp.Server, stateDir string) {
 	key := hex.EncodeToString(kb)
 	lf := linkFile{Port: ln.Addr().(*net.TCPAddr).Port, Key: key, PID: os.Getpid(), Version: version}
 	b, _ := json.Marshal(lf)
-	if err := os.WriteFile(linkPath(stateDir), b, 0o600); err != nil {
-		slog.Warn("link file", "error", err)
-		ln.Close()
-		return
+	// link.json を書くのは、起きたときと、iPhone の札（device.go の holdPort）を取ったとき。
+	// 拡張機能が 2 つ動いていると、札を持っていない方に台本が届き、札を取れずに止まった（2026-11-29）→ 札を持った方が書き直す
+	writeLink := func() {
+		if err := os.WriteFile(linkPath(stateDir), b, 0o600); err != nil {
+			slog.Warn("link file", "error", err)
+		}
 	}
+	writeLink()
+	onHold = writeLink
 	slog.Info("link", "port", lf.Port)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/call", func(w http.ResponseWriter, r *http.Request) {

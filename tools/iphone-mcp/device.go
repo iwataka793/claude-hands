@@ -193,6 +193,9 @@ func (p *Phone) Ensure(ctx context.Context) (err error) {
 		}
 		p.hold = l
 		slog.Info("hold", "pid", os.Getpid())
+		if onHold != nil {
+			onHold() // 台本（連動の口）が札を持った方に届くように（link.go）
+		}
 	}
 	list, err := ios.ListDevices()
 	if err != nil {

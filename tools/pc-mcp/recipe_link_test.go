@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // 連動の手：保存の決まり（使えない iPhone の道具・iCloud の名前・save の受け渡し）
@@ -111,5 +113,24 @@ func TestRecipeWebTaint(t *testing.T) {
 	}
 	if iphoneFinal("iphone_steps", map[string]any{"steps": []any{map[string]any{"do": "tap_text", "text": "購入する"}}}) == "" {
 		t.Error("steps の中の最後の一押しを見つけられない")
+	}
+}
+
+// iCloud の get：待つときは空のファイルを読まない（空のままなら、そう言う）
+func TestICloudGetEmpty(t *testing.T) {
+	ic := t.TempDir()
+	t.Setenv("HANDS_ICLOUD_DIR", ic)
+	start := time.Now()
+	_ = os.WriteFile(filepath.Join(ic, "o.txt"), nil, 0o644)
+	r := icloudStep(context.Background(), map[string]any{"action": "get", "name": "o.txt", "wait": 1.0}, start)
+	if !r.IsError || !strings.Contains(r.Text, "空のまま") {
+		t.Errorf("空のファイル：%s", r.Text)
+	}
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		_ = os.WriteFile(filepath.Join(ic, "o.txt"), []byte("できた"), 0o644)
+	}()
+	if r := icloudStep(context.Background(), map[string]any{"action": "get", "name": "o.txt", "wait": 5.0}, start); r.IsError || r.Text != "できた" {
+		t.Errorf("書かれるのを待てない：%s", r.Text)
 	}
 }
