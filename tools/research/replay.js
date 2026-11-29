@@ -16,8 +16,10 @@
       const bmp = await createImageBitmap(x.b); cx.drawImage(bmp, 0, 0); bmp.close();
       const img = cx.getImageData(0, 0, 512, 448);
       const t0 = performance.now(); const map = eye.step(img); st.ms.push(performance.now() - t0);
-      B.f++; if (opt.cfg && opt.cfg.autoName) opt.cfg.autoName(B, map);
-      if (sheetAt.has(x.i)) { const th = document.createElement('canvas'); th.width = 256; th.height = 224; const tc = th.getContext('2d'); tc.drawImage(cv, 0, 0, 256, 224); tc.lineWidth = 1; for (const t of map.tracks) { tc.strokeStyle = t.name === 'me' ? '#0f0' : t.name === 'opponent' ? '#f00' : '#ff0'; tc.strokeRect((t.x - t.w / 2) / 2, (t.bottom - t.h) / 2, t.w / 2, t.h / 2); } tc.fillStyle = '#fff'; tc.font = '10px sans-serif'; tc.fillText(x.i + ' 物' + map.tracks.length, 2, 220); sheets.push(th); }
+      B.f++; if (opt.cfg && opt.cfg.autoName && !opt.noAutoName) opt.cfg.autoName(B, map);
+      if (opt.brief && x.i === opt.brief.at) st.briefed = eye.brief(opt.brief.info); // 最初の説明
+      if (opt.gridAt === x.i) { const g = document.createElement('canvas'); g.width = 512; g.height = 448; const gc = g.getContext('2d'); gc.drawImage(cv, 0, 0); gc.strokeStyle = 'rgba(0,255,255,0.6)'; gc.fillStyle = '#0ff'; gc.font = '10px sans-serif'; for (let v = 0; v <= 512; v += 32) { gc.beginPath(); gc.moveTo(v, 0); gc.lineTo(v, 448); gc.stroke(); gc.fillText(String(v), v + 1, 10); } for (let v = 0; v <= 448; v += 32) { gc.beginPath(); gc.moveTo(0, v); gc.lineTo(512, v); gc.stroke(); gc.fillText(String(v), 1, v - 1); } st.grid = g.toDataURL('image/png'); }
+      if (sheetAt.has(x.i)) { const th = document.createElement('canvas'); th.width = 256; th.height = 224; const tc = th.getContext('2d'); tc.drawImage(cv, 0, 0, 256, 224); tc.lineWidth = 1; for (const t of map.tracks) { tc.strokeStyle = t.name === 'me' ? '#0f0' : t.name === 'opponent' ? '#f0f' : '#ff0'; tc.strokeRect((t.x - t.w / 2) / 2, (t.bottom - t.h) / 2, t.w / 2, t.h / 2); } tc.fillStyle = '#fff'; tc.font = '10px sans-serif'; tc.fillText(x.i + ' 物' + map.tracks.length, 2, 220); sheets.push(th); }
       if (x.i < (opt.from || 0)) continue;
       st.n++;
       const me = eye.byName('me'), op = eye.byName('opponent');
@@ -29,6 +31,6 @@
     let sheet = null;
     if (sheets.length) { const cols = Math.min(4, sheets.length), rows = Math.ceil(sheets.length / cols), o = document.createElement('canvas'); o.width = 256 * cols; o.height = 224 * rows; const oc = o.getContext('2d'); sheets.forEach((s, k) => oc.drawImage(s, (k % cols) * 256, Math.floor(k / cols) * 224)); sheet = o.toDataURL('image/jpeg', 0.8); }
     const pct = v => st.n ? Math.round(v / st.n * 100) : null;
-    return { '採点したコマ': st.n, '自分が見えた（点）': pct(st.me), '相手が見えた（点）': pct(st.op), '両方（点）': pct(st.both), '自分の高さ（中央値）': med(st.meH), '相手の高さ（中央値）': med(st.opH), '自分が 1 コマで 60 以上飛んだ回数': st.swapMe, '名前の無い物（平均）': Math.round(st.unnamed.reduce((a, b) => a + b, 0) / (st.unnamed.length || 1)), '目（ミリ秒 平均／95%）': (Math.round(st.ms.reduce((a, b) => a + b, 0) / st.ms.length * 10) / 10) + '／' + p95(st.ms), sheet };
+    return { grid: st.grid || null, '説明': st.briefed || null, '採点したコマ': st.n, '自分が見えた（点）': pct(st.me), '相手が見えた（点）': pct(st.op), '両方（点）': pct(st.both), '自分の高さ（中央値）': med(st.meH), '相手の高さ（中央値）': med(st.opH), '自分が 1 コマで 60 以上飛んだ回数': st.swapMe, '名前の無い物（平均）': Math.round(st.unnamed.reduce((a, b) => a + b, 0) / (st.unnamed.length || 1)), '目（ミリ秒 平均／95%）': (Math.round(st.ms.reduce((a, b) => a + b, 0) / st.ms.length * 10) / 10) + '／' + p95(st.ms), sheet };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

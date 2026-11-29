@@ -38,9 +38,14 @@
       weakUnk: 0.5,       // byte：中身の中で背景を覚えていないセルがこの割合を超えたら「自信の低い手がかり」（名前付きの物と一緒のかたまりでは外す・背景を覚えるのを止めない）
       warmF: 120,         // byte：始まってこのコマまでは、自信の低い手がかりの決まりを使わない
       shareSim: 0.3,      // byte：1 つのかたまりを分け合える物どうしの、しるしの似かたの上限
+      alive: true,        // かたまり・物ごとに決める（11-30 本物の画面で、立っている人物が背景に溶けた）：最近変わった点があるかたまりは残像にしない・
+                          // しばらく追った物は、枠の中の「その物の色」の点を止まっていても前景のままにし、背景として覚えない
+      aliveF: 30,         // alive：このコマ数の中で変わった点を「動いている点」と数える
+      aliveFrac: 0.02,    // alive：かたまりの中の動いている点がこの割合（か 2 点）以上なら生きている
+      keepAge: 10,        // alive：このコマ数以上追った物の色を守る
     }, opt || {});
     let W = 0, H = 0, gw = 0, gh = 0, bg, bgOk, stable, last, fg, lab;
-    let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null;
+    let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null, keep = null, ign = null, floorY = null;
     let prevRows = null, acc = [], moving = [], cam = [], lastShift = [];
     const memo = { tracks: [], bars: [] }; // 名前のメモ
     const perf = { n: 0, sum: 0, max: 0, over: 0, last: 0, hist: [] };
@@ -50,7 +55,7 @@
       W = w; H = h; gw = Math.floor(w / o.cell); gh = Math.floor(h / o.cell);
       const n = gw * gh;
       bg = new Int32Array(n); bgOk = new Uint8Array(n); stable = new Uint16Array(n); last = new Int32Array(n).fill(-1);
-      fg = new Uint8Array(n); lab = new Int32Array(n); occ = new Uint8Array(n);
+      fg = new Uint8Array(n); lab = new Int32Array(n); occ = new Uint8Array(n); keep = new Uint8Array(n); ign = new Uint8Array(n);
       prevRows = null; acc = new Array(o.bands).fill(0); moving = new Array(o.bands).fill(0); cam = new Array(o.bands).fill(0); lastShift = new Array(o.bands).fill(0);
     }
     const rgb = (d, x, y) => { const i = (y * W + x) * 4; return (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
@@ -118,11 +123,13 @@
         const c = rgb(d, gx * o.cell + c2, gy * o.cell + c2);
         if (c === last[k]) { if (stable[k] < 65535) stable[k]++; } else stable[k] = 0;
         last[k] = c;
-        if (stable[k] >= o.stableF && !occ[k]) { bg[k] = c; bgOk[k] = 1; } // 物がいる所では背景を覚えない（体の中の一色の所が背景になって穴が開くので。残像は、かたまりごとの staticF で外す）
+        if (stable[k] >= o.stableF && !occ[k] && !keep[k]) { bg[k] = c; bgOk[k] = 1; } // 物がいる所では背景を覚えない（体の中の一色の所が背景になって穴が開くので。残像は、かたまりごとの staticF で外す）
         const mv = moving[bandOf(gy)] > 0;
-        if (mv && !bgOk[k] && !occ[k]) { bg[k] = c; bgOk[k] = 1; } // 流れて新しく見えた所は、物がいなければ背景
+        if (mv && !bgOk[k] && !occ[k] && !keep[k]) { bg[k] = c; bgOk[k] = 1; } // 流れて新しく見えた所は、物がいなければ背景
         let isFg;
-        if (bgOk[k]) { let dd = dist(c, bg[k]); if (mv) { if (gx > 0 && bgOk[k - 1]) dd = Math.min(dd, dist(c, bg[k - 1])); if (gx < gw - 1 && bgOk[k + 1]) dd = Math.min(dd, dist(c, bg[k + 1])); } isFg = dd > o.diff; }
+        if (ign[k]) isFg = false; // 説明で「無視してよい」と言われた所（点数・ゲージの帯など）
+        else if (keep[k]) isFg = true; // 追っている物の色の点（止まっていても物のまま）
+        else if (bgOk[k]) { let dd = dist(c, bg[k]); if (mv) { if (gx > 0 && bgOk[k - 1]) dd = Math.min(dd, dist(c, bg[k - 1])); if (gx < gw - 1 && bgOk[k + 1]) dd = Math.min(dd, dist(c, bg[k + 1])); } isFg = dd > o.diff; }
         else isFg = mv ? !!occ[k] : (f > o.stableF ? stable[k] < o.stableF : stable[k] < 2 && f > 2); // 背景をまだ覚えていないセルは、最近変わったら前景（流れている間は、物がいる所だけ前景）
         fg[k] = isFg ? 1 : 0; nfg += fg[k];
       }
@@ -146,11 +153,13 @@
           if (py < gh - 1 && fg[p + gw] && !lab[p + gw]) { lab[p + gw] = id; stack.push(p + gw); }
         }
         if (n < o.minCells) { if (o.byte && n >= o.lowCells) lows.push({ id, n, x0, y0, x1, y1, cx: sx / n, cy: sy / n, sig: [...hist].sort((a, b) => b[1] - a[1]).slice(0, 8) }); continue; }
-        if (o.staticF) { // 残像：中身の 9 割以上が staticF コマ変わらない → 背景として覚えて、物にしない
-          let st = 0; for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const q = gy * gw + gx; if (lab[q] === id && stable[q] >= o.staticF) st++; }
-          if (st >= n * 0.9) { for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const q = gy * gw + gx; if (lab[q] === id) { bg[q] = last[q]; bgOk[q] = 1; fg[q] = 0; } } continue; }
+        let blobAlive = false;
+        if (o.staticF) { // 残像：中身の 9 割以上が staticF コマ変わらない → 背景として覚えて、物にしない（alive：最近変わった点が少しでもあれば生きている物なので外さない）
+          let st = 0, mvd = 0; for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const q = gy * gw + gx; if (lab[q] === id) { if (stable[q] >= o.staticF) st++; if (stable[q] < o.aliveF) mvd++; } }
+          const alive = o.alive && mvd >= Math.max(2, n * o.aliveFrac); blobAlive = alive;
+          if (st >= n * 0.9 && !alive) { for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const q = gy * gw + gx; if (lab[q] === id) { bg[q] = last[q]; bgOk[q] = 1; fg[q] = 0; } } continue; }
         }
-        const bl = { id, n, x0, y0, x1, y1, cx: sx / n, cy: sy / n, sig: [...hist].sort((a, b) => b[1] - a[1]).slice(0, 8), weak: o.byte && f > o.warmF && unk > n * o.weakUnk, unkHi: unk > n * o.weakUnk }; // weak：背景を覚えていない所が多い（自信の低い手がかり）
+        const bl = { id, n, x0, y0, x1, y1, cx: sx / n, cy: sy / n, sig: [...hist].sort((a, b) => b[1] - a[1]).slice(0, 8), weak: o.byte && f > o.warmF && unk > n * o.weakUnk, unkHi: unk > n * o.weakUnk, alive: blobAlive }; // weak：背景を覚えていない所が多い（自信の低い手がかり）
         blobs.push(bl);
       }
       if (E.debugBlobs) E.debugBlobs(blobs, lows, f, { bgOk, gw });
@@ -168,6 +177,7 @@
       for (const [, t, b] of pairs) { if (tUsed.has(t)) continue; tUsed.add(t); if (!bTracks.has(b)) bTracks.set(b, []); bTracks.get(b).push(t); }
       for (const [b, ts0] of bTracks) {
         used.add(b);
+        for (const t of ts0) t.live = (t.live || 0) * 0.9 + (b.alive ? 0.1 : 0); // 生きている度合い（かたまりに動く点があったコマの割合）
         let ts = ts0;
         const named = o.byte ? ts.filter(t => t.name) : [];
         if (named.length && ts.length > named.length) { // 名前付きの物がいるかたまりでは、名前の無い物のうち、名前付きの物と色が似たもの（体の切れはし）は分け合えない。
@@ -207,7 +217,14 @@
       }
       tracks = tracks.filter(t => !t.dead);
       // 物がいる所（少し広げた枠）には、次のコマで背景を覚えない（止まっている人が背景に吸い込まれないように）
-      occ.fill(0);
+      occ.fill(0); keep.fill(0);
+      if (o.alive) for (const t of tracks) { // 物の色を守る：枠（＋1 セル）の中で、その物のしるしの上位 6 色の点
+        if (t.age < o.keepAge || t.miss > 10 || !(t.ref || t.sig) || !(t.name || (t.live || 0) > 0.5)) continue; // 名前の付いた物か、生きている物だけ
+        const cols = new Set((t.ref || t.sig).slice(0, 6).map(a => a[0]));
+        const kw = Math.max(t.w, t.rw || 0), kh = Math.max(t.h, t.rh || 0); // 説明で教わった大きさより縮めない（止まっている所が抜けて枠が縮むのを防ぐ）
+        const x0 = Math.max(0, Math.floor((t.x - kw / 2) / C) - 1), x1 = Math.min(gw - 1, Math.ceil((t.x + kw / 2) / C) + 1), y0 = Math.max(0, Math.floor((t.bottom - kh) / C) - 1), y1 = Math.min(gh - 1, Math.ceil(t.bottom / C) + 1);
+        for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const k = gy * gw + gx; if (cols.has(q4(last[k]))) keep[k] = 1; }
+      }
       // 名前が無く、ずっと背景を覚えていない所だけでできている物（切れはし）は、背景を覚えるのを止めない（byte）
       for (const t of tracks) { if (t.age < 3 || t.miss > 10) continue; if (o.byte && !t.name && (t.weakF || 0) > o.stableF) continue; const x0 = Math.max(0, Math.floor((t.x - t.w / 2) / C) - 2), x1 = Math.min(gw - 1, Math.ceil((t.x + t.w / 2) / C) + 2), y0 = Math.max(0, Math.floor((t.bottom - t.h) / C) - 2), y1 = Math.min(gh - 1, Math.ceil(t.bottom / C) + 2); for (let gy = y0; gy <= y1; gy++) occ.fill(1, gy * gw + x0, gy * gw + x1 + 1); }
       // ⑤ 遅い道
@@ -229,7 +246,7 @@
       if (t.age === 30 && !t.ref) t.ref = t.sig; // 長く使うしるし（名前が付いたらメモのしるし）
       // いつもの足もと：最近の足もとのいちばん下（高さの値が大きい方）
       t.bh.push(t.bottom); if (t.bh.length > 120) t.bh.shift();
-      t.base = Math.max(...t.bh);
+      t.base = t.name && floorY !== null ? floorY : Math.max(...t.bh); // 説明で床の高さを教わったら、名前の付いた物はそれを足もとの基準にする
       t.air = t.age > 20 && t.bottom < t.base - o.airPx;
     }
     function mergeSig(a, b) { const m = new Map(a.map(([k, v]) => [k, v * 0.9])); for (const [k, v] of b) m.set(k, (m.get(k) || 0) + v * 0.1); return [...m].sort((x, y) => y[1] - x[1]).slice(0, 8); }
@@ -281,6 +298,30 @@
       if (B) { B.name = name; memo.bars = memo.bars.filter(r => r.name !== name).concat([{ name, y: B.y, cx: (B.x0 + B.x1) / 2 }]); return true; }
       return false;
     };
+    // 最初の説明（11-30 カオル「最初に画面のキャラとかの基本情報を教えてあげれば？」）：誰が説明しても（Claude・Haiku・設定）同じ入口
+    // b = { actors:[{ name, id か box:[x,y,w,h] }], ignore:[[x,y,w,h]…], floor: y }
+    // 物の色：枠の中にあって、枠のすぐ外（3 セルの輪）にはあまり無い色＝その物の色。名前・色・大きさを覚え、止まっていても物のまま（alive の守り）
+    E.brief = b => {
+      if (!W) return 'まだ画面を見ていない';
+      const out = [], C = o.cell;
+      if (b.ignore) { ign.fill(0); for (const [x, y, w, h] of b.ignore) for (let gy = Math.max(0, Math.floor(y / C)); gy <= Math.min(gh - 1, Math.floor((y + h) / C)); gy++) for (let gx = Math.max(0, Math.floor(x / C)); gx <= Math.min(gw - 1, Math.floor((x + w) / C)); gx++) ign[gy * gw + gx] = 1; out.push('無視する所 ' + b.ignore.length); }
+      if (b.floor !== undefined) { floorY = b.floor; out.push('床 ' + b.floor); }
+      for (const a of b.actors || []) {
+        let t = a.id !== undefined ? tracks.find(u => u.id === a.id) : null;
+        const box = a.box || (t ? [t.x - t.w / 2, t.bottom - t.h, t.w, t.h] : null); if (!box) { out.push(a.name + '：枠が無い'); continue; }
+        const gx0 = Math.max(0, Math.floor(box[0] / C)), gx1 = Math.min(gw - 1, Math.floor((box[0] + box[2]) / C)), gy0 = Math.max(0, Math.floor(box[1] / C)), gy1 = Math.min(gh - 1, Math.floor((box[1] + box[3]) / C));
+        const inH = new Map(), ring = new Map();
+        for (let gy = Math.max(0, gy0 - 3); gy <= Math.min(gh - 1, gy1 + 3); gy++) for (let gx = Math.max(0, gx0 - 3); gx <= Math.min(gw - 1, gx1 + 3); gx++) { const q = q4(last[gy * gw + gx]), inside = gx >= gx0 && gx <= gx1 && gy >= gy0 && gy <= gy1, m = inside ? inH : ring; m.set(q, (m.get(q) || 0) + 1); }
+        const sig = [...inH].filter(([q, n]) => n >= 3 && (ring.get(q) || 0) < n / 4).sort((x, y) => y[1] - x[1]).slice(0, 8);
+        if (!t) { let bo = 0; for (const u of tracks) { const ix = Math.max(0, Math.min(u.x + u.w / 2, box[0] + box[2]) - Math.max(u.x - u.w / 2, box[0])), iy = Math.max(0, Math.min(u.bottom, box[1] + box[3]) - Math.max(u.bottom - u.h, box[1])); if (ix * iy > bo) { bo = ix * iy; t = u; } } }
+        if (!t) { t = { id: nextId++, name: null, x: box[0] + box[2] / 2, y: box[1] + box[3] / 2, vx: 0, vy: 0, miss: 0, age: o.keepAge, sig, ref: null, base: null, bh: [], ph: [], conf: 0.6, seenF: f, w: box[2], h: box[3], bottom: box[1] + box[3], size: sig.reduce((s, x) => s + x[1], 0) }; tracks.push(t); }
+        for (const u of tracks) if (u.name === a.name && u !== t) u.name = null;
+        Object.assign(t, { name: a.name, ref: sig.length ? sig : t.sig, live: 1, rw: box[2], rh: box[3], briefed: f, age: Math.max(t.age, o.keepAge), x: box[0] + box[2] / 2, bottom: box[1] + box[3], w: Math.max(t.w, box[2]), h: Math.max(t.h, box[3]) });
+        memo.tracks = memo.tracks.filter(r => r.name !== a.name).concat([{ name: a.name, sig: t.ref, size: t.size, near: null }]);
+        out.push(a.name + '＝' + t.id + '（色 ' + sig.length + '）');
+      }
+      return out.join('・');
+    };
     E.byName = n => (E.map && E.map.tracks.find(t => t.name === n)) || null;           // 見えている物だけ
     E.find = n => (E.map && (E.map.tracks.find(t => t.name === n) || E.map.hidden.find(t => t.name === n))) || null; // 隠れている物も（state・conf・見積もった位置）
     // ③ n コマ先の位置：最近 8 コマの位置から、横はまっすぐ、縦は放物線（重さで落ちる）で延ばす
@@ -300,7 +341,7 @@
       return { x: Math.round(fit(P.map(p => p[1]), 1)), y: Math.round(fit(P.map(p => p[2]), P.length >= 5 ? 2 : 1)), conf: Math.round(t.conf * 100) / 100 };
     };
     E.bar = n => (E.map && E.map.bars.find(b => b.name === n)) || null;
-    E.forget = () => { tracks = []; bars = []; if (bgOk) bgOk.fill(0); };
+    E.forget = () => { tracks = []; bars = []; if (bgOk) bgOk.fill(0); if (ign) ign.fill(0); floorY = null; };
     E.stats = () => { const h = perf.hist.slice().sort((a, b) => a - b); return { avg: perf.n ? Math.round(perf.sum / perf.n * 100) / 100 : 0, p95: h.length ? Math.round(h[Math.floor(h.length * 0.95)] * 100) / 100 : 0, max: Math.round(perf.max * 100) / 100, over: perf.over, n: perf.n }; };
     E.exportMemo = () => JSON.stringify(memo);
     E.importMemo = s => { const m = typeof s === 'string' ? JSON.parse(s) : s; memo.tracks = m.tracks || []; memo.bars = m.bars || []; };
