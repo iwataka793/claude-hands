@@ -117,3 +117,16 @@ func TestSignSame(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+func TestAuto(t *testing.T) {
+	os.Setenv("HANDS_HOME", t.TempDir())
+	if readAuto() {
+		t.Fatal("ファイルが無いのに on")
+	}
+	if err := writeAuto(true); err != nil || !readAuto() {
+		t.Fatalf("on にできない：%v", err)
+	}
+	if err := writeAuto(false); err != nil || readAuto() {
+		t.Fatalf("off にできない：%v", err)
+	}
+}

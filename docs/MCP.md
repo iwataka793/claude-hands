@@ -134,6 +134,12 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 - **もう 1 つの拡張機能に回す（mcp-31〜）**：Claude デスクトップは iPhone の拡張機能を 2 つ動かすことがある（同じ Claude.exe の下。2026-11-29 に 09:55:27 と 09:55:44 の 2 つを確かめた）。iPhone を動かせるのは札（holdPort）を持った 1 つだけなので、札を持っていない方に来た呼び出しは「別の iPhone の道具が使っています」で失敗していた（最大 30 分）→ 札を持っていない方は、札を持った方の連動の口へそのまま回す（画像も返す・why もそのまま）。札を取った方が link.json を書き直す
 - 使い方は PC.md の「台本」の連動の手
 
+### 見張り（WATCH。8 番。mcp-31〜）
+
+- スイッチの窓の **AUTO** が on（`devkit\hands\auto.txt`。切り替えるのはカオルだけ）で、iPhone のスイッチがオフでなく、この拡張機能が iPhone を持っている（つながっている）ときだけ動く。見張りのためにはつながない・スイッチの「使った時刻」も進めない
+- iPhone のアプリが落ちた記録：1 分ごとに一覧を見て、新しい .ips を `devkit\iphone-mcp\crashes` に写し、TIMELINE に「見張り：…を PC に写した」と残す。最初の 1 回は今ある分を見たことにするだけ（`crashes\seen.txt`）。200 個・50 MB を超えたら古い写しから消す
+- 中身を読むのは Claude（pc_files か iphone_info crashes の file）
+
 ### 操作の記録（7 番。mcp-26〜）
 
 - 道具の呼び出しは全部 TIMELINE（`devkit\hands\timeline`）に入る（前から）。**動かす道具の前後の画面**も小さな JPEG で `devkit\hands\iphone-shots\日付\` に残し、TIMELINE の行の `shot` に名前を付ける（PC の中だけ。通知やメッセージが写るので外へ出さない）

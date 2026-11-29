@@ -35,7 +35,7 @@ var sensitivePathRe = regexp.MustCompile(`(?i)(` + strings.Join([]string{
 }, "|") + `)`)
 
 // スイッチの置き場所：許可があっても触らせない
-var switchPathRe = regexp.MustCompile(`(?i)(\\devkit\\pc-agent\b|\\devkit\\browser\\(mode|last-used)\.txt|\\ProgramData\\pc-agent\b|\\devkit\\iphone-mcp\\(mode|allow|last-used)\.txt|pc-agent\.exe|\bmode\.txt\b|\ballow\.txt\b)`)
+var switchPathRe = regexp.MustCompile(`(?i)(\\devkit\\hands\\auto\.txt\b|\\devkit\\pc-agent\b|\\devkit\\browser\\(mode|last-used)\.txt|\\ProgramData\\pc-agent\b|\\devkit\\iphone-mcp\\(mode|allow|last-used)\.txt|pc-agent\.exe|\bmode\.txt\b|\ballow\.txt\b)`)
 
 // 箱（Sandboxie）の設定：許可があっても触らせない（2026-11-28）。設定は pc-setup.bat（UAC）が入れ、
 // Sandboxie の EditAdminOnly=y でカオルの普通の権限からは変えられない。ここはその手前の「うっかり」止め。

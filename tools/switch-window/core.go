@@ -471,7 +471,31 @@ type AskView struct {
 	NoSig  bool   `json:"noSig"` // 署名を確かめられなかった（合言葉が無い）
 }
 
+// AUTO（見張り。docs/LINK-DESIGN.md の 4）：%USERPROFILE%\devkit\hands\auto.txt（on / off）。切り替えるのはカオルだけ（この窓）。
+// 見張りが動くのは AUTO が on で、その手のスイッチも入っている間だけ（2026-11-29 カオル）。全部オフ・STOP で off に戻る
+func autoPath() string { return filepath.Join(handsDir(), "auto.txt") }
+
+func readAuto() bool {
+	b, err := os.ReadFile(autoPath())
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(strings.TrimPrefix(string(b), "\ufeff")), "on")
+}
+
+func writeAuto(on bool) error {
+	if err := os.MkdirAll(handsDir(), 0o755); err != nil {
+		return err
+	}
+	v := "off"
+	if on {
+		v = "on"
+	}
+	return os.WriteFile(autoPath(), []byte(v+"\r\n"), 0o644)
+}
+
 type View struct {
+	Auto      bool      `json:"auto"`
 	Devs      []DevView `json:"devs"`
 	AllowSecs int       `json:"allowSecs"`
 	Ask       *AskView  `json:"ask"`

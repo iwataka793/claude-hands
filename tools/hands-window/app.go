@@ -408,6 +408,12 @@ func (a *App) Stop() string {
 			ng = append(ng, h)
 		}
 	}
+	// AUTO（見張り）も止める（docs/LINK-DESIGN.md の 4：全部まとめて止められるように）
+	if ap := filepath.Join(handsDir(), "auto.txt"); fileExists(ap) {
+		if err := os.WriteFile(ap, []byte("off\r\n"), 0o644); err != nil {
+			ng = append(ng, "AUTO")
+		}
+	}
 	a.mu.Lock()
 	a.stopped = time.Now()
 	a.mu.Unlock()
@@ -523,3 +529,5 @@ func (a *App) FitDone(h int) {
 	a.doneFit = h
 	a.mu.Unlock()
 }
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }

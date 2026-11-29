@@ -39,6 +39,8 @@
   .seg button.on.operate { background:rgba(61,214,140,.12); border-color:rgba(61,214,140,.45); color:var(--op); }
   .allowbox { border:1px solid var(--line); border-radius:16px; padding:8px 12px; display:flex; flex-direction:column; gap:6px; background:var(--card); }
   .allowbox.on { border-color:rgba(255,138,61,.55); }
+  .autobox.on { border-color:rgba(61,214,140,.55); }
+  .autobox .abtn.on { background:var(--op); border-color:var(--op); color:#06140D; }
   .allowrow { display:flex; align-items:center; justify-content:space-between; }
   .allowname { display:flex; align-items:center; gap:10px; }
   .allowname b { font-size:15px; font-weight:700; display:block; }
@@ -124,6 +126,15 @@
     </div>
   </div>
   <div id="devs"></div>
+  <div class="allowbox autobox" id="autobox">
+    <div class="allowrow">
+      <div class="allowname">
+        <span style="color:var(--op);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/></svg></span>
+        <div><b>AUTO</b><span class="jp">見張り：iPhone のアプリが落ちた記録を PC に写す（スイッチが入っている間だけ）</span></div>
+      </div>
+      <button class="abtn" id="autobtn" title="見張りを入れる・切る（切り替えるのはカオルだけ）">OFF</button>
+    </div>
+  </div>
   <div class="allowbox" id="allowbox">
     <div class="allowrow">
       <div class="allowname">
@@ -221,6 +232,8 @@ $('devs').addEventListener('click', async (e) => {
   await A().SetMode(b.dataset.k, b.dataset.m);
   refresh();
 });
+let autoOn = false;
+$('autobtn').onclick = async () => { await A().SetAuto(!autoOn); refresh(); };
 $('hide').onclick = () => A().HidePanel();
 $('min').onclick = () => A().Minimise();
 $('sbtn').onclick = async () => { await A().AllOff(); refresh(); };
@@ -281,6 +294,10 @@ async function refresh() {
   $('ask').classList.add('hidden');
   $('panel').classList.remove('hidden');
   renderDevs(v.devs);
+  autoOn = !!v.auto;
+  $('autobox').classList.toggle('on', autoOn);
+  $('autobtn').classList.toggle('on', autoOn);
+  $('autobtn').textContent = autoOn ? 'ON' : 'OFF';
   const on = v.allowSecs > 0;
   $('allowbox').classList.toggle('on', on);
   $('allowon').classList.toggle('hidden', !on);

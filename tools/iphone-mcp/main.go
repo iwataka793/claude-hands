@@ -66,6 +66,7 @@ func main() {
 		idleLimit: time.Duration(idleMin) * time.Minute,
 	}
 	slog.Info("start", "version", version, "state", stateDir, "pair", pairDir)
+	a.startWatch() // 見張り（watch.go。スイッチの窓の AUTO が on のときだけ）
 
 	// WDA は使わなくなって wdaIdle たったら止める（スイッチが入っていても）
 	wdaIdleMin, _ := strconv.Atoi(env("IPHONE_MCP_WDA_IDLE_MINUTES", "5"))

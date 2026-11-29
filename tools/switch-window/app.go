@@ -159,7 +159,7 @@ func (a *App) place() {
 // State：画面が 0.5 秒ごとに読む
 func (a *App) State() View {
 	devs := devViews()
-	v := View{Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version}
+	v := View{Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version, Auto: readAuto()}
 	v.Last = v.Live.Last
 	a.mu.Lock()
 	v.Ask = askView(a.ask, a.others)
@@ -258,12 +258,27 @@ func setMode(key, mode string) error {
 	return nil
 }
 
-// AllOff：全部オフ
+// SetAuto：AUTO（見張り）を入れる・切る
+func (a *App) SetAuto(on bool) string {
+	if err := writeAuto(on); err != nil {
+		a.say("切り替えられませんでした（" + err.Error() + "）")
+		return err.Error()
+	}
+	if on {
+		a.say("AUTO（見張り）を入れました。動くのはスイッチが入っている間だけです")
+	}
+	return ""
+}
+
+// AllOff：全部オフ（AUTO も）
 func (a *App) AllOff() string {
 	for _, d := range devices() {
 		if _, err := os.Stat(d.Dir); err == nil {
 			_ = writeMode(d.Dir, "off")
 		}
+	}
+	if readAuto() {
+		_ = writeAuto(false)
 	}
 	a.say("全部のスイッチをオフにしました")
 	return ""

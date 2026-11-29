@@ -173,3 +173,13 @@ func TestSideBySide(t *testing.T) {
 		t.Error("http(s) でない URL を開いた")
 	}
 }
+
+// AUTO（見張り）のスイッチのファイルは、Claude の台本・道具から触れない
+func TestAutoIsSwitch(t *testing.T) {
+	if !isSwitchPlace(`C:\Users\x\devkit\hands\auto.txt`) {
+		t.Error("auto.txt がスイッチの置き場所になっていない")
+	}
+	if isSwitchPlace(`C:\Users\x\devkit\hands-notes\auto.txt.bak`) {
+		t.Error("関係ない場所まで止めた")
+	}
+}

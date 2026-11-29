@@ -224,7 +224,8 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
   - 守り：ページ（browser_ の手）から覚えた値は、iPhone では `iphone_app` で http(s) の URL を開くことにしか使えない（打つ・押す・アプリの URL で台本を動かす・iCloud に書く、には使わない。LINK-DESIGN.md の守りの 1）。PC のスイッチがオフなら連動の手も動かない
   - iPhone は USB でつないでいるときだけ（Wi-Fi ではつながらない。2026-11-29）
 - **COMPARE（並べる。pc-75〜）**：`hands action=compare url=https://…`（台本では `{"tool":"compare","args":{"url":…}}`）。同じページを PC の Chrome（Claude 用・新しいタブ）と iPhone の Safari で開いて撮り、左 PC・右 iPhone で 1 枚に並べて返す（台本では文字だけ）。`devkit\hands\compare\日時.jpg` に残す（14 日）。http(s) の URL だけ。ブラウザのスイッチと iPhone のスイッチが要る
-- まだ無いもの（あとで）：WATCH（見張り）・記録から自動で台本を作る・似た台本を道具が自動で添える（操作研究）
+- **WATCH（見張り。pc-75〜・mcp-31〜）**：スイッチの窓の AUTO の段（ON/OFF。切り替えるのはカオルだけ。全部オフ・LIVE の STOP で OFF）。動くのはスイッチが入っている間だけ。いまある見張りは「iPhone のアプリが落ちた記録を PC に写す」（MCP.md の「見張り」）。`devkit\hands\auto.txt` はスイッチの置き場所の扱い（Claude の道具・台本からは触れない）
+- まだ無いもの（あとで）：記録から自動で台本を作る・似た台本を道具が自動で添える（操作研究）
 
 ## 取り置き（2026-11-27 から）
 
