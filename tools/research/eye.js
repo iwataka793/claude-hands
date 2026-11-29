@@ -240,7 +240,7 @@
         }
       }
       for (const t of tracks) if (!tUsed.has(t) || t.miss > 0) { if (t.miss > 0 || !tUsed.has(t)) { if (!tUsed.has(t)) t.miss++; t.x += t.vx; t.vx *= 0.995; t.conf *= 0.9; } }
-      for (const b of blobs) if (!used.has(b)) { const t = { id: nextId++, name: null, x: b.cx * C, y: b.cy * C, vx: 0, vy: 0, miss: 0, age: 0, sig: b.sig, ref: null, base: null, bh: [], ph: [], conf: 0.5, seenF: f }; upd(t, b.x0, b.y0, b.x1, b.y1, b.cx, b.cy, b.n, b.sig); tracks.push(t); }
+      for (const b of blobs) if (!used.has(b)) { const t = { id: nextId++, name: null, bornX: b.cx * C, bornY: b.cy * C, x: b.cx * C, y: b.cy * C, vx: 0, vy: 0, miss: 0, age: 0, sig: b.sig, ref: null, base: null, bh: [], ph: [], conf: 0.5, seenF: f }; upd(t, b.x0, b.y0, b.x1, b.y1, b.cx, b.cy, b.n, b.sig); tracks.push(t); }
       tracks = tracks.filter(t => t.miss <= (o.byte && t.name ? o.ttlNamed : o.ttl));
       // 二重の番号をまとめる：枠が大きく重なり、しるしも似ていれば、古い方（名前のある方）に残す
       for (let i = 0; i < tracks.length; i++) for (let j = i + 1; j < tracks.length; j++) {
@@ -284,7 +284,7 @@
       t.air = t.age > 20 && t.bottom < t.base - o.airPx;
     }
     function mergeSig(a, b) { const m = new Map(a.map(([k, v]) => [k, v * 0.9])); for (const [k, v] of b) m.set(k, (m.get(k) || 0) + v * 0.1); return [...m].sort((x, y) => y[1] - x[1]).slice(0, 8); }
-    const out = t => ({ conf: Math.round(t.conf * 100) / 100, seenAgo: f - t.seenF, state: t.miss ? 'hidden' : 'visible', id: t.id, name: t.name, sigKey: t.sig ? t.sig.slice(0, 3).map(a => a[0]).sort().join('.') : '', x: Math.round(t.x), y: Math.round(t.y), w: t.w, h: t.h, bottom: t.bottom, vx: Math.round(t.vx * 10) / 10, vy: Math.round(t.vy * 10) / 10, air: !!t.air, size: t.size, age: t.age, taught: !!t.cmap });
+    const out = t => ({ conf: Math.round(t.conf * 100) / 100, seenAgo: f - t.seenF, state: t.miss ? 'hidden' : 'visible', id: t.id, name: t.name, sigKey: t.sig ? t.sig.slice(0, 3).map(a => a[0]).sort().join('.') : '', x: Math.round(t.x), y: Math.round(t.y), w: t.w, h: t.h, bottom: t.bottom, vx: Math.round(t.vx * 10) / 10, vy: Math.round(t.vy * 10) / 10, air: !!t.air, size: t.size, age: t.age, taught: !!t.cmap, bornX: Math.round(t.bornX === undefined ? t.x : t.bornX), bornY: Math.round(t.bornY === undefined ? t.y : t.bornY) });
 
     // ゲージ：上下の帯で、同じ色が長く続く横の線（2 行続けて同じ）を探す
     function findBars(d) {

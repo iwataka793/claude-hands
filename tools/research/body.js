@@ -12,7 +12,7 @@
   const now = () => performance.now();
   function pct(a, p) { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return Math.round(s[Math.floor(s.length * p)] * 100) / 100; }
   function createBody(cfg) {
-    const c = Object.assign({ snapEvery: 15, snaps: 48, idleEvery: 120, budgetEye: 4, budgetBrain: 1, keyTarget: () => document, minConfAct: 0.5, interruptible: ['approach', 'retreat', 'guard', 'poke', 'jab'], commitF: 5, hitLook: 30, hitDrop: 2, hitGap: 30, hitsMax: 50, hitImgs: 20, jumpPx: 60 }, cfg);
+    const c = Object.assign({ snapEvery: 15, snaps: 48, idleEvery: 120, budgetEye: 4, budgetBrain: 1, keyTarget: () => document, minConfAct: 0.5, interruptible: ['approach', 'retreat', 'guard', 'poke', 'jab'], commitF: 5, hitLook: 30, hitDrop: 2, hitGap: 30, hitsMax: 50, hitImgs: 20, jumpPx: 60, projBorn: 100 }, cfg);
     const cv = typeof c.canvas === 'string' ? document.querySelector(c.canvas) : c.canvas;
     const cx = cv.getContext('2d', { willReadFrequently: true });
     const eye = createEye(c.eye || {}), brain = createBrain(c.brain || {}), look = typeof createLook === 'function' ? createLook(c.look || {}) : null;
@@ -50,7 +50,9 @@
         idle = 0;
         if (op.sigKey && op.sigKey !== who) { who = op.sigKey; brain.setWho(who); }
         if (cool > 0) cool--;
-        const proj = map.tracks.some(t => !t.name && t.w < 60 && t.h < 60 && Math.sign(me.x - t.x) * t.vx > 2); h.proj = proj;
+        // 飛び道具：名前の無い小さい物がこちらへ飛んでくる。ただし相手から出てきた物だけ（相手の近く 100 ピクセル以内で生まれ、相手の体の高さの範囲にいる）。
+        // 11-30 本物の春麗戦で、後ろで自転車に乗る人・スクロールの背景のかけらを飛び道具と見て、守りばかりになった
+        const proj = map.tracks.some(t => !t.name && t.w < 60 && t.h < 60 && Math.sign(me.x - t.x) * t.vx > 2 && (t.bornX === undefined || (Math.abs(t.bornX - op.x) < c.projBorn && t.y > op.bottom - op.h - 20 && t.y < op.bottom + 10))); h.proj = proj;
         const conf = op.conf === undefined ? 1 : op.conf;
         // 抑制：出している途中の操作の列を、状況が大きく変わったら止める（止められるのは、止めてよい役か、出し始めて commitF コマ以内）
         if (B.q.length && B.cur) {
