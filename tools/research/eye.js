@@ -1,4 +1,6 @@
-// 汎用の目（画像の目）v1（2026-11-29）。RESEARCH-DESIGN の 13
+// 汎用の目（画像の目）v2（2026-11-29）。RESEARCH-DESIGN の 13
+// v2：⑥ 確信度・最後に見えたコマ・見えている／隠れている ⑦ 画面のずれ（帯ごと・奥と手前で速さが違っても）を測って背景もずらす
+//     ② 隠れている間も位置を見積もって覚え、出てきたら同じ番号で拾う ③ 何コマ先の位置の予測（横はまっすぐ・縦は放物線）
 // 入力：RGBA の絵（ImageData か {data,width,height}）。ゲームのプログラムは読まない（画面の絵だけ）
 // 出力：画面の地図 EYE.map = { f, ms, tracks:[物], bars:[ゲージ], fg }
 //   物：{ id, name, x, y, w, h, bottom, vx, vy, air, size, age, sig }  ゲージ：{ id, name, value(0〜1), len, max }
@@ -21,9 +23,15 @@
       barBands: [[0, 0.2], [0.8, 1]], // ゲージを探す高さ（画面の上 20%・下 20%）
       barMinLen: 60,      // ゲージの最小の長さ（ピクセル）
       budgetMs: 4,
+      bands: 16,          // 画面のずれを測る横の帯の数（奥と手前で流れる速さが違ってもよいように。細かいほど層の境目に強い）
+      maxShift: 10,       // 1 コマで測るずれの最大（ピクセル）
+      minSig: 0.2,        // しるしの重なりがこれより低いものは、同じ物と見なさない（⑥）
+      minConf: 0.3,       // 確信度がこれより低い物は「見えている」と言わない
+      staticF: 30,        // かたまりの中身がこのコマ数まったく変わらなければ背景（残像）として外す。0 で外さない
     }, opt || {});
     let W = 0, H = 0, gw = 0, gh = 0, bg, bgOk, stable, last, fg, lab;
     let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null;
+    let prevRows = null, acc = [], moving = [], cam = [], lastShift = [];
     const memo = { tracks: [], bars: [] }; // 名前のメモ
     const perf = { n: 0, sum: 0, max: 0, over: 0, last: 0, hist: [] };
     const E = { map: null, perf, memo, opt: o };
@@ -33,6 +41,7 @@
       const n = gw * gh;
       bg = new Int32Array(n); bgOk = new Uint8Array(n); stable = new Uint16Array(n); last = new Int32Array(n).fill(-1);
       fg = new Uint8Array(n); lab = new Int32Array(n); occ = new Uint8Array(n);
+      prevRows = null; acc = new Array(o.bands).fill(0); moving = new Array(o.bands).fill(0); cam = new Array(o.bands).fill(0); lastShift = new Array(o.bands).fill(0);
     }
     const rgb = (d, x, y) => { const i = (y * W + x) * 4; return (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
     const dist = (a, b) => Math.abs((a >> 16) - (b >> 16)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255));
@@ -43,18 +52,68 @@
       return ta && tb ? s / Math.min(ta, tb) : 0;
     }
 
+    // ⑦ 帯ごとの画面のずれ：帯の中の 3 行を 1 ピクセルずつ読み、前のコマと一番よく重なるずれを探す
+    const bandOf = gy => Math.min(o.bands - 1, Math.floor(gy * o.bands / gh));
+    function measureShift(d) {
+      const rows = [];
+      for (let b = 0; b < o.bands; b++) {
+        const gy0 = Math.ceil(b * gh / o.bands), gy1 = Math.ceil((b + 1) * gh / o.bands), gys = [gy0 + 1, Math.max(gy0, gy1 - 2)];
+        rows.push(gys.map(g => { const y = Math.min(H - 1, g * o.cell + (o.cell >> 1)), a = new Int16Array(W); for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; a[x] = d[i] + d[i + 1] + d[i + 2]; } a.gy = g; return a; }));
+      }
+      const out = new Array(o.bands).fill(0), M = o.maxShift;
+      if (prevRows) for (let b = 0; b < o.bands; b++) {
+        const cost = (dx, st) => { let c = 0, n = 0; for (let r = 0; r < rows[b].length; r++) { const cur = rows[b][r], pre = prevRows[b][r], ro = Math.min(gh - 1, cur.gy) * gw; for (let x = M; x < W - M; x += st || 1) { if (occ[ro + ((x / o.cell) | 0)]) continue; c += Math.min(90, Math.abs(cur[x] - pre[x + dx])); n++; } } return n ? c / n : Infinity; }; // 物がいる所は数えない・大きな差は頭打ち
+        const c0q = cost(0);
+        if (c0q <= 1) { lastShift[b] = 0; continue; } // 止まっている帯は探さない（時間を使わない）
+        // 粗く（4 ピクセルおき）全部の候補を比べて良い 3 つに絞り、その近くだけ 1 ピクセルずつ比べて決める
+        const coarse = []; for (let dx = -M; dx <= M; dx++) coarse.push([cost(dx, 4), dx]);
+        coarse.sort((a, c) => a[0] - c[0]);
+        const cs = new Array(2 * M + 1).fill(Infinity); cs[M] = c0q;
+        for (const [, cdx] of coarse.slice(0, 3)) for (let dx = Math.max(-M, cdx - 1); dx <= Math.min(M, cdx + 1); dx++) if (cs[dx + M] === Infinity) cs[dx + M] = cost(dx);
+        const c0 = cs[M], bc = Math.min(...cs);
+        if (E.debugShift) E.debugShift(b, cs, f);
+        // 同じくらい合う候補（くり返し模様）が並んだら、前のコマのずれに近い方 → 0 に近い方
+        let best = 0, bk = Infinity;
+        for (let i = 0; i < cs.length; i++) if (cs[i] <= bc * 1.05 + 0.2) { const dx = i - M, key = Math.abs(dx - lastShift[b]) * 2 + Math.abs(dx) * 0.1; if (key < bk) { bk = key; best = dx; } }
+        if (best !== 0 && c0 > 1 && bc < c0 * 0.5) out[b] = best; // 画面が best ピクセル左へ流れた（カメラは右へ）
+        lastShift[b] = out[b];
+      }
+      prevRows = rows;
+      return out;
+    }
+    // 帯の行を、セル 1 つ分ずらす（s=+1：中身が左へ 1 セル）
+    function rollBand(b, s) {
+      const gy0 = Math.ceil(b * gh / o.bands), gy1 = Math.ceil((b + 1) * gh / o.bands);
+      for (let gy = gy0; gy < gy1; gy++) {
+        const r = gy * gw;
+        if (s > 0) { for (let gx = 0; gx < gw - 1; gx++) { const k = r + gx; bg[k] = bg[k + 1]; bgOk[k] = bgOk[k + 1]; } bgOk[r + gw - 1] = 0; }
+        else { for (let gx = gw - 1; gx > 0; gx--) { const k = r + gx; bg[k] = bg[k - 1]; bgOk[k] = bgOk[k - 1]; } bgOk[r] = 0; }
+      }
+    }
+
     function step(img) {
       const t0 = now(); f++;
       if (img.width !== W || img.height !== H) init(img.width, img.height);
       const d = img.data, c2 = o.cell >> 1;
+      const sh = measureShift(d);
+      for (let b = 0; b < o.bands; b++) {
+        cam[b] = sh[b]; if (sh[b]) moving[b] = 3; else if (moving[b] > 0) moving[b]--;
+        acc[b] += sh[b];
+        while (acc[b] >= o.cell) { rollBand(b, 1); acc[b] -= o.cell; }
+        while (acc[b] <= -o.cell) { rollBand(b, -1); acc[b] += o.cell; }
+      }
       // ①② 読む・背景
       let nfg = 0;
       for (let gy = 0, k = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++, k++) {
         const c = rgb(d, gx * o.cell + c2, gy * o.cell + c2);
         if (c === last[k]) { if (stable[k] < 65535) stable[k]++; } else stable[k] = 0;
         last[k] = c;
-        if (stable[k] >= o.stableF && !occ[k]) { bg[k] = c; bgOk[k] = 1; }
-        const isFg = bgOk[k] ? dist(c, bg[k]) > o.diff : (f > o.stableF ? stable[k] < o.stableF : stable[k] < 2 && f > 2); // 背景をまだ覚えていないセルは、最近変わったら前景
+        if (stable[k] >= o.stableF && (!occ[k] || stable[k] >= o.stableF * 2)) { bg[k] = c; bgOk[k] = 1; } // 物がいる所でも、2 倍の間まったく変わらなければ背景（残像を消す）
+        const mv = moving[bandOf(gy)] > 0;
+        if (mv && !bgOk[k] && !occ[k]) { bg[k] = c; bgOk[k] = 1; } // 流れて新しく見えた所は、物がいなければ背景
+        let isFg;
+        if (bgOk[k]) { let dd = dist(c, bg[k]); if (mv) { if (gx > 0 && bgOk[k - 1]) dd = Math.min(dd, dist(c, bg[k - 1])); if (gx < gw - 1 && bgOk[k + 1]) dd = Math.min(dd, dist(c, bg[k + 1])); } isFg = dd > o.diff; }
+        else isFg = mv ? !!occ[k] : (f > o.stableF ? stable[k] < o.stableF : stable[k] < 2 && f > 2); // 背景をまだ覚えていないセルは、最近変わったら前景（流れている間は、物がいる所だけ前景）
         fg[k] = isFg ? 1 : 0; nfg += fg[k];
       }
       const fgFrac = nfg / (gw * gh);
@@ -76,14 +135,21 @@
           if (py > 0 && fg[p - gw] && !lab[p - gw]) { lab[p - gw] = id; stack.push(p - gw); }
           if (py < gh - 1 && fg[p + gw] && !lab[p + gw]) { lab[p + gw] = id; stack.push(p + gw); }
         }
-        if (n >= o.minCells) blobs.push({ id, n, x0, y0, x1, y1, cx: sx / n, cy: sy / n, sig: [...hist].sort((a, b) => b[1] - a[1]).slice(0, 8) });
+        if (n < o.minCells) continue;
+        if (o.staticF) { // 残像：中身の 9 割以上が staticF コマ変わらない → 背景として覚えて、物にしない
+          let st = 0; for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const q = gy * gw + gx; if (lab[q] === id && stable[q] >= o.staticF) st++; }
+          if (st >= n * 0.9) { for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const q = gy * gw + gx; if (lab[q] === id) { bg[q] = last[q]; bgOk[q] = 1; fg[q] = 0; } } continue; }
+        }
+        blobs.push({ id, n, x0, y0, x1, y1, cx: sx / n, cy: sy / n, sig: [...hist].sort((a, b) => b[1] - a[1]).slice(0, 8) });
       }
       // ④ 追う：近くて色が似た物から順に対応づける。1 つのかたまりに 2 つの物が入ったら、しるしの色の位置で分ける
       const C = o.cell, used = new Set(), pairs = [];
       for (const t of tracks) for (const b of blobs) {
         const bx = b.cx * C, by = b.cy * C, dd = Math.hypot(bx - (t.x + t.vx), by - (t.y + t.vy));
-        if (dd > o.maxJump + Math.max(b.x1 - b.x0, b.y1 - b.y0) * C / 2) continue;
-        pairs.push([dd / o.maxJump - sigSim(t.sig, b.sig), t, b]);
+        if (dd > o.maxJump + Math.min(t.w || 0, (b.x1 - b.x0 + 1) * C) / 2 + t.miss * 2) continue; // 許す距離は横幅で（背の高さでは広げない）
+        const ss = sigSim(t.ref || t.sig, b.sig);
+        if (t.age > 10 && ss < o.minSig) continue; // ⑥ 色がまるで違う（背景の絵など）なら同じ物と見なさない
+        pairs.push([dd / o.maxJump - ss, t, b]);
       }
       pairs.sort((a, b) => a[0] - b[0]);
       const tUsed = new Set(), bTracks = new Map();
@@ -97,8 +163,8 @@
           if (n >= 2) upd(t, x0, y0, x1, y1, sx / n, sy / n, n, null); else t.miss++;
         }
       }
-      for (const t of tracks) if (!tUsed.has(t)) t.miss++;
-      for (const b of blobs) if (!used.has(b)) { const t = { id: nextId++, name: null, x: b.cx * C, y: b.cy * C, vx: 0, vy: 0, miss: 0, age: 0, sig: b.sig, base: null, bh: [] }; upd(t, b.x0, b.y0, b.x1, b.y1, b.cx, b.cy, b.n, b.sig); tracks.push(t); }
+      for (const t of tracks) if (!tUsed.has(t) || t.miss > 0) { if (t.miss > 0 || !tUsed.has(t)) { if (!tUsed.has(t)) t.miss++; t.x += t.vx; t.vx *= 0.995; t.conf *= 0.9; } }
+      for (const b of blobs) if (!used.has(b)) { const t = { id: nextId++, name: null, x: b.cx * C, y: b.cy * C, vx: 0, vy: 0, miss: 0, age: 0, sig: b.sig, ref: null, base: null, bh: [], ph: [], conf: 0.5, seenF: f }; upd(t, b.x0, b.y0, b.x1, b.y1, b.cx, b.cy, b.n, b.sig); tracks.push(t); }
       tracks = tracks.filter(t => t.miss <= o.ttl);
       // 二重の番号をまとめる：枠が大きく重なり、しるしも似ていれば、古い方（名前のある方）に残す
       for (let i = 0; i < tracks.length; i++) for (let j = i + 1; j < tracks.length; j++) {
@@ -116,21 +182,25 @@
       readBars(d);
       const ms = now() - t0;
       perf.n++; perf.sum += ms; perf.last = ms; if (ms > perf.max) perf.max = ms; if (ms > o.budgetMs) perf.over++; perf.hist.push(ms); if (perf.hist.length > 300) perf.hist.shift();
-      E.map = { f, ms, fg: Math.round(fgFrac * 100), tracks: tracks.filter(t => t.miss === 0).map(out), lost: tracks.filter(t => t.miss > 0 && t.name).map(t => t.name), bars: bars.map(b => ({ id: b.id, name: b.name, value: b.max ? b.len / b.max : 0, len: b.len, max: b.max, y: b.y, x0: b.x0, x1: b.x1, color: b.color, changed: b.changed })) };
+      E.map = { f, ms, fg: Math.round(fgFrac * 100), tracks: tracks.filter(t => t.miss === 0 && t.conf >= o.minConf).map(out), hidden: tracks.filter(t => t.miss > 0 || t.conf < o.minConf).filter(t => t.name || t.age > 20).map(out), lost: tracks.filter(t => t.miss > 0 && t.name).map(t => t.name), cam: cam.slice(), unsure: tracks.filter(t => t.name && t.conf < 0.5).map(t => t.name), bars: bars.map(b => ({ id: b.id, name: b.name, value: b.max ? b.len / b.max : 0, len: b.len, max: b.max, y: b.y, x0: b.x0, x1: b.x1, color: b.color, changed: b.changed })) };
       return E.map;
     }
     function upd(t, x0, y0, x1, y1, cx, cy, n, sig) {
       const C = o.cell, nx = cx * C, ny = cy * C;
       if (t.age > 0) { t.vx = t.vx * 0.6 + (nx - t.x) * 0.4; t.vy = t.vy * 0.6 + (ny - t.y) * 0.4; }
-      t.x = nx; t.y = ny; t.w = (x1 - x0 + 1) * C; t.h = (y1 - y0 + 1) * C; t.bottom = (y1 + 1) * C; t.size = n; t.miss = 0; t.age++;
+      const prevSize = t.size || n;
+      if (sig) { const q = Math.min(1, sigSim(t.ref || t.sig, sig) + 0.2), sr = Math.min(n / prevSize, prevSize / n); t.conf = (t.conf || 0.5) * 0.6 + (0.6 * q + 0.4 * sr) * 0.4; } else t.conf = (t.conf || 0.5) * 0.8 + 0.1; // 分けて見つけた（くっついている）ときは少し下げる
+      t.x = nx; t.y = ny; t.w = (x1 - x0 + 1) * C; t.h = (y1 - y0 + 1) * C; t.bottom = (y1 + 1) * C; t.size = n; t.miss = 0; t.age++; t.seenF = f;
+      t.ph.push([f, nx, ny]); if (t.ph.length > 8) t.ph.shift();
       if (sig) t.sig = t.age < 30 || !t.sig ? sig : mergeSig(t.sig, sig);
+      if (t.age === 30 && !t.ref) t.ref = t.sig; // 長く使うしるし（名前が付いたらメモのしるし）
       // いつもの足もと：最近の足もとのいちばん下（高さの値が大きい方）
       t.bh.push(t.bottom); if (t.bh.length > 120) t.bh.shift();
       t.base = Math.max(...t.bh);
       t.air = t.age > 20 && t.bottom < t.base - o.airPx;
     }
     function mergeSig(a, b) { const m = new Map(a.map(([k, v]) => [k, v * 0.9])); for (const [k, v] of b) m.set(k, (m.get(k) || 0) + v * 0.1); return [...m].sort((x, y) => y[1] - x[1]).slice(0, 8); }
-    const out = t => ({ id: t.id, name: t.name, sigKey: t.sig ? t.sig.slice(0, 3).map(a => a[0]).sort().join('.') : '', x: Math.round(t.x), y: Math.round(t.y), w: t.w, h: t.h, bottom: t.bottom, vx: Math.round(t.vx * 10) / 10, vy: Math.round(t.vy * 10) / 10, air: !!t.air, size: t.size, age: t.age });
+    const out = t => ({ conf: Math.round(t.conf * 100) / 100, seenAgo: f - t.seenF, state: t.miss ? 'hidden' : 'visible', id: t.id, name: t.name, sigKey: t.sig ? t.sig.slice(0, 3).map(a => a[0]).sort().join('.') : '', x: Math.round(t.x), y: Math.round(t.y), w: t.w, h: t.h, bottom: t.bottom, vx: Math.round(t.vx * 10) / 10, vy: Math.round(t.vy * 10) / 10, air: !!t.air, size: t.size, age: t.age });
 
     // ゲージ：上下の帯で、同じ色が長く続く横の線（2 行続けて同じ）を探す
     function findBars(d) {
@@ -163,19 +233,36 @@
         if (tracks.some(t => t.name === r.name && t.miss === 0)) continue;
         let best = null, bs = 0.35;
         for (const t of tracks) { if (t.name || t.miss || t.age < 5 || (r.size && t.size < r.size * 0.4)) continue; let s = sigSim(r.sig, t.sig); if (r.near) s -= Math.hypot(t.x - r.near[0], t.y - r.near[1]) / (W * 4); if (s > bs) { bs = s; best = t; } }
-        if (best) { for (const t of tracks) if (t.name === r.name) t.name = null; best.name = r.name; }
+        if (best) { for (const t of tracks) if (t.name === r.name) t.name = null; best.name = r.name; best.ref = r.sig; }
       }
       for (const r of memo.bars) for (const B of bars) if (!B.name && Math.abs(B.y - r.y) <= 6 && Math.abs((B.x0 + B.x1) / 2 - r.cx) < 40) B.name = r.name;
     }
     E.step = step;
     E.name = (id, name, opts) => { // 物かゲージに名前を付けて、メモに残す
       const t = tracks.find(t => t.id === id);
-      if (t) { for (const u of tracks) if (u.name === name) u.name = null; t.name = name; memo.tracks = memo.tracks.filter(r => r.name !== name).concat([{ name, sig: t.sig, size: t.size, near: opts && opts.keepPlace ? [t.x, t.y] : null }]); return true; }
+      if (t) { for (const u of tracks) if (u.name === name) u.name = null; t.name = name; t.ref = t.sig; memo.tracks = memo.tracks.filter(r => r.name !== name).concat([{ name, sig: t.sig, size: t.size, near: opts && opts.keepPlace ? [t.x, t.y] : null }]); return true; }
       const B = bars.find(b => b.id === id);
       if (B) { B.name = name; memo.bars = memo.bars.filter(r => r.name !== name).concat([{ name, y: B.y, cx: (B.x0 + B.x1) / 2 }]); return true; }
       return false;
     };
-    E.byName = n => (E.map && E.map.tracks.find(t => t.name === n)) || null;
+    E.byName = n => (E.map && E.map.tracks.find(t => t.name === n)) || null;           // 見えている物だけ
+    E.find = n => (E.map && (E.map.tracks.find(t => t.name === n) || E.map.hidden.find(t => t.name === n))) || null; // 隠れている物も（state・conf・見積もった位置）
+    // ③ n コマ先の位置：最近 8 コマの位置から、横はまっすぐ、縦は放物線（重さで落ちる）で延ばす
+    E.predict = (n, ahead) => {
+      const t = tracks.find(t => t.name === n || t.id === n); if (!t || t.ph.length < 3) return t ? { x: t.x, y: t.y } : null;
+      const P = t.ph, f0 = P[P.length - 1][0], ts = P.map(p => p[0] - f0), T = f + (ahead || 1) - f0;
+      const fit = (vals, deg) => { // 最小二乗（1 次か 2 次）
+        const m = ts.length; let s0 = m, s1 = 0, s2 = 0, s3 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0;
+        for (let i = 0; i < m; i++) { const x = ts[i], y = vals[i]; s1 += x; s2 += x * x; s3 += x * x * x; s4 += x * x * x * x; y0 += y; y1 += x * y; y2 += x * x * y; }
+        if (deg === 1) { const den = s0 * s2 - s1 * s1 || 1; const b = (s0 * y1 - s1 * y0) / den, a = (y0 - b * s1) / s0; return a + b * T; }
+        const A = [[s0, s1, s2], [s1, s2, s3], [s2, s3, s4]], Y = [y0, y1, y2];
+        const det = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+        const D = det(A); if (Math.abs(D) < 1e-9) return vals[vals.length - 1];
+        const c = [0, 1, 2].map(j => det(A.map((row, i) => row.map((v, k) => k === j ? Y[i] : v))) / D);
+        return c[0] + c[1] * T + c[2] * T * T;
+      };
+      return { x: Math.round(fit(P.map(p => p[1]), 1)), y: Math.round(fit(P.map(p => p[2]), P.length >= 5 ? 2 : 1)), conf: Math.round(t.conf * 100) / 100 };
+    };
     E.bar = n => (E.map && E.map.bars.find(b => b.name === n)) || null;
     E.forget = () => { tracks = []; bars = []; if (bgOk) bgOk.fill(0); };
     E.stats = () => { const h = perf.hist.slice().sort((a, b) => a - b); return { avg: perf.n ? Math.round(perf.sum / perf.n * 100) / 100 : 0, p95: h.length ? Math.round(h[Math.floor(h.length * 0.95)] * 100) / 100 : 0, max: Math.round(perf.max * 100) / 100, over: perf.over, n: perf.n }; };
