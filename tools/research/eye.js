@@ -113,9 +113,19 @@
       const C = o.cell, mj = o.maxJump, rw = Math.max(t.rw || t.w || 16, 16), rh = Math.max(t.rh || t.h || 16, 16), cm = t.cmap;
       const cl = (v, m) => Math.max(0, Math.min(m - 1, v));
       const scan = (x0, x1, y0, y1, keepPts) => { let sw = 0, sx = 0, sy = 0, n = 0; const xs = [], ys = []; for (let gy = cl(Math.floor(y0 / C), gh); gy <= cl(Math.floor(y1 / C), gh); gy++) for (let gx = cl(Math.floor(x0 / C), gw); gx <= cl(Math.floor(x1 / C), gw); gx++) { const k = gy * gw + gx; if (ign[k]) continue; const w = cm.get(q4(last[k])); if (!w) continue; sw += w; sx += w * gx; sy += w * gy; n++; if (keepPts) { xs.push(gx); ys.push(gy); } } return { sw, n, cx: sw ? sx / sw : 0, cy: sw ? sy / sw : 0, xs, ys }; };
-      const px = t.x + (t.vx || 0), pb = t.bottom;
-      const a = scan(px - rw / 2 - mj, px + rw / 2 + mj, pb - rh - mj, pb + mj, false);
-      if (a.n < t.cref * o.cMin) return null;
+      // ① 画面全体で、その物の色がいちばん濃く集まっている窓（教わった大きさの長い方の 7 割の四角）を合計の表で探す。前の位置に近い方を少し優先（速く動いても・近くに似た色があっても本人に戻る）
+      const ws = Math.max(2, Math.round(Math.max(rw, rh) * 0.7 / C)), G = gw + 1, I = new Float32Array(G * (gh + 1));
+      for (let gy = 0; gy < gh; gy++) { let row = 0; for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx; row += ign[k] ? 0 : (cm.get(q4(last[k])) || 0); I[(gy + 1) * G + gx + 1] = I[gy * G + gx + 1] + row; } }
+      const px = t.x + (t.vx || 0), py = t.y; let best = -1, bx = 0, by = 0, bsum = 0;
+      for (let gy = 0; gy + ws <= gh; gy++) for (let gx = 0; gx + ws <= gw; gx++) {
+        const sum = I[(gy + ws) * G + gx + ws] - I[gy * G + gx + ws] - I[(gy + ws) * G + gx] + I[gy * G + gx];
+        if (sum <= 0) continue;
+        const d = Math.hypot((gx + ws / 2) * C - px, (gy + ws / 2) * C - py), sc = sum * (1 - 0.3 * Math.min(1, d / 256));
+        if (sc > best) { best = sc; bx = gx; by = gy; bsum = sum; }
+      }
+      if (best < 0) return null;
+      const a = scan(bx * C, (bx + ws) * C, by * C, (by + ws) * C, false);
+      if (a.n < t.cref * o.cMin * 0.5) return null;
       const cx = (a.cx + 0.5) * C, cy = (a.cy + 0.5) * C;
       const b = scan(cx - rw * 0.6, cx + rw * 0.6, cy - rh * 0.6, cy + rh * 0.6, true);
       if (b.n < t.cref * o.cMin) return null;

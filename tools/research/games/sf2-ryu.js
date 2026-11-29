@@ -55,7 +55,7 @@
       approach: (F) => [[0, [F], 10]],
     },
     cools: { projectile: 50, antiAir: 20, pokefire: 50 }, // 波動拳は 50 コマ空ける（v13 の fireCool）
-    idleKeys: ['LP', 'ST'], // 試合の外：J と X（スタート）を交互に。試合中のスタートはポーズなので inMenu で守る
+    idleKeys: ['LP', 'ST'], idleLate: ['ST'], idleLateF: 600, // スタートは、試合が止まって 10 秒たつまで押さない（ラウンドの切り替わりで押すと次のラウンドがポーズになった。11-30） // 試合の外：J と X（スタート）を交互に。試合中のスタートはポーズなので inMenu で守る
     eye: { barBands: [[0.1, 0.2]], barMinLen: 60, airPx: 70 }, // 空中＝足もとが 70 ピクセル上（v13：40 では中昇龍が空振りして 1 回 6.0 受けた → 70）
     brain: {
       dists: [V13.close, V13.keepAway, V13.pokeMax, 260], distNames: ['close', 'near', 'tip', 'far', 'vfar'], // 覚えの表の間合いの区切り（v13 の区切りに合わせた）
