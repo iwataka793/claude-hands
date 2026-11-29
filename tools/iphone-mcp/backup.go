@@ -7,6 +7,7 @@ package main
 // 押したら読み直して取れたかを確かめる。失敗・古いままは右下の CHECK の窓で知らせる（devkit\hands\status\iphone-backup.txt）。
 // しないこと（カオルが決める）：入れるものを変える・自動のバックアップを止める・消す・容量の買い足し・サインイン。
 //
+// 押したあと（2026-11-29 の実機）：約 30 秒で「最後に作成されたバックアップ: 今日 9:29」に戻った。
 // 画面の道（2026-11-29 に iOS 26 の実機で確かめた）：設定 → いちばん上の名前（Apple Account・iCloud…）→ iCloud
 // → 下の方の「iCloudバックアップ」→ 「今すぐバックアップを作成」と「最後に作成されたバックアップ: 昨日 15:41」。
 // 設定の URL（App-prefs:CASTLE&path=BACKUP）は今の iOS では効かなかった（アプリの一覧が開いた）ので、押して進む。
@@ -204,8 +205,10 @@ func (a *app) clickFirst(ctx context.Context, pred string) error {
 	return err
 }
 
-func (a *app) label(ctx context.Context, id string) string {
-	b, err := a.phone.WDA(ctx, "GET", "/session/{s}/element/"+id+"/attribute/label", nil)
+func (a *app) label(ctx context.Context, id string) string { return a.attr(ctx, id, "label") }
+
+func (a *app) attr(ctx context.Context, id, name string) string {
+	b, err := a.phone.WDA(ctx, "GET", "/session/{s}/element/"+id+"/attribute/"+name, nil)
 	if err != nil {
 		return ""
 	}
@@ -224,12 +227,21 @@ func (a *app) readBackup(ctx context.Context, now time.Time) backupState {
 		st.Last, st.OK = parseBackupTime(st.Text, now)
 	}
 	btn, _ := a.findIDs(ctx, "label == '"+backupNowBtn+"'")
-	stop, _ := a.findIDs(ctx, "label CONTAINS 'バックアップを中止' OR label CONTAINS '中止'")
-	st.Running = len(btn) == 0 && len(stop) > 0
-	// 作っている間の残り時間などの文（「残り時間」「バックアップ中」）
-	if ids, _ := a.findIDs(ctx, "type == 'XCUIElementTypeStaticText' AND (label CONTAINS '残り' OR label CONTAINS 'バックアップ中' OR label CONTAINS '準備中')"); len(ids) > 0 {
-		st.Extra = a.label(ctx, ids[0])
+	// 作っている間（2026-11-29 の実機）：ボタンが「バックアップの作成をキャンセル」になり、「バックアップを作成中…」
+	// 「進行状況 / 2%」「残り時間を計算中…」が出る。「最後に作成された…」は消える。終わると元に戻る（このときは約 30 秒）
+	stop, _ := a.findIDs(ctx, "type == 'XCUIElementTypeButton' AND (label CONTAINS 'キャンセル' OR label CONTAINS '中止')")
+	busy, _ := a.findIDs(ctx, "type == 'XCUIElementTypeStaticText' AND (label CONTAINS '作成中' OR label CONTAINS 'バックアップ中' OR label CONTAINS '準備中')")
+	st.Running = len(btn) == 0 && (len(stop) > 0 || len(busy) > 0)
+	var ex []string
+	if ids, _ := a.findIDs(ctx, "type == 'XCUIElementTypeProgressIndicator'"); len(ids) > 0 {
+		if v := a.attr(ctx, ids[0], "value"); v != "" {
+			ex = append(ex, v)
+		}
 	}
+	if ids, _ := a.findIDs(ctx, "type == 'XCUIElementTypeStaticText' AND label CONTAINS '残り'"); len(ids) > 0 {
+		ex = append(ex, a.label(ctx, ids[0]))
+	}
+	st.Extra = strings.Join(ex, "・")
 	return st
 }
 
