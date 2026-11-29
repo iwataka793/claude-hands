@@ -87,6 +87,17 @@ PC・WEB（Chrome）・iPhone を「3 つの手」と呼ぶ。PC と WEB は同�
   - 見張りは hands_watch 1 つ
 - 今の道具の棚卸しの候補：iPhone の細かい操作（タップ・文字でタップ・スワイプ・ピンチ・スクロール・文字を打つ・ボタン・確認の窓・待つ・まとめて動かす）を 1 つの iphone_do に（browser_do と同じ形。browser_do はうまく動いている）。PC の画面の操作（部品を押す・キーを押す・開く・窓）を 1 つの pc_do に
 - まとめすぎると 1 つの道具の使い方が複雑になり、かえって使い間違える。まとめるたびに、前の会話を知らない Claude で「迷わず使えるか」を試して確かめる。迷うならまとめない
+- **案（2026-11-29。まだ作らない。カオルが見て決める）**：今は 44 個（PC 16・ブラウザ 5・iPhone 23）→ **30 個**
+  | まとめるもの | 今 | 案 | 減る |
+  | --- | --- | --- | --- |
+  | iPhone の細かい操作 | iphone_tap・tap_text・swipe・pinch・type・button・alert・scroll_to・steps（9） | **iphone_do**（browser_do と同じ形の手の並び。1 手だけでも使える。alert の read は iphone_do の read 手で） | 8 |
+  | PC の画面の操作 | pc_ui_do・pc_keys・pc_open（3） | **pc_do**（押す・打つ・キー・開く） | 2 |
+  | PC の窓と部品を見る | pc_windows・pc_ui（2） | **pc_ui**（window を省くと窓の一覧） | 1 |
+  | PC の調べもの | pc_disk・pc_processes・pc_apps・pc_problems（4） | **pc_check**（what=disk・processes・apps・problems） | 3 |
+  - 残すもの：iphone_wait（見るだけで使える待つ。iphone_do は操作も可）・iphone_screenshot・iphone_elements・iphone_info・iphone_status・iphone_app・iphone_clipboard・iphone_files・iphone_logs・iphone_backup・開発用（lc_install・devkit・web・location）／pc_status・pc_files・pc_screenshot・pc_powershell・pc_trash・pc_try・hands／browser_ の 5 つ
+  - 開発用の 4 つ（iphone_lc_install・devkit・web・location）を iphone_dev にまとめるとさらに 3 減る（27 個）が、使い方がばらばらなので案に入れない
+  - 変わること：Claude の呼び方だけ（守り・スイッチ・記録・道 A〜E は手ごとに今と同じ）。台本（RECIPE）の iPhone の手の名前も新しい名前に（前の名前は 1 版だけ読み替える）
+  - 確かめ方：作ったら、前の会話を知らない Claude で「迷わず使えるか」を試す（上の決まり）。迷う所はまとめを戻す
 - 一般の MCP（ファイル・ブラウザ・PC の操作など）は足さない（claude-hands と重なり、似た道具が増えるため）。Claude のアプリのコネクタも、使わないものはオフにしておくとよい
 
 ## iPhone を中から扱う（2026-11-27 に整理）
