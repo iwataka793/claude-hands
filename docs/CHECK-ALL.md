@@ -7,8 +7,8 @@
 
 （済 11-29）1. この会話から iPhone の道具が使える（もう 1 つの iPhone の拡張機能が iPhone を持っていても、そちらへ回る）
 （済 11-29）2. COMPARE：`hands action=compare url=…` を 1 つのサイトで（左 PC・右 iPhone の 1 枚）
-3. AUTO（見張り）：カオルがスイッチの窓で ON → TIMELINE に「見張りを始めた（今ある分は見たことにした）」。アプリを 1 つ落とせるなら、写されるか
-4. スマホの Pythonista で `claude-hands-remote/status.py`（様子）→ `stop.py`（全部止まる・AUTO も OFF。いちばん最後）
+（済 11-29）3. AUTO（見張り）：カオルがスイッチの窓で ON → TIMELINE に「見張りを始めた（今ある分は見たことにした）」（17:01。残り：アプリが落ちたときに写されるか。落ちたときに見る）
+（済 11-29）4. スマホの Pythonista で `claude-hands-remote/status.py`（様子）→ `stop.py`（全部止まる・AUTO も OFF。いちばん最後）
 （済 11-29）5. 台本：iCloud が空のファイルを先に届けても、待って中身を読む（iphone-roundtrip を流し直す）
 （済 11-29）6. 台本に CredRead と書くと、箱でも許可が要る（pc-70 の直し。まだ実機で見ていない）
 7. iPhone のバックアップ：作っている最中を「キャンセル」「作成中」で見分ける（mcp-28。1 日より古くなったときに ensure で）
