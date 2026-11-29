@@ -274,7 +274,7 @@
       t.air = t.age > 20 && t.bottom < t.base - o.airPx;
     }
     function mergeSig(a, b) { const m = new Map(a.map(([k, v]) => [k, v * 0.9])); for (const [k, v] of b) m.set(k, (m.get(k) || 0) + v * 0.1); return [...m].sort((x, y) => y[1] - x[1]).slice(0, 8); }
-    const out = t => ({ conf: Math.round(t.conf * 100) / 100, seenAgo: f - t.seenF, state: t.miss ? 'hidden' : 'visible', id: t.id, name: t.name, sigKey: t.sig ? t.sig.slice(0, 3).map(a => a[0]).sort().join('.') : '', x: Math.round(t.x), y: Math.round(t.y), w: t.w, h: t.h, bottom: t.bottom, vx: Math.round(t.vx * 10) / 10, vy: Math.round(t.vy * 10) / 10, air: !!t.air, size: t.size, age: t.age });
+    const out = t => ({ conf: Math.round(t.conf * 100) / 100, seenAgo: f - t.seenF, state: t.miss ? 'hidden' : 'visible', id: t.id, name: t.name, sigKey: t.sig ? t.sig.slice(0, 3).map(a => a[0]).sort().join('.') : '', x: Math.round(t.x), y: Math.round(t.y), w: t.w, h: t.h, bottom: t.bottom, vx: Math.round(t.vx * 10) / 10, vy: Math.round(t.vy * 10) / 10, air: !!t.air, size: t.size, age: t.age, taught: !!t.cmap });
 
     // ゲージ：上下の帯で、同じ色が長く続く横の線（2 行続けて同じ）を探す
     function findBars(d) {
@@ -305,9 +305,9 @@
     }
     // 名前のメモから付け直す：名前の無い物に、同じ名前の物がいまいなければ、しるしが一番似たものを当てる
     function rebind() {
-      for (const t of tracks) if (t.name && t.age > 30) { const r = memo.tracks.find(r => r.name === t.name); if (r && sigSim(r.sig, t.sig) < 0.15) t.name = null; } // しるしが離れたら名前を外す
+      for (const t of tracks) if (t.name && t.age > 30 && !t.cmap) { const r = memo.tracks.find(r => r.name === t.name); if (r && sigSim(r.sig, t.sig) < 0.15) t.name = null; } // しるしが離れたら名前を外す（説明で教わった物は外さない）
       for (const r of memo.tracks) {
-        if (tracks.some(t => t.name === r.name && t.miss === 0)) continue;
+        if (tracks.some(t => t.name === r.name && (t.miss === 0 || t.cmap))) continue; // 説明で教わった物は、隠れていても名前を他へ移さない
         let best = null, bs = 0.35;
         for (const t of tracks) { if (t.name || t.miss || t.age < 5 || (r.size && t.size < r.size * 0.4)) continue; let s = sigSim(r.sig, t.sig); if (r.near) s -= Math.hypot(t.x - r.near[0], t.y - r.near[1]) / (W * 4); if (s > bs) { bs = s; best = t; } }
         if (best) { for (const t of tracks) if (t.name === r.name) t.name = null; best.name = r.name; best.ref = r.sig; }

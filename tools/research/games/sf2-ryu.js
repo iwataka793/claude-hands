@@ -76,7 +76,8 @@
         if (L && R) { eye.name(L.id, 'meLife'); eye.name(R.id, 'opLife'); }
       }
       const b1 = eye.bar('meLife'), b2 = eye.bar('opLife');
-      if (b1 && b2 && b1.value > 0.97 && b2.value > 0.97 && B.f - (B._named || -999) > 240) {
+      const taught = (eye.find('me') || {}).taught || (eye.find('opponent') || {}).taught; // 説明で教わった人物がいれば、形からの名前付けはしない
+      if (!taught && b1 && b2 && b1.value > 0.97 && b2.value > 0.97 && B.f - (B._named || -999) > 240) {
         const big = map.tracks.filter(t => t.h >= 60 && t.age > 10).sort((a, b) => b.size - a.size).slice(0, 2).sort((a, b) => a.x - b.x);
         if (big.length === 2) { eye.name(big[0].id, 'me'); eye.name(big[1].id, 'opponent'); B._named = B.f; }
       }
