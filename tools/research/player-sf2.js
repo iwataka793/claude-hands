@@ -11,8 +11,8 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 8, on: true, f: 0,
-    board: { pokeMin: 90, pokeMax: 170, walkP: 0.25, comboP: 0.5, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
+    ver: 9, on: true, f: 0,
+    board: { approachV: 0.6, tipMin: 120, pokeMin: 90, pokeMax: 170, walkP: 0.08, comboP: 0.15, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 70, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
   // 手：コマ単位の入力の列（[コマ, キー, 押す/離す]）
@@ -114,17 +114,27 @@
     else if (a === 'walk') SF.seq([[0, [F], 10]]);
     else if (a === 'back') SF.seq([[0, [B], 10]]);
   };
+  // 判断 v9（2026-11-29）：調べた立ち回り（近づく相手に置く・止まった相手に先端・下がる相手は追う・近くで止まれば投げ）と、
+  // 記録で決めた数字（中昇龍は空振りで受けた 6.0／回 → 跳んだと見る高さを 70 に・中K→波動は受けた 2.1 → 減らす）
+  SF.hist2 = [];
   SF.decide = (s, b) => {
+    const H = SF.hist2; H.push([s.f, s.op.x, s.dist]); while (H.length && s.f - H[0][0] > 20) H.shift();
+    const v = H.length > 2 ? (H[0][2] - s.dist) / (s.f - H[0][0]) : 0; // 正＝近づいてくる
     const air = s.op.low >= 0 && s.op.low < b.floor - b.airRise;
     const r = Math.random();
-    if (air) return s.dist < b.aaRange ? 'dpm' : (s.dist < b.fireMin ? 'block' : null); // 跳んできたら中昇龍で迎え撃つ
-    if (s.dist < b.throwMax) return r < 0.4 ? 'throw' : (r < 0.8 ? 'jabsweep' : 'dp');
-    if (s.dist < b.close) return r < 0.5 ? 'sweep' : 'jabsweep';
-    if (s.dist >= b.pokeMin && s.dist <= b.pokeMax) return r < b.comboP ? 'pokefire' : (r < 0.8 ? 'poke' : 'block');
-    if (s.dist >= b.fireMin && s.f - s.lastFire > b.fireCool) return r < b.walkP ? 'walk' : 'fire';
-    if (s.dist >= b.fireMin) return r < 0.5 ? 'walk' : null;
+    if (air) return s.dist < b.aaRange ? 'dpm' : (s.dist < b.fireMin ? 'block' : null);
+    if (s.dist < b.throwMax) return Math.abs(v) < 0.3 ? (r < 0.6 ? 'throw' : 'jabsweep') : (r < 0.5 ? 'jabsweep' : 'block');
+    if (s.dist < b.close) return r < 0.5 ? 'sweep' : 'block';
+    if (s.dist <= b.pokeMax + 20 && v > b.approachV) return 'poke';
+    if (s.dist >= b.tipMin && s.dist <= b.pokeMax) return r < b.comboP ? 'pokefire' : (r < 0.75 ? 'poke' : 'block');
+    if (s.dist >= b.pokeMin && s.dist < b.tipMin) return r < 0.5 ? 'back' : 'block';
+    if (s.dist >= b.fireMin && v < -b.approachV) return s.f - s.lastFire > b.fireCool ? 'fire' : 'walk';
+    if (s.dist >= b.fireMin && s.f - s.lastFire > b.fireCool) return r < 0.2 ? 'walk' : 'fire';
+    if (s.dist > b.pokeMax) return r < 0.3 ? 'walk' : 'block';
     return 'block';
   };
+  // 技ごとの「出した直後に与えた・受けた」（1 回あたり）。Claude が作戦を直すときに読む
+  SF.perAct = (fromF) => { const E = SF.ev.filter(e => e[0] >= (fromF || 0)), st = {}; for (let i = 0; i < E.length - 1; i++) { const a = E[i], c = E[i + 1]; if (c[0] - a[0] > 120 || a[4] < 0 || c[4] < 0) continue; const q = st[a[1]] || (st[a[1]] = { n: 0, g: 0, t: 0 }); q.n++; q.g += Math.max(0, a[5] - c[5]); q.t += Math.max(0, a[4] - c[4]); } const o = {}; for (const k in st) o[k] = [st[k].n, Math.round(st[k].g / st[k].n * 10) / 10, Math.round(st[k].t / st[k].n * 10) / 10]; return o; };
   SF.stop = () => { SF.on = false; releaseAll(); };
   SF.stats = () => ({ rounds: SF.log.length, wins: SF.log.filter(r => r.win).length, log: SF.log.slice(-6), me: SF.me, op: SF.op, life: SF.life });
   SF.tap = (n, ms = 120) => { KEY(n, true); setTimeout(() => KEY(n, false), ms); };
