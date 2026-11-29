@@ -271,20 +271,31 @@ func (a *App) compute() LiveState {
 func checkFile() string       { return filepath.Join(handsDir(), "status", "capacity.txt") }
 func checkClosedFile() string { return filepath.Join(handsDir(), "status", "check-closed.txt") }
 
-// checkNotes：常駐役が書いた点検の結果から「知らせ：」の行（なしは除く）と時刻
+// checkNotes：点検の結果から「知らせ：」の行（なしは除く）と時刻。
+// 容量の点検（常駐役が毎日書く capacity.txt）と、iPhone のバックアップ（iPhone の道具が書く iphone-backup.txt。2026-11-29）
 func checkNotes() ([]string, string) {
-	b, err := os.ReadFile(checkFile())
-	if err != nil {
-		return nil, ""
-	}
 	var notes []string
 	when := ""
-	for _, l := range strings.Split(strings.ReplaceAll(strings.TrimPrefix(string(b), "\ufeff"), "\r\n", "\n"), "\n") {
-		if v, ok := strings.CutPrefix(l, "時刻："); ok {
-			when = v
+	for _, f := range []string{checkFile(), filepath.Join(handsDir(), "status", "iphone-backup.txt")} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
 		}
-		if v, ok := strings.CutPrefix(l, "知らせ："); ok && v != "なし" {
-			notes = append(notes, v)
+		var mine []string
+		w := ""
+		for _, l := range strings.Split(strings.ReplaceAll(strings.TrimPrefix(string(b), "\ufeff"), "\r\n", "\n"), "\n") {
+			if v, ok := strings.CutPrefix(l, "時刻："); ok {
+				w = v
+			}
+			if v, ok := strings.CutPrefix(l, "知らせ："); ok && v != "なし" {
+				mine = append(mine, v)
+			}
+		}
+		if len(mine) > 0 {
+			notes = append(notes, mine...)
+			if w > when {
+				when = w
+			}
 		}
 	}
 	return notes, when

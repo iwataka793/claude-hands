@@ -501,6 +501,18 @@ func (a *app) register(s *mcp.Server) {
 			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opApp(ctx, in.Action, in.Bundle, in.URL) }), nil, nil
 		})
 
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_backup", Description: "iPhone の iCloud バックアップ（バックアップは iCloud に任せる。docs/MCP.md）：read で「最後に作成されたバックアップ」を読む。ensure は大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替える）の前に使う：1 日より古いときだけ「今すぐバックアップを作成」を押し、取れたかを読み直す（押すかは道具の決まりで決まる）。取れなければ CHECK の窓で知らせるので、大きめの操作には進まずカオルに聞く。入れるもの・自動のバックアップ・消す・容量はカオルが決める。設定の画面を押して進むので操作も可のときだけ"},
+		func(ctx context.Context, req *mcp.CallToolRequest, in backupIn) (*mcp.CallToolResult, any, error) {
+			if r := a.gate(ModeOperate); r != nil {
+				return r, nil, nil
+			}
+			msg, ok := a.runBackup(ctx, in.Action)
+			if !ok {
+				return fail("%s", msg), nil, nil
+			}
+			return text(msg), nil, nil
+		})
+
 	mcp.AddTool(s, &mcp.Tool{Name: "iphone_steps", Description: "いくつかの操作を上から順に 1 回で行う（例：アプリを開く → 欄に打つ → ボタンを押す → 文字が出るまで待つ）。途中で失敗したらそこで止め、何番目で何が起きたかと、その時の画面を返す。最後に画面（既定）と、log を指定すれば合うログを返す。操作も可のときだけ"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in stepsIn) (*mcp.CallToolResult, any, error) {
 			if r := a.gate(ModeOperate); r != nil {

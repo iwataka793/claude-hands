@@ -40,6 +40,9 @@ jobs:
       - name: 確かめる（vet）
         run: GOOS=windows GOARCH=amd64 go vet ./...
 
+      - name: Go の試験
+        run: go test -count=1 -v .
+
       - name: 起動の試験（Linux 版で MCP の受け答えを確かめる。iPhone は無し）
         run: |
           go build -o /tmp/iphone-mcp-linux .
@@ -62,7 +65,7 @@ jobs:
                   if "id" in m: rs[m["id"]] = m
           tools = [t["name"] for t in rs[2]["result"]["tools"]]
           print("道具:", tools)
-          assert len(tools) == 22, tools
+          assert len(tools) == 23, tools
           st = rs[3]["result"]["content"][0]["text"]
           print(st)
           assert "オフ" in st

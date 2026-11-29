@@ -118,6 +118,7 @@ func (a *app) act(ctx context.Context, o afterOpts, op func() (string, error)) *
 	if o.Show != "never" && o.Show != "always" {
 		if png, err := a.shotPNG(ctx); err == nil {
 			before = thumb(png)
+			saveShot(png, "before") // 操作の記録（shots.go）
 		}
 	}
 	msg, err := op()
@@ -199,6 +200,9 @@ func (a *app) after(ctx context.Context, o afterOpts, start time.Time, before []
 		default:
 			lines = append(lines, "ログ：\n"+strings.Join(got, "\n"))
 		}
+	}
+	if last != nil {
+		saveShot(last, "after") // 操作の記録（shots.go）
 	}
 	res := &mcp.CallToolResult{IsError: isErr}
 	attach := last != nil && (o.Show == "always" || (o.Show != "never" && changed))

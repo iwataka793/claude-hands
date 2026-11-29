@@ -176,7 +176,7 @@
   let lastCheckFit = 0;
   function drawCheck(s) {
     document.body.classList.add('check'); document.body.classList.remove('compact', 'done', 'open');
-    $('ctime').textContent = '容量の点検の知らせ' + (s.checkTime ? '（' + s.checkTime + '）' : '');
+    $('ctime').textContent = '点検の知らせ' + (s.checkTime ? '（' + s.checkTime + '）' : '');
     const ul = $('cnotes'); ul.innerHTML = '';
     (s.check || []).forEach(n => { const li = document.createElement('li'); li.textContent = n; ul.appendChild(li); });
     if (!bound()) return;

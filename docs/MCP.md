@@ -117,6 +117,21 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | SideStore の入れ直し（7 日ごと） | 上のやり方で `DevKitRefresh`（LiveContainer の「Refresh All Apps」だけのショートカット。2026-11-25 に作った。オートメーションで毎週火曜 21:00 にも動く） |
 | 例：マップで目的地へ案内 | app activate「マップ」→ type field「Apple マップ」に目的地・enter → 経路のボタン（「○分」）→ 緑の「出発」を座標で押す |
 
+### バックアップ（7 番。mcp-26〜。決めたこと：ASK-DESIGN.md「5. iPhone」の「バックアップ」）
+
+- バックアップは iCloud に任せる（iPhone 自身が毎日取る）。PC にも OneDrive にも置かない
+- **大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替えるなど）の前に `iphone_backup` action=ensure**。1 日より古いときだけ道具が「今すぐバックアップを作成」を押す（押すかは道具の決まり。Claude が決めない）。100 秒まで待って読み直し、取れたかを返す。まだ作っている最中なら、数分あとに action=read で確かめる
+- 取れない（お知らせが出た・押せない・画面が開けない）ときは、右下の CHECK の窓で知らせる（`devkit\hands\status\iphone-backup.txt`）。**取れないまま大きめの操作には進まず、チャットでカオルに聞く**
+- 画面の道（iOS 26 の実機で 2026-11-29 に確かめた）：設定（起動し直す）→ いちばん上の名前のボタン（「〇〇、Apple Account、iCloud+、およびその他」）→「iCloud」→ 下の方の「iCloudバックアップ」→「今すぐバックアップを作成」と「最後に作成されたバックアップ: 昨日 15:41」。設定の URL（App-prefs:CASTLE&path=BACKUP）は効かない（アプリの一覧が開く）。iOS の更新で画面が変わったら backup.go の道を直す
+- 時刻の書き方：今日・昨日・曜日・月日・年月日に H:MM。読めないときは古い扱い（押す）
+- Claude がしないこと：入れるもの（アプリごと）を変える・自動のバックアップやモバイル通信経由を変える・バックアップを消す・容量の買い足し・サインイン（カオル）
+
+### 操作の記録（7 番。mcp-26〜）
+
+- 道具の呼び出しは全部 TIMELINE（`devkit\hands\timeline`）に入る（前から）。**動かす道具の前後の画面**も小さな JPEG で `devkit\hands\iphone-shots\日付\` に残し、TIMELINE の行の `shot` に名前を付ける（PC の中だけ。通知やメッセージが写るので外へ出さない）
+- 前の画面は、もともと比べるために撮るとき（show が既定の changed）だけ残る（撮り足して遅くしない）。後の画面は撮ったときだけ（show=never は残らない）
+- 14 日より古い日と、合わせて 1 GB を超えた分は古い日から道具が消す（1 時間に 1 回まで見る）
+
 ### ロック
 
 - ロック中かどうかは `iphone_info` の「ロック」（iOS の lockdown の PasswordProtected）。かかっているとき「かかっている」、外れているとき「外れている」と出ることを確かめた（2026-11-25。サイドボタンでかけて 10 秒後）
@@ -177,6 +192,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | iphone_scroll_to | 操作も可 | 文字が出るまでスクロール。端で止まる。`tap` で押す |
 | iphone_app | 操作も可 | activate / launch / terminate / state / url。`bundle` はホーム画面の名前（標準アプリは日本語名）か bundle id。省略時 LiveContainer |
 | iphone_steps | 操作も可 | 上の操作を並べて 1 回で行う。失敗したらそこで止めてその時の画面を返す |
+| iphone_backup | 操作も可 | iCloud バックアップ（下の「バックアップ」）。read：最後の時刻を読む／ensure：1 日より古いときだけ「今すぐバックアップを作成」を押して確かめる（mcp-26〜） |
 | iphone_files（write / push） | 操作も可 | アプリの中にファイルを書く・置く（テストのデータ・設定） |
 | iphone_clipboard | 操作も可 | クリップボードを読む・入れる（パスワードが入っていることがあるので、読むのは要るときだけ） |
 | iphone_location | 操作も可 | 仮の位置（set / reset） |

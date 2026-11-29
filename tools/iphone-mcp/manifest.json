@@ -67,6 +67,10 @@
       "description": "アプリを前に出す・終わらせる"
     },
     {
+      "name": "iphone_backup",
+      "description": "iCloud バックアップの時刻を読む・1 日より古ければ今すぐ作る"
+    },
+    {
       "name": "iphone_lc_install",
       "description": "LiveContainer の中のアプリを入れ替える"
     },

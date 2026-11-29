@@ -27,6 +27,7 @@ type tlEntry struct {
 	Ms   int64     `json:"ms"`
 	Task string    `json:"task,omitempty"`
 	Lane string    `json:"lane,omitempty"` // 作業の道 A〜E（tools/pc-mcp/lane.go と同じ）
+	Shot string    `json:"shot,omitempty"` // 前後の画面（devkit\hands\iphone-shots の中の名前。shots.go）
 }
 
 var tlMu sync.Mutex
@@ -72,6 +73,7 @@ func timelineMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
 			return next(ctx, method, req)
 		}
 		start := time.Now()
+		curShots.Store("")
 		if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
 			curTool.Store(p.Name)
 			var w struct {
@@ -106,6 +108,9 @@ func timelineMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
 		}
 		if err != nil {
 			e.Res = oneLine(err.Error(), 160)
+		}
+		if v, _ := curShots.Load().(string); v != "" && !iphoneViewTools[p.Name] {
+			e.Shot = v
 		}
 		appendTimeline(e)
 		return res, err
