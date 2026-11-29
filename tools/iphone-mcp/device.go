@@ -61,6 +61,8 @@ type Phone struct {
 	wdaRunning bool
 	wdaUsed    time.Time // 最後に WDA を使った時刻（しばらく使わなければ止める）
 	wdaErr     string
+	wdaBind    string // いま WDA が待っている口（status に出す）
+	wdaGen     int    // WDA を起こした回の番号
 	wdaBundle  string
 	session    string
 	http       *http.Client
@@ -408,62 +410,27 @@ func (p *Phone) EnsureWDA(ctx context.Context) error {
 			return fmt.Errorf("WebDriverAgent が入っていません（SideStore で WebDriverAgentRunner-ss.ipa を入れる）")
 		}
 	}
-	// HTTP は USB の経路で直接 WDA（8100 番）へ。PC にポートを開けない
-	deviceID := p.device.DeviceID
-	p.http = &http.Client{
-		Timeout: 90 * time.Second,
-		Transport: &http.Transport{
-			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-				a, b := net.Pipe()
-				go func() { _ = forward.StartNewProxyConnection(ctx, b, deviceID, wdaPort) }()
-				return a, nil
-			},
-			DisableKeepAlives: true,
-		},
-	}
-	p.wdaErr = ""
-	bundle, test, rsd := p.wdaBundle, p.wdaTest, p.rsd
-	if p.wdaCancel != nil {
-		p.wdaCancel()
-	}
-	runCtx, wdaCancel := context.WithCancel(context.Background())
-	p.wdaCancel = wdaCancel
-	go func() {
-		_, err := testmanagerd.RunTestWithConfig(runCtx, testmanagerd.TestConfig{
-			BundleId:           bundle,
-			TestRunnerBundleId: bundle,
-			XctestConfigName:   test,
-			Env:                wdaEnv(),
-			Device:             rsd,
-			Listener:           testmanagerd.NewTestListener(io.Discard, io.Discard, os.TempDir()),
-		})
-		p.mu.Lock()
-		p.wdaRunning, p.session = false, ""
-		if err != nil {
-			p.wdaErr = err.Error()
-		}
-		p.mu.Unlock()
-		slog.Info("wda ended", "error", err)
-	}()
-	p.wdaRunning = true
+	// WDA の待つ口（2026-11-29。WDA が家の Wi-Fi から届く件の直し）：
+	// 既定は「トンネルの口だけ」＝ USE_IP に iPhone のトンネルの住所（rsd.Address。fd…::1）を入れ、PC からはトンネルの中を通ってつなぐ。
+	// Wi-Fi の口では待たないので、家のほかの機器から 8100 番に届かない。トンネルの口で答えなければ（WDA が住所を受け付けない等）、
+	// 前のやり方（全部の口・USB の経路）に戻して動かし、どちらで動いたかを status に出す（とにかくログ）
+	tunnelOK := p.rsd.Address != "" && wdaBindMode() == "tunnel"
 	p.mu.Unlock()
-
-	deadline := time.Now().Add(60 * time.Second)
-	for {
-		p.mu.Lock()
-		_, err := p.wdaCallLocked("GET", "/status", nil)
-		werr := p.wdaErr
-		p.mu.Unlock()
-		if err == nil {
-			break
+	started := false
+	if tunnelOK {
+		if err := p.startWDA(ctx, true, 25*time.Second); err == nil {
+			started = true
+		} else {
+			slog.Warn("wda tunnel bind failed, falling back", "error", err)
+			p.mu.Lock()
+			p.stopWDALocked()
+			p.mu.Unlock()
 		}
-		if werr != "" {
-			return fmt.Errorf("WebDriverAgent が起動できません：%s", werr)
+	}
+	if !started {
+		if err := p.startWDA(ctx, false, 60*time.Second); err != nil {
+			return err
 		}
-		if time.Now().After(deadline) {
-			return fmt.Errorf("WebDriverAgent が返事をしません（60 秒）")
-		}
-		time.Sleep(time.Second)
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -487,6 +454,102 @@ func (p *Phone) EnsureWDA(ctx context.Context) error {
 	}
 	p.wdaUsed = time.Now()
 	return nil
+}
+
+// startWDA：WDA を起動して /status が答えるまで待つ。tunnel なら USE_IP をトンネルの住所にして、トンネルの中を通ってつなぐ
+func (p *Phone) startWDA(ctx context.Context, tunnel bool, wait time.Duration) error {
+	p.mu.Lock()
+	deviceID, rsd := p.device.DeviceID, p.rsd
+	env := map[string]any{}
+	if tunnel {
+		env["USE_IP"] = rsd.Address
+		p.http = &http.Client{
+			Timeout: 90 * time.Second,
+			Transport: &http.Transport{
+				DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+					return ios.ConnectTUNDevice(rsd.Address, wdaPort, rsd)
+				},
+				DisableKeepAlives: true,
+			},
+		}
+		p.wdaBind = "トンネルの口だけ（" + rsd.Address + "。Wi-Fi からは届かない）"
+	} else {
+		env = wdaEnv()
+		// HTTP は USB の経路で直接 WDA（8100 番）へ。PC にポートを開けない
+		p.http = &http.Client{
+			Timeout: 90 * time.Second,
+			Transport: &http.Transport{
+				DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+					a, b := net.Pipe()
+					go func() { _ = forward.StartNewProxyConnection(ctx, b, deviceID, wdaPort) }()
+					return a, nil
+				},
+				DisableKeepAlives: true,
+			},
+		}
+		p.wdaBind = wdaListen()
+	}
+	p.wdaErr = ""
+	bundle, test := p.wdaBundle, p.wdaTest
+	if p.wdaCancel != nil {
+		p.wdaCancel()
+	}
+	runCtx, wdaCancel := context.WithCancel(context.Background())
+	p.wdaCancel = wdaCancel
+	p.wdaGen++
+	gen := p.wdaGen
+	go func() {
+		_, err := testmanagerd.RunTestWithConfig(runCtx, testmanagerd.TestConfig{
+			BundleId:           bundle,
+			TestRunnerBundleId: bundle,
+			XctestConfigName:   test,
+			Env:                env,
+			Device:             rsd,
+			Listener:           testmanagerd.NewTestListener(io.Discard, io.Discard, os.TempDir()),
+		})
+		p.mu.Lock()
+		if gen == p.wdaGen { // 前の回の終わりが、あとから起こした回を「止まった」にしないように
+			p.wdaRunning, p.session = false, ""
+			if err != nil {
+				p.wdaErr = err.Error()
+			}
+		}
+		p.mu.Unlock()
+		slog.Info("wda ended", "error", err, "tunnel", tunnel)
+	}()
+	p.wdaRunning = true
+	p.mu.Unlock()
+
+	deadline := time.Now().Add(wait)
+	for {
+		p.mu.Lock()
+		_, err := p.wdaCallLocked("GET", "/status", nil)
+		werr := p.wdaErr
+		p.mu.Unlock()
+		if err == nil {
+			slog.Info("wda ready", "bind", p.wdaBind)
+			return nil
+		}
+		if werr != "" {
+			return fmt.Errorf("WebDriverAgent が起動できません：%s", werr)
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("WebDriverAgent が返事をしません（%.0f 秒）", wait.Seconds())
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// wdaBindMode：tunnel（既定。トンネルの口だけで待つ）／all（前のやり方。全部の口）
+func wdaBindMode() string {
+	if env("IPHONE_MCP_WDA_IP", "-") != "-" {
+		return "all" // 決めた住所を使う（前からの設定）
+	}
+	return strings.ToLower(env("IPHONE_MCP_WDA_BIND", "tunnel"))
 }
 
 func (p *Phone) wdaCallLocked(method, path string, body any) ([]byte, error) {
@@ -592,8 +655,18 @@ func (p *Phone) Status() map[string]any {
 		"つながっている":        p.hasRSD,
 		"WebDriverAgent": p.wdaRunning && p.session != "",
 		"WDA の最後のエラー":    p.wdaErr,
-		"WDA の待つ口":       wdaListen(),
+		"WDA の待つ口":       wdaBindNow(p),
 		"覚えているログの行数":     n,
 		"LiveContainer":  p.lcBundle != "",
 	}
+}
+
+func wdaBindNow(p *Phone) string {
+	if p.wdaBind != "" {
+		return p.wdaBind
+	}
+	if wdaBindMode() == "tunnel" {
+		return "トンネルの口だけ（次に WDA を起こすとき。だめなら全部の口に戻す）"
+	}
+	return wdaListen()
 }

@@ -273,3 +273,15 @@ func TestTryGuard(t *testing.T) {
 		t.Errorf("フォルダを開くのまで止めた")
 	}
 }
+
+// 照らし合わせで違ったときに、何が違ったかを言う
+func TestItemDiff(t *testing.T) {
+	was := []tryItem{{Kind: "new", Real: `C:\a.txt`, Size: 3, Hash: "aaaaaaaaaaaaaaaa"}, {Kind: "new", Real: `C:\b.txt`, Size: 1, Hash: "b"}}
+	now := []tryItem{{Kind: "new", Real: `C:\A.txt`, Size: 3, Hash: ""}, {Kind: "new", Real: `C:\c.txt`, Size: 2, Hash: "c"}}
+	d := strings.Join(itemDiff(was, now), "|")
+	for _, w := range []string{"中身が変わった：C:\\A.txt（aaaaaaaaaaaa → （読めなかった））", "増えた：C:\\c.txt", "無くなった：C:\\b.txt"} {
+		if !strings.Contains(d, w) {
+			t.Errorf("%q が無い：%s", w, d)
+		}
+	}
+}

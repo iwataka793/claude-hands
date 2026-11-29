@@ -4,7 +4,8 @@ name: iphone-mcp build
 
 on:
   push:
-    branches: [main]
+    # stage/ のブランチは試験だけ（入れ直し用の mcp-N は main だけ）
+    branches: [main, "stage/**"]
     paths:
       - "tools/iphone-mcp/**"
       - ".github/workflows/iphone-mcp.yml"

@@ -1033,12 +1033,27 @@ func (a *Agent) tryApply(ctx context.Context, id string) Reply {
 	if err != nil {
 		return errText("箱の中身を読めませんでした：%v", err)
 	}
-	// 窓に出したもの（記録）と、いまの箱の中身が同じかを確かめる（窓の表示と違うものは入れない）
+	// 窓に出したもの（記録）と、いまの箱の中身が同じかを確かめる（窓の表示と違うものは入れない）。
+	// 2026-11-29 09:53：中身を変えていないのに 1 回だけ違うと出て、10 秒後の 2 回目は入った（原因は記録が無く分からない）。
+	// 一時的に読めない（ほかのプログラムが開いている）だけのことがあるので、2 秒おきに 2 回まで読み直す。
+	// それでも違えば、何が違ったかを返事と記録に残す（とにかくログ）。同じになったときだけ入れるので、守りは変わらない
+	for i := 0; i < 2 && !sameItems(s.Items, items); i++ {
+		select {
+		case <-ctx.Done():
+			return errText("止めた：%v", ctx.Err())
+		case <-time.After(2 * time.Second):
+		}
+		if again, _, _, err := scanBox(); err == nil {
+			items = again
+		}
+	}
 	if !sameItems(s.Items, items) {
+		diff := itemDiff(s.Items, items)
+		a.st.Audit("pc_try", "（本物に入れる前の照らし合わせ）"+s.ID, "NG: "+strings.Join(diff, " / "), 0)
 		a.itemLines(ctx, items)
 		s.Items = items
 		_ = saveTry(s)
-		return errText("箱の中身が TRY の窓に出していたものから変わっていました（箱の中で使った分など）。窓の一覧を新しくしたので、確かめてからもう一度押してください（まだ何も入れていない）")
+		return errText("箱の中身が TRY の窓に出していたものから変わっていました（箱の中で使った分など）。窓の一覧を新しくしたので、確かめてからもう一度押してください（まだ何も入れていない）\n違ったところ：\n%s", strings.Join(diff, "\n"))
 	}
 	return a.tryCommit(ctx, s, items)
 }
@@ -1214,6 +1229,53 @@ func restoreHeld(held map[string]heldItem) []string {
 	out := []string{fmt.Sprintf("取り置きから元を戻した %d（中身を確かめた）", len(ok))}
 	if len(ng) > 0 {
 		out = append(out, "戻せなかった "+strings.Join(ng, "、")+"。カオルが取り置きから戻す")
+	}
+	return out
+}
+
+// itemDiff：窓に出したもの（was）といまの箱（now）の違い（何が違ったかを記録に残す。8 つまで）
+func itemDiff(was, now []tryItem) []string {
+	key := func(it tryItem) string { return strings.ToLower(it.Real) }
+	m := map[string]tryItem{}
+	for _, it := range was {
+		m[key(it)] = it
+	}
+	var out []string
+	seen := map[string]bool{}
+	short := func(h string) string {
+		if h == "" {
+			return "（読めなかった）"
+		}
+		if len(h) > 12 {
+			return h[:12]
+		}
+		return h
+	}
+	for _, it := range now {
+		k := key(it)
+		seen[k] = true
+		w, ok := m[k]
+		switch {
+		case !ok:
+			out = append(out, fmt.Sprintf("増えた：%s（%s・%d バイト）", it.Real, it.Kind, it.Size))
+		case w.Kind != it.Kind:
+			out = append(out, fmt.Sprintf("種類が変わった：%s（%s → %s）", it.Real, w.Kind, it.Kind))
+		case w.Size != it.Size:
+			out = append(out, fmt.Sprintf("大きさが変わった：%s（%d → %d）", it.Real, w.Size, it.Size))
+		case w.Hash != it.Hash:
+			out = append(out, fmt.Sprintf("中身が変わった：%s（%s → %s）", it.Real, short(w.Hash), short(it.Hash)))
+		}
+	}
+	for _, it := range was {
+		if !seen[key(it)] {
+			out = append(out, fmt.Sprintf("無くなった：%s（%s）", it.Real, it.Kind))
+		}
+	}
+	if len(out) > 8 {
+		out = append(out[:8], fmt.Sprintf("…ほか %d", len(out)-8))
+	}
+	if len(out) == 0 {
+		out = []string{"並びだけが違った"}
 	}
 	return out
 }
