@@ -127,18 +127,13 @@ func (a *app) openBackupPage(ctx context.Context) error {
 	}
 	// いちばん上の名前のボタン（「〇〇、Apple Account、iCloud+、およびその他」）。名前は書かない（公開の repo のため）
 	acct := "type == 'XCUIElementTypeButton' AND label CONTAINS 'iCloud' AND visible == 1"
-	if err := a.waitPred(ctx, acct, 8*time.Second); err != nil {
-		return fmt.Errorf("設定のいちばん上（名前・iCloud）が出ません：%v", err)
+	if err := a.waitClick(ctx, acct, 8*time.Second); err != nil {
+		return fmt.Errorf("設定のいちばん上（名前・iCloud）が押せません：%v", err)
 	}
-	if err := a.clickFirst(ctx, acct); err != nil {
-		return err
-	}
-	ic := "label == 'iCloud' AND visible == 1"
-	if err := a.waitPred(ctx, ic, 8*time.Second); err != nil {
-		return fmt.Errorf("Apple Account の画面に「iCloud」が出ません：%v", err)
-	}
-	if err := a.clickFirst(ctx, ic); err != nil {
-		return err
+	// 画面が切り替わる途中の部品をつかむと「もう無い部品」で押せない（2026-11-29 の実機）。少し待ってから探し、押せなければ探し直す
+	time.Sleep(700 * time.Millisecond)
+	if err := a.waitClick(ctx, "label == 'iCloud' AND visible == 1", 8*time.Second); err != nil {
+		return fmt.Errorf("Apple Account の画面の「iCloud」が押せません：%v", err)
 	}
 	time.Sleep(time.Second)
 	if _, err := a.opScrollTo(ctx, "iCloudバックアップ", true, "down", 8, true); err != nil {
@@ -164,6 +159,35 @@ func (a *app) waitPred(ctx context.Context, pred string, d time.Duration) error 
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(400 * time.Millisecond):
+		}
+	}
+}
+
+// waitClick：出るまで待って押す。押す前に画面が変わって「もう無い部品」になったら探し直す。
+func (a *app) waitClick(ctx context.Context, pred string, d time.Duration) error {
+	end := time.Now().Add(d)
+	var last error
+	for {
+		ids, err := a.findIDs(ctx, pred)
+		if err == nil && len(ids) > 0 {
+			_, err = a.phone.WDA(ctx, "POST", "/session/{s}/element/"+ids[0]+"/click", map[string]any{})
+			if err == nil {
+				return nil
+			}
+		}
+		if err != nil {
+			last = err
+		}
+		if time.Now().After(end) {
+			if last == nil {
+				last = fmt.Errorf("%.0f 秒待っても出ない", d.Seconds())
+			}
+			return last
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(500 * time.Millisecond):
 		}
 	}
 }
