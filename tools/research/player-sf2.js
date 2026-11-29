@@ -11,8 +11,8 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 12, on: true, f: 0,
-    board: { approachV: 0.6, tipMin: 120, pokeMin: 90, pokeMax: 170, walkP: 0.08, comboP: 0.15, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 70, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238, sigFloorY: 395, sigAir: 45 },
+    ver: 13, on: true, f: 0,
+    board: { keepAway: 125, approachV: 0.6, tipMin: 120, pokeMin: 90, pokeMax: 170, walkP: 0.08, comboP: 0.15, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 70, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238, sigFloorY: 395, sigAir: 45 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
   // 手：コマ単位の入力の列（[コマ, キー, 押す/離す]）
@@ -176,6 +176,8 @@
     if (s.dist > b.pokeMax) return r < 0.3 ? 'walk' : 'block';
     return 'block';
   };
+  // 近すぎる間合い（keepAway 未満）では下がる（ザンギエフ戦で決めた。中昇龍は別）
+  { const base = SF.decide; SF.decide = (s, b) => { const a = base(s, b); if (b.keepAway && s.dist < b.keepAway && a !== 'dpm') { const r = Math.random(); return r < 0.6 ? 'back' : (r < 0.8 ? 'poke' : 'block'); } return a; }; }
   // 技ごとの「出した直後に与えた・受けた」（1 回あたり）。Claude が作戦を直すときに読む
   SF.perAct = (fromF) => { const E = SF.ev.filter(e => e[0] >= (fromF || 0)), st = {}; for (let i = 0; i < E.length - 1; i++) { const a = E[i], c = E[i + 1]; if (c[0] - a[0] > 120 || a[4] < 0 || c[4] < 0) continue; const q = st[a[1]] || (st[a[1]] = { n: 0, g: 0, t: 0 }); q.n++; q.g += Math.max(0, a[5] - c[5]); q.t += Math.max(0, a[4] - c[4]); } const o = {}; for (const k in st) o[k] = [st[k].n, Math.round(st[k].g / st[k].n * 10) / 10, Math.round(st[k].t / st[k].n * 10) / 10]; return o; };
   SF.stop = () => { SF.on = false; releaseAll(); };
