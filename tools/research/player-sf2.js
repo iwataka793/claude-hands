@@ -1,0 +1,94 @@
+// 操作研究のテスト品：ストリートファイター II（カプコンタウン・SNES 版）の選手 v1（2026-11-29）
+// 目：canvas（512×448）の画素だけ。体力ゲージ（黄色の数）・動いている列（コマの差）・リュウの白い道着
+// 手：document への keydown / keyup（矢印・A=弱P・S=中P・Backspace=強P・Z=弱K・X=中K・C=強K・Enter）
+// 作戦の板：SF.board。判断：SF.decide（Claude が止めずに差し替える）。記録：SF.log・SF.ev
+(() => {
+  if (window.SF && SF.stop) SF.stop();
+  const cv = document.getElementById('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const KM = { U: ['ArrowUp', 'ArrowUp', 38], D: ['ArrowDown', 'ArrowDown', 40], L: ['ArrowLeft', 'ArrowLeft', 37], R: ['ArrowRight', 'ArrowRight', 39], LP: ['a', 'KeyA', 65], MP: ['s', 'KeyS', 83], HP: ['Backspace', 'Backspace', 8], LK: ['z', 'KeyZ', 90], MK: ['x', 'KeyX', 88], HK: ['c', 'KeyC', 67], ST: ['Enter', 'Enter', 13] };
+  const held = {};
+  const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
+  const SF = window.SF = {
+    ver: 2, on: true, f: 0,
+    board: { fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true },
+    me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
+  };
+  // 手：コマ単位の入力の列（[コマ, キー, 押す/離す]）
+  const now = () => SF.f;
+  SF.seq = (steps) => { let t = now(); for (const [dt, keys, hold] of steps) { t += dt; for (const k of keys) { SF.q.push([t, k, true]); SF.q.push([t + (hold || 3), k, false]); } } SF.q.sort((a, b) => a[0] - b[0]); };
+  const releaseAll = () => Object.keys(held).forEach(k => KEY(k, false));
+  // 目
+  const Y0 = 150, Y1 = 340, H = Y1 - Y0;
+  let prevBand = null;
+  // 体力：黄色の数。枠：黄色＋赤（減った分）がそろっていれば試合中
+  function lifeOf(x0, x1) { const d = cx.getImageData(x0, 70, x1 - x0, 1).data; let y = 0, r = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 190 && d[i + 1] > 160 && d[i + 2] < 90) y++; else if (d[i] > 150 && d[i + 1] < 110 && d[i + 2] < 90) r++; } return { y, bar: y + r >= 150 }; }
+  function see() {
+    const band = cx.getImageData(0, Y0, 512, H).data;
+    const mot = new Float32Array(256), white = new Float32Array(256), low = new Int16Array(256).fill(-1), top = new Int16Array(256).fill(-1);
+    let moving = 0;
+    for (let cxI = 0; cxI < 256; cxI++) {
+      const x = cxI * 2;
+      for (let y = 0; y < H; y += 3) {
+        const i = (y * 512 + x) * 4;
+        if (band[i] > 200 && band[i + 1] > 200 && band[i + 2] > 190) white[cxI]++;
+        if (prevBand) { const dv = Math.abs(band[i] - prevBand[i]) + Math.abs(band[i + 1] - prevBand[i + 1]) + Math.abs(band[i + 2] - prevBand[i + 2]); if (dv > SF.board.motionThr) { mot[cxI]++; if (top[cxI] < 0) top[cxI] = y; low[cxI] = y; } }
+      }
+      if (mot[cxI] > 0) moving++;
+    }
+    prevBand = band;
+    return { mot, white, low, top, moving };
+  }
+  function humps(arr, thr) { const out = []; let s = -1, sum = 0, mass = 0; for (let i = 0; i <= 256; i++) { const v = i < 256 ? arr[i] : 0; if (v >= thr) { if (s < 0) { s = i; sum = 0; mass = 0; } sum += v * i; mass += v; } else if (s >= 0) { if (i - s >= 3) out.push({ s, e: i, x: sum / mass, m: mass }); s = -1; } } return out; }
+  let lastFire = -999, sample = 0;
+  function frame() {
+    if (!SF.on) return;
+    SF.f++;
+    while (SF.q.length && SF.q[0][0] <= SF.f) { const [, k, d] = SF.q.shift(); KEY(k, d); }
+    SF.q.sort((a, b) => a[0] - b[0]);
+    const A = lifeOf(64, 240), B2 = lifeOf(272, 448), fight = A.bar && B2.bar;
+    const l1 = fight ? A.y : -1, l2 = fight ? B2.y : -1;
+    SF.life = [l1, l2]; SF.fight = fight;
+    if (SF.f % 2 === 0) {
+      const s = see();
+      const wh = humps(s.white, 3);
+      if (wh.length) { const w = wh.sort((a, b) => b.m - a.m)[0]; SF.me = Math.round(w.x * 2); }
+      if (s.moving < 200) {
+        const hs = humps(s.mot, 2).filter(h => SF.me === null || Math.abs(h.x * 2 - SF.me) > 40).sort((a, b) => b.m - a.m);
+        if (hs.length) { const h = hs[0]; let lo = -1, tp = H; for (let i = h.s; i < h.e; i++) { if (s.low[i] > lo) lo = s.low[i]; if (s.top[i] >= 0 && s.top[i] < tp) tp = s.top[i]; } SF.op = { x: Math.round(h.x * 2), low: lo, top: tp, f: SF.f }; }
+      }
+      // 判断
+      if (SF.me !== null && SF.op && SF.f - SF.op.f < 10 && SF.q.length === 0 && l1 > 0 && l2 > 0) {
+        const a = SF.decide({ me: SF.me, op: SF.op, dist: Math.abs(SF.op.x - SF.me), right: SF.op.x > SF.me, life: SF.life, f: SF.f, lastFire }, SF.board);
+        if (a) { SF.act(a, SF.op.x > SF.me); if (a === 'fire') lastFire = SF.f; SF.ev.push([SF.f, a, Math.abs(SF.op.x - SF.me), SF.op.low, l1, l2]); if (SF.ev.length > 300) SF.ev.shift(); }
+      }
+    }
+    // 1 本の記録：どちらかの体力が 0 になったら
+    if (!SF.round && l1 > 0 && l2 > 0 && l1 + l2 > 300) SF.round = { f0: SF.f, acts: {} };
+    if (SF.round && (l1 === 0 || l2 === 0)) { SF.round.win = l2 === 0 && l1 > 0; SF.round.me = l1; SF.round.op = l2; SF.round.sec = Math.round((SF.f - SF.round.f0) / 60); SF.round.acts = SF.ev.filter(e => e[0] >= SF.round.f0).reduce((o, e) => (o[e[1]] = (o[e[1]] || 0) + 1, o), {}); SF.log.push(SF.round); SF.round = null; releaseAll(); SF.q = []; }
+    if (!fight) { SF.idle = (SF.idle || 0) + 1; if (SF.board.autoNext && SF.idle % 180 === 0) SF.tap('ST'); } else SF.idle = 0;
+    requestAnimationFrame(frame);
+  }
+  // 技（right=相手が右）
+  SF.act = (a, right) => {
+    const F = right ? 'R' : 'L', B = right ? 'L' : 'R';
+    if (a === 'fire') SF.seq([[0, ['D'], 4], [3, ['D', F], 4], [3, [F], 4], [1, ['HP'], 4]]); // 波動拳 ↓↘→＋P
+    else if (a === 'dp') SF.seq([[0, [F], 3], [3, ['D'], 4], [3, ['D', F], 4], [1, ['LP'], 4]]); // 昇龍拳（弱：対空向き） →↓↘＋P
+    else if (a === 'sweep') SF.seq([[0, ['D', 'HK'], 5]]);
+    else if (a === 'block') SF.seq([[0, ['D', B], 18]]);
+    else if (a === 'walk') SF.seq([[0, [F], 10]]);
+    else if (a === 'back') SF.seq([[0, [B], 10]]);
+  };
+  SF.decide = (s, b) => {
+    const air = s.op.low >= 0 && s.op.low < 190 - b.airRise; // 足もと（動きのいちばん下）が床より上
+    if (air && s.dist < b.aaRange) return 'dp';
+    if (s.dist < b.close) return 'sweep';
+    if (s.dist >= b.fireMin && s.f - s.lastFire > b.fireCool) return 'fire';
+    if (s.dist < b.fireMin) return 'block';
+    return null;
+  };
+  SF.stop = () => { SF.on = false; releaseAll(); };
+  SF.stats = () => ({ rounds: SF.log.length, wins: SF.log.filter(r => r.win).length, log: SF.log.slice(-6), me: SF.me, op: SF.op, life: SF.life });
+  SF.tap = (n, ms = 120) => { KEY(n, true); setTimeout(() => KEY(n, false), ms); };
+  requestAnimationFrame(frame);
+  return 'sf2 player v1';
+})();
