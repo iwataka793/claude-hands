@@ -303,7 +303,7 @@
     // 物の色：枠の中にあって、枠のすぐ外（3 セルの輪）にはあまり無い色＝その物の色。名前・色・大きさを覚え、止まっていても物のまま（alive の守り）
     E.brief = b => {
       if (!W) return 'まだ画面を見ていない';
-      const out = [], C = o.cell;
+      const out = [], C = o.cell, used = new Set();
       if (b.ignore) { ign.fill(0); for (const [x, y, w, h] of b.ignore) for (let gy = Math.max(0, Math.floor(y / C)); gy <= Math.min(gh - 1, Math.floor((y + h) / C)); gy++) for (let gx = Math.max(0, Math.floor(x / C)); gx <= Math.min(gw - 1, Math.floor((x + w) / C)); gx++) ign[gy * gw + gx] = 1; out.push('無視する所 ' + b.ignore.length); }
       if (b.floor !== undefined) { floorY = b.floor; out.push('床 ' + b.floor); }
       for (const a of b.actors || []) {
@@ -313,9 +313,10 @@
         const inH = new Map(), ring = new Map();
         for (let gy = Math.max(0, gy0 - 3); gy <= Math.min(gh - 1, gy1 + 3); gy++) for (let gx = Math.max(0, gx0 - 3); gx <= Math.min(gw - 1, gx1 + 3); gx++) { const q = q4(last[gy * gw + gx]), inside = gx >= gx0 && gx <= gx1 && gy >= gy0 && gy <= gy1, m = inside ? inH : ring; m.set(q, (m.get(q) || 0) + 1); }
         const sig = [...inH].filter(([q, n]) => n >= 3 && (ring.get(q) || 0) < n / 4).sort((x, y) => y[1] - x[1]).slice(0, 8);
-        if (!t) { let bo = 0; for (const u of tracks) { const ix = Math.max(0, Math.min(u.x + u.w / 2, box[0] + box[2]) - Math.max(u.x - u.w / 2, box[0])), iy = Math.max(0, Math.min(u.bottom, box[1] + box[3]) - Math.max(u.bottom - u.h, box[1])); if (ix * iy > bo) { bo = ix * iy; t = u; } } }
+        if (!t) { let bo = 0; for (const u of tracks) { if (used.has(u) || u.miss) continue; const ix = Math.max(0, Math.min(u.x + u.w / 2, box[0] + box[2]) - Math.max(u.x - u.w / 2, box[0])), iy = Math.max(0, Math.min(u.bottom, box[1] + box[3]) - Math.max(u.bottom - u.h, box[1])), ov = ix * iy; if (ov < box[2] * box[3] * 0.4 || ov < u.w * u.h * 0.4) continue; if (ov > bo) { bo = ov; t = u; } } } // 枠と大きく重なり、枠よりずっと大きくない物だけ使う（2 人を包む大きな物は使わない）
         if (!t) { t = { id: nextId++, name: null, x: box[0] + box[2] / 2, y: box[1] + box[3] / 2, vx: 0, vy: 0, miss: 0, age: o.keepAge, sig, ref: null, base: null, bh: [], ph: [], conf: 0.6, seenF: f, w: box[2], h: box[3], bottom: box[1] + box[3], size: sig.reduce((s, x) => s + x[1], 0) }; tracks.push(t); }
         for (const u of tracks) if (u.name === a.name && u !== t) u.name = null;
+        used.add(t);
         Object.assign(t, { name: a.name, ref: sig.length ? sig : t.sig, live: 1, rw: box[2], rh: box[3], briefed: f, age: Math.max(t.age, o.keepAge), x: box[0] + box[2] / 2, bottom: box[1] + box[3], w: Math.max(t.w, box[2]), h: Math.max(t.h, box[3]) });
         memo.tracks = memo.tracks.filter(r => r.name !== a.name).concat([{ name: a.name, sig: t.ref, size: t.size, near: null }]);
         out.push(a.name + '＝' + t.id + '（色 ' + sig.length + '）');
