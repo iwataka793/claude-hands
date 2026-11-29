@@ -11,8 +11,8 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 10, on: true, f: 0,
-    board: { approachV: 0.6, tipMin: 120, pokeMin: 90, pokeMax: 170, walkP: 0.08, comboP: 0.15, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 70, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
+    ver: 11, on: true, f: 0,
+    board: { approachV: 0.6, tipMin: 120, pokeMin: 90, pokeMax: 170, walkP: 0.08, comboP: 0.15, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 70, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238, sigFloorY: 395, sigAir: 45 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
   // 手：コマ単位の入力の列（[コマ, キー, 押す/離す]）
@@ -78,6 +78,26 @@
     SF.me = me; SF.op = { x: Math.round(h.x * 2), low: lo, top: tp, f: SF.f, w: (h.e - h.s) * 2, body: true };
     return true;
   }
+  // 相手のしるしの色：ラウンドの始め（リュウ左 x≈155・相手右 x≈330）に、相手の場所にだけ出る色を覚える
+  const qk = (d, i) => ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3);
+  function learnSig() {
+    const d = cx.getImageData(0, 200, 512, 196).data, cnt = (x0, x1) => { const m = new Map(); for (let y = 0; y < 196; y += 2) for (let x = x0; x < x1; x += 2) { const k = qk(d, (y * 512 + x) * 4); m.set(k, (m.get(k) || 0) + 1); } return m; };
+    const op = cnt(285, 380), me = cnt(110, 205), bg1 = cnt(0, 80), bg2 = cnt(440, 512), mid = cnt(215, 275);
+    const sig = [...op].filter(([k, n]) => n >= 6 && !me.has(k) && !bg1.has(k) && !bg2.has(k) && (mid.get(k) || 0) < n / 4).sort((a, b) => b[1] - a[1]).slice(0, 10).map(a => a[0]);
+    if (sig.length >= 2) { SF.sig = new Set(sig); SF.sigAt = SF.f; }
+    return sig.length;
+  }
+  SF.learnSig = learnSig;
+  function sigEye() {
+    if (!SF.sig) return null;
+    const y0 = 160, h = 240, d = cx.getImageData(0, y0, 512, h).data, col = new Float32Array(256), low = new Int16Array(256).fill(-1), top = new Int16Array(256).fill(-1);
+    for (let c = 0; c < 256; c++) for (let y = 0; y < h; y += 2) { if (SF.sig.has(qk(d, (y * 512 + c * 2) * 4))) { col[c]++; if (top[c] < 0) top[c] = y + y0; low[c] = y + y0; } }
+    const hs = humps(col, 1).filter(q => q.m >= 6).sort((a, b) => b.m - a.m);
+    if (!hs.length) return null;
+    const q = hs[0]; let lo = -1, tp = 999; for (let i = q.s; i < q.e; i++) { if (low[i] > lo) lo = low[i]; if (top[i] >= 0 && top[i] < tp) tp = top[i]; }
+    return { x: Math.round(q.x * 2), lowY: lo, topY: tp, m: q.m };
+  }
+  SF.sigEye = sigEye;
   function humps(arr, thr) { const out = []; let s = -1, sum = 0, mass = 0; for (let i = 0; i <= 256; i++) { const v = i < 256 ? arr[i] : 0; if (v >= thr) { if (s < 0) { s = i; sum = 0; mass = 0; } sum += v * i; mass += v; } else if (s >= 0) { if (i - s >= 3) out.push({ s, e: i, x: sum / mass, m: mass }); s = -1; } } return out; }
   let lastFire = -999, sample = 0;
   function frame() {
@@ -93,15 +113,23 @@
       // 影（足もとの決まった色）で 2 人の位置。動き（コマの差）で相手が跳んでいるか
       let sh = shadows();
       if (sh.length !== 2 && SF.known) for (const c of SF.known) { const old = SF.board.shadow; SF.board.shadow = c; const t = shadows(); if (t.length === 2) { sh = t; break; } SF.board.shadow = old; }
-      if (sh.length === 1 && sh[0].w > 100) { const q = sh[0], a1 = { x: q.x - q.w / 4 | 0, w: q.w / 2 }, a2 = { x: q.x + q.w / 4 | 0, w: q.w / 2 }; sh = [a1, a2]; } // 近づいて影がつながったら真ん中で分ける
-      if (sh.length >= 2) {
+      if (sh.length === 1 && sh[0].w > 100) { const q = sh[0], a1 = { x: q.x - q.w / 4 | 0, w: q.w / 2 }, a2 = { x: q.x + q.w / 4 | 0, w: q.w / 2 }; sh = [a1, a2]; }
+      if (fight && SF.needSig && l1 >= 170 && l2 >= 170) { if (learnSig() >= 2) SF.needSig = false; }
+      const se = fight ? sigEye() : null;
+      if (se) {
+        // リュウ：影があれば相手から遠い方、無ければ白い道着
+        let me = null;
+        if (sh.length >= 2) { sh.sort((a, b) => Math.abs(b.x - se.x) - Math.abs(a.x - se.x)); me = sh[0].x; }
+        else if (bodyEye(s)) me = SF.me;
+        if (me !== null) { SF.me = me; SF.op = { x: se.x, low: se.lowY < SF.board.sigFloorY - SF.board.sigAir ? 0 : SF.board.floor, top: se.topY, f: SF.f, sig: true, lowY: se.lowY }; }
+      } else if (sh.length >= 2) {
         sh.sort((a, b) => a.x - b.x);
         let a = sh[0], c = sh[sh.length - 1];
         if (SF.me !== null && Math.abs(c.x - SF.me) < Math.abs(a.x - SF.me)) [a, c] = [c, a];
         SF.me = a.x;
         let lo = -1, tp = H; for (let i = Math.max(0, (c.x >> 1) - 20); i < Math.min(256, (c.x >> 1) + 20); i++) { if (s.low[i] > lo) lo = s.low[i]; if (s.top[i] >= 0 && s.top[i] < tp) tp = s.top[i]; }
         SF.op = { x: c.x, low: lo, top: tp, f: SF.f, w: c.w };
-      } else if (fight && bodyEye(s)) { /* 影が取れない面：体で見た */
+      } else if (fight && bodyEye(s)) {
       } else if (fight && l1 >= 170 && l2 >= 170 && SF.f - (SF.lastLearn || 0) > 20) { SF.lastLearn = SF.f; learnShadow(); }
       if (SF.me !== null && SF.op && SF.f - SF.op.f < 10 && SF.q.length === 0 && l1 > 0 && l2 > 0) {
         const a = SF.decide({ me: SF.me, op: SF.op, dist: Math.abs(SF.op.x - SF.me), right: SF.op.x > SF.me, life: SF.life, f: SF.f, lastFire }, SF.board);
@@ -109,7 +137,7 @@
       }
     }
     // 1 本の記録：どちらかの体力が 0 になったら
-    if (!SF.round && l1 > 0 && l2 > 0 && l1 + l2 > 300) SF.round = { f0: SF.f, acts: {} };
+    if (!SF.round && l1 > 0 && l2 > 0 && l1 + l2 > 300) { SF.round = { f0: SF.f, acts: {} }; SF.needSig = true; }
     if (SF.round && (l1 === 0 || l2 === 0)) { SF.round.win = l2 === 0 && l1 > 0; SF.round.me = l1; SF.round.op = l2; SF.round.sec = Math.round((SF.f - SF.round.f0) / 60); SF.round.acts = SF.ev.filter(e => e[0] >= SF.round.f0).reduce((o, e) => (o[e[1]] = (o[e[1]] || 0) + 1, o), {}); SF.log.push(SF.round); SF.round = null; releaseAll(); SF.q = []; }
     if (!fight) { SF.idle = (SF.idle || 0) + 1; if (SF.board.autoNext && SF.idle % 120 === 0) SF.tap((SF.idle / 120) % 2 ? 'ST' : 'LP'); } else SF.idle = 0;
     requestAnimationFrame(frame);
