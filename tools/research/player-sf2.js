@@ -10,7 +10,7 @@
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
     ver: 3, on: true, f: 0,
-    board: { fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 190 },
+    board: { fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
   // 手：コマ単位の入力の列（[コマ, キー, 押す/離す]）
@@ -18,7 +18,7 @@
   SF.seq = (steps) => { let t = now(); for (const [dt, keys, hold] of steps) { t += dt; for (const k of keys) { SF.q.push([t, k, true]); SF.q.push([t + (hold || 3), k, false]); } } SF.q.sort((a, b) => a[0] - b[0]); };
   const releaseAll = () => Object.keys(held).forEach(k => KEY(k, false));
   // 目
-  const Y0 = 150, Y1 = 340, H = Y1 - Y0;
+  const Y0 = 150, Y1 = 410, H = Y1 - Y0;
   let prevBand = null;
   // 体力：黄色の数。枠：黄色＋赤（減った分）がそろっていれば試合中
   function lifeOf(x0, x1) { const d = cx.getImageData(x0, 70, x1 - x0, 1).data; let y = 0, r = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 190 && d[i + 1] > 160 && d[i + 2] < 90) y++; else if (d[i] > 150 && d[i + 1] < 110 && d[i + 2] < 90) r++; } return { y, bar: y + r >= 150 }; }
