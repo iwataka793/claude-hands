@@ -11,7 +11,7 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 4, on: true, f: 0,
+    ver: 5, on: true, f: 0,
     board: { fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
@@ -46,6 +46,24 @@
     return humps(cnt, 1).filter(q => q.e - q.s >= 6).map(q => ({ x: Math.round(q.x * 2), w: (q.e - q.s) * 2, m: q.m }));
   }
   SF.shadows = shadows;
+  // 影の色を見つける：足もとの帯で、床より暗く、幅 30〜130 のかたまり 1〜2 個にだけ出る色（面ごとに違う）
+  function learnShadow() {
+    const b = SF.board, y0 = b.shY0, h = b.shY1 - b.shY0, d = cx.getImageData(0, y0, 512, h).data, cols = new Map();
+    let bsum = 0, bn = 0;
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < 512; x += 2) { const i = (y * 512 + x) * 4, k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; let c = cols.get(k); if (!c) { c = new Uint8Array(256); cols.set(k, c); } c[x >> 1] = 1; bsum += d[i] + d[i + 1] + d[i + 2]; bn++; }
+    const avg = bsum / bn; let best = null;
+    for (const [k, c] of cols) {
+      const r = k >> 16, g = (k >> 8) & 255, bl = k & 255; if (r + g + bl > avg * 0.8) continue;
+      const runs = []; let st = -1; for (let i = 0; i <= 256; i++) { const v = i < 256 && c[i]; if (v && st < 0) st = i; else if (!v && st >= 0) { if (i - st >= 3) runs.push([st, i]); st = -1; } }
+      const big = runs.filter(q => (q[1] - q[0]) * 2 >= 30 && (q[1] - q[0]) * 2 <= 130), tot = runs.reduce((a, q) => a + q[1] - q[0], 0);
+      if (big.length < 1 || big.length > 2 || tot > 140) continue;
+      const score = big.reduce((a, q) => a + q[1] - q[0], 0) * (big.length === 2 ? 2 : 1);
+      if (!best || score > best.score) best = { score, rgb: [r, g, bl], n: big.length };
+    }
+    if (best) { b.shadow = best.rgb; SF.learned = (SF.learned || []).concat([[SF.f, best.rgb.join(','), best.n]]).slice(-10); }
+    return best;
+  }
+  SF.learnShadow = learnShadow;
   function humps(arr, thr) { const out = []; let s = -1, sum = 0, mass = 0; for (let i = 0; i <= 256; i++) { const v = i < 256 ? arr[i] : 0; if (v >= thr) { if (s < 0) { s = i; sum = 0; mass = 0; } sum += v * i; mass += v; } else if (s >= 0) { if (i - s >= 3) out.push({ s, e: i, x: sum / mass, m: mass }); s = -1; } } return out; }
   let lastFire = -999, sample = 0;
   function frame() {
@@ -67,7 +85,7 @@
         SF.me = a.x;
         let lo = -1, tp = H; for (let i = Math.max(0, (c.x >> 1) - 20); i < Math.min(256, (c.x >> 1) + 20); i++) { if (s.low[i] > lo) lo = s.low[i]; if (s.top[i] >= 0 && s.top[i] < tp) tp = s.top[i]; }
         SF.op = { x: c.x, low: lo, top: tp, f: SF.f, w: c.w };
-      } else if (sh.length === 1 && SF.me !== null) { SF.near = SF.f; }
+      } else if (fight && SF.f - (SF.lastLearn || 0) > 30) { SF.lastLearn = SF.f; learnShadow(); }
       if (SF.me !== null && SF.op && SF.f - SF.op.f < 10 && SF.q.length === 0 && l1 > 0 && l2 > 0) {
         const a = SF.decide({ me: SF.me, op: SF.op, dist: Math.abs(SF.op.x - SF.me), right: SF.op.x > SF.me, life: SF.life, f: SF.f, lastFire }, SF.board);
         if (a) { SF.act(a, SF.op.x > SF.me); if (a === 'fire') lastFire = SF.f; SF.ev.push([SF.f, a, Math.abs(SF.op.x - SF.me), SF.op.low, l1, l2]); if (SF.ev.length > 300) SF.ev.shift(); }
