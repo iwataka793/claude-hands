@@ -11,7 +11,7 @@
   const held = {};
   const KEY = (n, down) => { if (!!held[n] === down) return; held[n] = down; const m = KM[n]; document.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
   const SF = window.SF = {
-    ver: 5, on: true, f: 0,
+    ver: 6, on: true, f: 0,
     board: { fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 40, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238 },
     me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
   };
@@ -94,7 +94,7 @@
     // 1 本の記録：どちらかの体力が 0 になったら
     if (!SF.round && l1 > 0 && l2 > 0 && l1 + l2 > 300) SF.round = { f0: SF.f, acts: {} };
     if (SF.round && (l1 === 0 || l2 === 0)) { SF.round.win = l2 === 0 && l1 > 0; SF.round.me = l1; SF.round.op = l2; SF.round.sec = Math.round((SF.f - SF.round.f0) / 60); SF.round.acts = SF.ev.filter(e => e[0] >= SF.round.f0).reduce((o, e) => (o[e[1]] = (o[e[1]] || 0) + 1, o), {}); SF.log.push(SF.round); SF.round = null; releaseAll(); SF.q = []; }
-    if (!fight) { SF.idle = (SF.idle || 0) + 1; if (SF.board.autoNext && SF.idle % 180 === 0) SF.tap('LP'); } else SF.idle = 0;
+    if (!fight) { SF.idle = (SF.idle || 0) + 1; if (SF.board.autoNext && SF.idle % 120 === 0) SF.tap((SF.idle / 120) % 2 ? 'ST' : 'LP'); } else SF.idle = 0;
     requestAnimationFrame(frame);
   }
   // 技（right=相手が右）
