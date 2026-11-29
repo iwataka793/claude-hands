@@ -219,6 +219,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - **連動の手（8 番。pc-73〜・iPhone の拡張機能 mcp-29〜）**：PC と iPhone をまたぐ台本（LINK-DESIGN.md の 2・3）
   - `{"tool":"iphone","args":{"tool":"iphone_app","args":{…}}}`：iPhone の道具を 1 つ。iPhone の拡張機能の連動の口（127.0.0.1・合言葉は `devkit\iphone-mcp\link.json`。箱からは見えない）に頼む。iPhone のスイッチ・TIMELINE はあちらの決まりのまま（台本では iPhone の許可の窓も出さない）。使えるのはアプリ・クリップボード・押す・打つ・待つ・読む・アラート・steps・ログ・バックアップ（入れ替え・位置・ページの JavaScript・ファイルを書く・画面の画像は無し）。押す文字が最後の一押し（送信・購入・ログインなど）なら E で止まる
   - `{"tool":"icloud","args":{"action":"put","name":"a.py","text":"…"}}`・`{"action":"get","name":"out.txt","wait":20}`：iCloud Drive の Pythonista の中の `claude-hands` フォルダ（Claude の作業場。カオルのファイルには触らない）に文字のファイルを置く・読む。get の wait はこの台本を流してから変わったものを待つ。片道 5 秒ほど（2026-11-29）。置いた台本は iPhone で `pythonista3://claude-hands/a.py?action=run&root=icloud`（CALL）。置くのは PC が「操作も可」のときだけ
+  - Pythonista の台本の注意（2026-11-29）：open() の既定が ascii なので、日本語を書くときは `encoding='utf-8'`。iCloud の上書きは届くのが遅いことがある（6 秒で前の版が動いた）ので、台本を書き換えた直後は名前を変えるか待ちを長くする。新しいファイルは 5 秒ほど
   - `"save":"名前"`：その手の返事（文字・4000 字まで）を、あとの手の `{{名前}}` に入れる（前の手の結果を次の手に渡す）
   - 守り：ページ（browser_ の手）から覚えた値は、iPhone では `iphone_app` で http(s) の URL を開くことにしか使えない（打つ・押す・アプリの URL で台本を動かす・iCloud に書く、には使わない。LINK-DESIGN.md の守りの 1）。PC のスイッチがオフなら連動の手も動かない
   - iPhone は USB でつないでいるときだけ（Wi-Fi ではつながらない。2026-11-29）
