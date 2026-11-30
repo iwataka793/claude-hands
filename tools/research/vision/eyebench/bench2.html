@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>eyebench</title></head>
+<body style="font:14px monospace;background:#111;color:#ddd">
+<h3>新しい目の速さ測り</h3>
+<pre id="log"></pre>
+<canvas id="c" width="416" height="416" style="display:none"></canvas>
+<script src="frames.js"></script>
+<script>for(const m of (new URLSearchParams(location.search).get("m")||"eye416").split(","))document.write('<script src="'+m+'.js"><\/script>');</script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.all.min.js"></script>
+<script>
+const CDN='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+const L=s=>{document.getElementById('log').textContent+=s+'\n';};
+window.RESULT={status:'start',runs:[]};
+function b64u8(b){const s=atob(b);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+async function loadImg(b){const im=new Image();im.src='data:image/png;base64,'+b;await im.decode();return im;}
+const cv=document.getElementById('c'),cx=cv.getContext('2d',{willReadFrequently:true});
+let S=416;
+function prep(im){
+  cv.width=S;cv.height=S;
+  const w=im.width,h=im.height,s=Math.min(S/w,S/h),nw=Math.round(w*s),nh=Math.round(h*s),px=(S-nw)>>1,py=(S-nh)>>1;
+  cx.fillStyle='rgb(114,114,114)';cx.fillRect(0,0,S,S);cx.imageSmoothingEnabled=true;cx.drawImage(im,px,py,nw,nh);
+  const d=cx.getImageData(0,0,S,S).data,N=S*S,f=new Float32Array(3*N);
+  for(let i=0;i<N;i++){f[i]=d[i*4]/255;f[N+i]=d[i*4+1]/255;f[2*N+i]=d[i*4+2]/255;}
+  return {t:new ort.Tensor('float32',f,[1,3,S,S]),s,px,py};
+}
+function top1(o,s,px,py){const n=o.dims[2],a=o.data;let bi=0,bs=-1;for(let i=0;i<n;i++){if(a[4*n+i]>bs){bs=a[4*n+i];bi=i;}}
+  return [Math.round((a[bi]-px)/s),Math.round((a[n+bi]-py)/s),Math.round(bs*100)];}
+const med=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1];};
+async function bench(name,opts,imgs){
+  const r={name};
+  try{
+    const t0=performance.now();
+    const sess=await ort.InferenceSession.create(MODEL,opts);S=+name.match(/eye(\d+)/)[1];
+    r.loadMs=Math.round(performance.now()-t0);
+    const pre=imgs.map(prep);
+    for(let k=0;k<10;k++) await sess.run({images:pre[k%pre.length].t});
+    const times=[],preT=[],diffs=[];
+    const NR=+(new URLSearchParams(location.search).get('n')||30);for(let k=0;k<NR;k++){
+      const im=imgs[k%imgs.length];
+      const a=performance.now();const p=prep(im);const b=performance.now();
+      const out=await sess.run({images:p.t});const o=out[sess.outputNames[0]];
+      const c=performance.now();
+      preT.push(b-a);times.push(c-b);
+      if(k<imgs.length){const f=FKEYS[k],got=top1(o,p.s,p.px,p.py),ref=REF[f][0];
+        diffs.push({f,got,ref,ok:Math.abs(got[0]-ref[0])<=8&&Math.abs(got[1]-ref[1])<=8});}
+    }
+    r.inferMs=+med(times).toFixed(1);r.p90=+[...times].sort((x,y)=>x-y)[Math.floor(times.length*0.9)].toFixed(1);r.preMs=+med(preT).toFixed(1);r.minMs=+Math.min(...times).toFixed(1);
+    r.sameAsWorkspace=diffs.filter(d=>d.ok).length+'/'+diffs.length;r.diffs=diffs.filter(d=>!d.ok).slice(0,3);
+    await sess.release?.();
+  }catch(e){r.error=String(e&&e.message||e).slice(0,300);}
+  RESULT.runs.push(r);L(JSON.stringify(r));
+}
+let MODEL,FKEYS;
+(async()=>{
+  try{
+    ort.env.wasm.wasmPaths=CDN;ort.env.wasm.numThreads=1;
+    FKEYS=Object.keys(FRAMES);
+    const imgs=[];for(const f of FKEYS)imgs.push(await loadImg(FRAMES[f]));
+    RESULT.info={ua:navigator.userAgent,gpu:!!navigator.gpu,ml:!!navigator.ml,coi:self.crossOriginIsolated,ortVer:ort.env.versions};
+    if(navigator.gpu){try{const ad=await navigator.gpu.requestAdapter();RESULT.info.adapter=ad&&ad.info?{v:ad.info.vendor,a:ad.info.architecture,d:ad.info.description}:String(ad);}catch(e){RESULT.info.adapter='err '+e;}}
+    L(JSON.stringify(RESULT.info));
+    const want=(new URLSearchParams(location.search).get('ep')||'wasm,webgpu,webnn-gpu,webnn-npu').split(',');
+    const OPT={
+      'wasm':{executionProviders:['wasm']},
+      'webgpu':{executionProviders:['webgpu']},
+      'webnn-gpu':{executionProviders:[{name:'webnn',deviceType:'gpu'}]},
+      'webnn-npu':{executionProviders:[{name:'webnn',deviceType:'npu'}]},
+      'webnn-cpu':{executionProviders:[{name:'webnn',deviceType:'cpu'}]},
+    };
+    const ms=(new URLSearchParams(location.search).get('m')||'eye416').split(',');
+    for(const m of ms){MODEL=b64u8(MODELS[m]);for(const n of want) if(OPT[n]) await bench(m+'/'+n,OPT[n],imgs);}
+    RESULT.status='done';L('done');
+  }catch(e){RESULT.status='error';RESULT.error=String(e&&e.message||e);L('ERR '+RESULT.error);}
+})();
+</script>
+</body></html>

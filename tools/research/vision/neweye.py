@@ -1,4 +1,3 @@
-# 使い方：MODEL=<鍛え直した重み> EVERY=<何コマに 1 回見るか> IDG=0.42 python neweye.py <試しのコマのフォルダ>（ultralytics・pillow・numpy。重みと試しのコマは公開 repo に入れない）
 # 新しい目の試作 v0（作業場の Python）：借りて鍛え直した目（検出）＋追う＋名札（色は名前を決めるだけ）＋確かさを少しずつためる
 # EVERY=k：検出を k コマに 1 回だけ使い、その間は前の動きで位置をのばす（ちゃんと見る目は数コマに 1 回の形を試す）
 # 採点は hard_test.js と同じ決まり（真ん中が正解の枠＋8 ピクセルに入れば当たり・自信あり＝確かさ 0.8 以上の外れ）
@@ -33,7 +32,7 @@ for idx, fn in enumerate(files):
     im = Image.open(os.path.join(d, fn)).convert('RGB'); arr = np.asarray(im)
     det = []
     if idx % EVERY == 0 or idx == B:
-        t0 = time.time(); r = m.predict(im, imgsz=416, conf=0.3, verbose=False)[0]; ms.append((time.time() - t0) * 1000)
+        t0 = time.time(); r = m.predict(im, imgsz=int(os.environ.get('IMGSZ','416')), conf=0.3, verbose=False)[0]; ms.append((time.time() - t0) * 1000)
         det = [[x0, y0, x1 - x0, y1 - y0] for x0, y0, x1, y1 in (b.xyxy[0].tolist() for b in r.boxes)]
     if LIVE and det:  # 動いていない物は人ではない（ただし、全部が止まっているコマ＝ゲームが止まった・勝ちのポーズのときは外さない）
         lv = [alive(arr, q) for q in det]
