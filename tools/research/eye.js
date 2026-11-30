@@ -43,6 +43,10 @@
       aliveF: 30,         // alive：このコマ数の中で変わった点を「動いている点」と数える
       aliveFrac: 0.02,    // alive：かたまりの中の動いている点がこの割合（か 2 点）以上なら生きている
       keepAge: 10,        // alive：このコマ数以上追った物の色を守る
+      liveF: 0,           // 色で追うとき、窓の中で最近（このコマ数の間に）変わった点の割合を見る。ほとんど変わっていない窓（動かない置物・象）は点を下げる。人は立っていても体の縁が揺れる。0 で切り
+      liveFrac: 0.05,     // 窓の点のこの割合が最近変わっていれば「生きている」（満点）
+      liveW: 0.3,         // まったく変わっていない窓の点の倍率
+      claim: false,       // 色で追うとき、ほかの教わった物がこのコマで取った枠の中は探さない（同じ見た目の 2 人で同じ所を取り合わない）
       colorTrack: true,   // 説明で教わった物は、背景の引き算を使わず「その物にだけ多い色」で追う（CamShift の考え。11-30 本物の画面でスクロールのたびに背景がずれて人物が消えた）
       cMin: 0.25,         // colorTrack：教わったときの色の点の数のこの割合以上が見つかれば「見えている」
       depth: true,        // 遠くと近く（11-30 カオル「画面の見た目として遠くと近くをわかるようにできない？」）：スクロールしたとき、背景と一緒に流れた点は遠く（背景）。
@@ -114,18 +118,22 @@
     }
 
     // 教わった色で探す：前の位置の周り（広め）で色の重心を出し、そこを中心に教わった大きさの 1.2 倍の窓で、色の点の広がり（上下 3% を除く）を枠にする
-    function colorFind(t) {
+    function colorFind(t, taken) {
       const C = o.cell, mj = o.maxJump, rw = Math.max(t.rw || t.w || 16, 16), rh = Math.max(t.rh || t.h || 16, 16), cm = t.cmap;
+
       const cl = (v, m) => Math.max(0, Math.min(m - 1, v));
       const scan = (x0, x1, y0, y1, keepPts) => { let sw = 0, sx = 0, sy = 0, n = 0; const xs = [], ys = []; for (let gy = cl(Math.floor(y0 / C), gh); gy <= cl(Math.floor(y1 / C), gh); gy++) for (let gx = cl(Math.floor(x0 / C), gw); gx <= cl(Math.floor(x1 / C), gw); gx++) { const k = gy * gw + gx; if (ign[k]) continue; const w = cm.get(q4(last[k])); if (!w) continue; sw += w; sx += w * gx; sy += w * gy; n++; if (keepPts) { xs.push(gx); ys.push(gy); } } return { sw, n, cx: sw ? sx / sw : 0, cy: sw ? sy / sw : 0, xs, ys }; };
       // ① 画面全体で、その物の色がいちばん濃く集まっている窓（教わった大きさの長い方の 7 割の四角）を合計の表で探す。前の位置に近い方を少し優先（速く動いても・近くに似た色があっても本人に戻る）
       const ws = Math.max(2, Math.round(Math.max(rw, rh) * 0.7 / C)), G = gw + 1, I = new Float32Array(G * (gh + 1));
       for (let gy = 0; gy < gh; gy++) { let row = 0; for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx; row += ign[k] ? 0 : (cm.get(q4(last[k])) || 0); I[(gy + 1) * G + gx + 1] = I[gy * G + gx + 1] + row; } }
+      let L = null; if (o.liveF) { L = new Float32Array(G * (gh + 1)); for (let gy = 0; gy < gh; gy++) { let row = 0; for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx; row += !ign[k] && stable[k] < o.liveF ? 1 : 0; L[(gy + 1) * G + gx + 1] = L[gy * G + gx + 1] + row; } } } // 最近変わった点の数の合計の表
       const px = t.x + (t.vx || 0), py = t.y; let best = -1, bx = 0, by = 0, bsum = 0;
       for (let gy = 0; gy + ws <= gh; gy++) for (let gx = 0; gx + ws <= gw; gx++) {
         const sum = I[(gy + ws) * G + gx + ws] - I[gy * G + gx + ws] - I[(gy + ws) * G + gx] + I[gy * G + gx];
         if (sum <= 0) continue;
-        const d = Math.hypot((gx + ws / 2) * C - px, (gy + ws / 2) * C - py), sc = sum * (1 - 0.3 * Math.min(1, d / 256));
+        if (taken && taken.some(b => (gx + ws / 2) * C >= b[0] && (gx + ws / 2) * C <= b[2] && (gy + ws / 2) * C >= b[1] && (gy + ws / 2) * C <= b[3])) continue; // ほかの物が取った所
+        let live = 1; if (L) { const ch = L[(gy + ws) * G + gx + ws] - L[gy * G + gx + ws] - L[(gy + ws) * G + gx] + L[gy * G + gx]; live = o.liveW + (1 - o.liveW) * Math.min(1, ch / (ws * ws * o.liveFrac)); }
+        const d = Math.hypot((gx + ws / 2) * C - px, (gy + ws / 2) * C - py), sc = sum * live * (1 - 0.3 * Math.min(1, d / 256));
         if (sc > best) { best = sc; bx = gx; by = gy; bsum = sum; }
       }
       if (best < 0) return null;
@@ -219,9 +227,11 @@
           for (const [q, n] of t.cin) { const aa = n / (aT || 1), gg = (gH.get(q) || 0) / (gT || 1), w = aa / (aa + gg); if (w >= 0.5) { t.cmap.set(q, w); cref += n; } else t.cmap.delete(q); }
           if (t.cmap.size) t.cref = cref; else for (const [q, n] of t.cin) { t.cmap.set(q, 0.5); cref += n; t.cref = cref; } } // 全部消えたら元に戻す（何も追えなくなるよりは）
       }
+      const taken = [];
       if (o.colorTrack) for (const t of tracks) { // 教わった物は色で追う。その枠にほぼ入るかたまりは、その物の一部として使い済みにする（名前の無い写しを作らない）
         if (!t.cmap) continue;
-        const r = colorFind(t); if (!r) continue;
+        const r = colorFind(t, o.claim ? taken : null); if (!r) continue;
+        if (o.claim) taken.push([r.x0 * C, r.y0 * C, (r.x1 + 1) * C, (r.y1 + 1) * C]);
         upd(t, r.x0, r.y0, r.x1, r.y1, r.cx, r.cy, r.n, null); t.conf = Math.max(t.conf, Math.min(1, r.n / t.cref)); cUsed.add(t);
         for (const b of blobs) { const ix = Math.max(0, Math.min(b.x1, r.x1 + 1) - Math.max(b.x0, r.x0 - 1) + 1), iy = Math.max(0, Math.min(b.y1, r.y1 + 1) - Math.max(b.y0, r.y0 - 1) + 1); if (ix * iy >= (b.x1 - b.x0 + 1) * (b.y1 - b.y0 + 1) * 0.6) used.add(b); }
       }

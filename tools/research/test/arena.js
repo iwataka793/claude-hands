@@ -81,7 +81,7 @@ function background(cam, f) {
 fs.mkdirSync(outDir, { recursive: true }); for (const n of fs.readdirSync(outDir)) fs.unlinkSync(path.join(outDir, n));
 const boxes = {}, BRIEF = 40; let cam = (WORLD - W) / 2;
 for (let f = 0; f < N; f++) {
-  for (let k = 0; k < 2; k++) { const me = F[k], op = F[1 - k]; think(me, op); if (me.pose === 'walk') me.ph += 0.25; me.wx += me.vx; if (me.y > 0 || me.vy > 0) { me.y += me.vy; me.vy -= 0.45; if (me.y <= 0) { me.y = 0; me.vy = 0; me.vx = 0; me.pose = 'stand'; } }
+  for (let k = 0; k < 2; k++) { const me = F[k], op = F[1 - k]; think(me, op); me.ph += me.pose === 'walk' ? 0.25 : 0.12; // 立っているだけでも体が揺れる（本物のストIIと同じ。置物は揺れない） me.wx += me.vx; if (me.y > 0 || me.vy > 0) { me.y += me.vy; me.vy -= 0.45; if (me.y <= 0) { me.y = 0; me.vy = 0; me.vx = 0; me.pose = 'stand'; } }
     me.wx = Math.max(40, Math.min(WORLD - 40, me.wx)); }
   if (!K.has('clinch') && Math.abs(F[0].wx - F[1].wx) < 56) { const m = (F[0].wx + F[1].wx) / 2, s = F[0].wx < F[1].wx ? -1 : 1; F[0].wx = m + s * 28; F[1].wx = m - s * 28; }
   if (K.has('parallax')) cam += (((F[0].wx + F[1].wx) / 2 - W / 2) - cam) * 0.15; cam = Math.max(0, Math.min(WORLD - W, cam));

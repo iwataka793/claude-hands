@@ -18,7 +18,7 @@ const opt = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => { c
 if (!dir) { console.log('コマのフォルダを渡してください'); process.exit(1); }
 const { createEye } = require(opt.eye ? path.resolve(opt.eye) : path.join(__dirname, '..', 'eye.js'));
 require(path.join(__dirname, '..', 'games', 'sf2-ryu.js'));
-const eyeCfg = (globalThis.SF2_RYU && globalThis.SF2_RYU.eye) || {};
+const eyeCfg = Object.assign({}, (globalThis.SF2_RYU && globalThis.SF2_RYU.eye) || {}, opt.eyeopt ? JSON.parse(opt.eyeopt) : {}); // --eyeopt='{"liveF":45}' で目の設定を足して比べる
 const truth = JSON.parse(fs.readFileSync(path.join(dir, 'truth.json'), 'utf8'));
 const files = fs.readdirSync(dir).filter(n => /^f\d+\.png$/.test(n)).sort();
 const first = PNG.sync.read(fs.readFileSync(path.join(dir, files[0]))), W = first.width, H = first.height; // 大きさはコマから（ストII は 512×448・アタリは 3 倍で 480×630）
@@ -36,10 +36,19 @@ function boxAt(i, n) {
 }
 const inBox = (x, y, b, m) => b && x >= b[0] - m && x <= b[0] + b[2] + m && y >= b[1] - m && y <= b[1] + b[3] + m;
 
+// 置物を置く横の位置：説明のときのどの人の枠とも重ならず、いちばん離れた所（説明の絵の人に置物がかぶると、説明そのものが置物の色を覚えてしまう）
+const statueX = {};
+function statueDx(n, b) {
+  if (statueX[n] !== undefined) return statueX[n];
+  const at = truth.boxes[truth.brief.at] || {}, others = Object.values(at).concat(Object.keys(statueX).map(k => { const c = at[k]; return [c[0] + statueX[k], c[1], c[2], c[3]]; }));
+  let best = null, bd = -1;
+  for (let x = 0; x + b[2] <= W; x += 4) { const gap = Math.min(...others.map(o => Math.max(o[0] - (x + b[2]), x - (o[0] + o[2])))); if (gap > bd) { bd = gap; best = x; } }
+  return (statueX[n] = Math.round(best - b[0]));
+}
 const variants = {
   'そのまま': { make: (d) => d },
   '雪': { make: (d, i) => { const o = Uint8ClampedArray.from(d), bs = names.map(n => boxAt(i, n)); if (!bs[0] && !bs[1]) return o; for (let y = 0; y < H; y++) { if (truth.brief.ignore && truth.brief.ignore.some(g => inBox(0, y, [0, g[1], W, g[3]], 0))) continue; for (let x = 0; x < W; x++) { if (bs.some(b => inBox(x, y, b, 0))) continue; const k = (y * W + x) * 4, l = (d[k] * 3 + d[k + 1] * 6 + d[k + 2]) / 10, v = 215 + l * 0.15; o[k] = v; o[k + 1] = v; o[k + 2] = Math.min(255, v + 12); } } return o; } },
-  '置物': { make: (d, i) => { const o = Uint8ClampedArray.from(d), src = frames[truth.brief.at]; for (const n of names) { const b = truth.boxes[truth.brief.at] && truth.boxes[truth.brief.at][n]; if (!b) continue; const dx = Math.round(W - b[0] - b[2] - b[0]); for (let y = Math.max(0, b[1] | 0); y < Math.min(H, (b[1] + b[3]) | 0); y++) for (let x = Math.max(0, b[0] | 0); x < Math.min(W, (b[0] + b[2]) | 0); x++) { const tx = x + dx; if (tx < 0 || tx >= W) continue; const s = (y * W + x) * 4, t = (y * W + tx) * 4; o[t] = src[s]; o[t + 1] = src[s + 1]; o[t + 2] = src[s + 2]; } } return o; } },
+  '置物': { make: (d, i) => { const o = Uint8ClampedArray.from(d), src = frames[truth.brief.at]; for (const n of names) { const b = truth.boxes[truth.brief.at] && truth.boxes[truth.brief.at][n]; if (!b) continue; const dx = statueDx(n, b); for (let y = Math.max(0, b[1] | 0); y < Math.min(H, (b[1] + b[3]) | 0); y++) for (let x = Math.max(0, b[0] | 0); x < Math.min(W, (b[0] + b[2]) | 0); x++) { const tx = x + dx; if (tx < 0 || tx >= W) continue; const s = (y * W + x) * 4, t = (y * W + tx) * 4; o[t] = src[s]; o[t + 1] = src[s + 1]; o[t + 2] = src[s + 2]; } } return o; } },
   '暗い': { make: (d) => { const o = Uint8ClampedArray.from(d); for (let k = 0; k < o.length; k += 4) { o[k] *= 0.55; o[k + 1] *= 0.55; o[k + 2] *= 0.55; } return o; } },
   '揺れ': { shift: i => Math.round(24 * Math.sin(i / 20)), make: (d, i) => { const s = Math.round(24 * Math.sin(i / 20)), o = new Uint8ClampedArray(d.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const sx = x - s, t = (y * W + x) * 4; if (sx < 0 || sx >= W) { o[t + 3] = 255; continue; } const k = (y * W + sx) * 4; o[t] = d[k]; o[t + 1] = d[k + 1]; o[t + 2] = d[k + 2]; o[t + 3] = 255; } return o; } },
 };
