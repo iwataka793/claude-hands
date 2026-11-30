@@ -12,7 +12,7 @@ g.set_screen_resolution(vzd.ScreenResolution.RES_640X480); g.set_screen_format(v
 g.set_labels_buffer_enabled(True); g.set_window_visible(False); g.set_render_hud(True); g.set_seed(seed)
 g.set_available_buttons([vzd.Button.TURN_LEFT, vzd.Button.TURN_RIGHT, vzd.Button.MOVE_FORWARD, vzd.Button.MOVE_BACKWARD])
 g.set_episode_timeout(100000); g.add_game_args("+sv_cheats 1"); g.init(); g.new_episode(); g.send_game_command("god"); random.seed(seed)
-boxes, ids, brief, act = {}, None, None, [0, 0, 0, 0]
+boxes, allb, ids, brief, act = {}, {}, None, None, [0, 0, 0, 0]
 for i in range(n):
     if g.is_episode_finished(): break
     if i % 20 == 0: k = random.choice([0, 1, 2, 3, 0, 1]); act = [int(j == k) for j in range(4)]
@@ -29,6 +29,7 @@ for i in range(n):
             m = [l for l in st.labels if l.object_id == oid]
             if m: b[nm] = [int(m[0].x), int(m[0].y), int(m[0].width), int(m[0].height)]
         boxes[str(i)] = b
+        allb[str(i)] = [[int(l.x), int(l.y), int(l.width), int(l.height)] for l in mons]  # 学習用：写っている怪物を全部
 nm = [l.object_name for l in st.labels] if st else []
-json.dump({'brief': {'at': brief, 'ignore': [[0, 410, 640, 70]]}, 'boxes': boxes, 'source': f'ViZDoom {scen} seed {seed}'}, open(f'{out}/truth.json', 'w'))
+json.dump({'brief': {'at': brief, 'ignore': [[0, 410, 640, 70]]}, 'boxes': boxes, 'all': allb, 'source': f'ViZDoom {scen} seed {seed}'}, open(f'{out}/truth.json', 'w'))
 print(scen, i + 1, 'frames, brief', brief, 'labels', len(boxes), set(nm))

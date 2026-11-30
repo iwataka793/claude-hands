@@ -14,7 +14,7 @@ for f in os.listdir(out): os.remove(os.path.join(out, f))
 random.seed(seed)
 env = OCAtari(game, mode='ram', hud=False, render_mode='rgb_array')
 env.reset(seed=seed)
-boxes, a, brief = {}, 0, 60
+boxes, allb, a, brief = {}, {}, 0, 60
 for i in range(n):
     if i % 8 == 0: a = env.action_space.sample()
     env.step(a)
@@ -28,6 +28,8 @@ for i in range(n):
         return None if w == 0 or h == 0 else [int(x) * S, int(y) * S, int(w) * S, int(h) * S]
     if pl and box(pl[0]): b['me'] = box(pl[0])
     if len(gh) > cfg['op'][1] and box(gh[cfg['op'][1]]): b['opponent'] = box(gh[cfg['op'][1]])
-    if i % 5 == 0 or i == brief: boxes[str(i)] = b
-json.dump({'brief': {'at': brief, 'ignore': [[v * S for v in g] for g in cfg['ignore']]}, 'boxes': boxes, 'source': f'OCAtari {game} seed {seed}'}, open(f'{out}/truth.json', 'w'))
+    if i % 5 == 0 or i == brief:
+        boxes[str(i)] = b
+        allb[str(i)] = [x for x in (box(o) for o in env.objects if o.category in ('Player', 'Enemy', 'Ghost')) if x]  # 学習用：主な物を全部
+json.dump({'brief': {'at': brief, 'ignore': [[v * S for v in g] for g in cfg['ignore']]}, 'boxes': boxes, 'all': allb, 'source': f'OCAtari {game} seed {seed}'}, open(f'{out}/truth.json', 'w'))
 print(game, n, 'frames', fr.shape[1] * S, 'x', fr.shape[0] * S)
