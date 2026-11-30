@@ -82,6 +82,8 @@
         if (big.length === 2) { eye.name(big[0].id, 'me'); eye.name(big[1].id, 'opponent'); B._named = B.f; }
       }
     },
-    inMenu(B) { const b1 = B.eye.bar('meLife'), b2 = B.eye.bar('opLife'); return !b1 || !b2 || (b1.len + b2.len === 0); },
+    // メニューか：上のゲージの帯に黄色か赤の長い線が見えている間は試合中（名前が付いていなくても）。11-30 本物で、ゲージや人物を見失った体が
+    // 「メニュー」と思い込み、試合中にスタートを押してポーズにしていた（押したキーの記録で分かった）
+    inMenu(B, map) { const red = c => ((c >> 16) & 255) > 190 && ((c >> 8) & 255) < 110 && (c & 255) < 60; if (map && map.bars.some(b => (yellow(b.color) || red(b.color)) && b.len > 20 && b.y < 120)) return false; const b1 = B.eye.bar('meLife'), b2 = B.eye.bar('opLife'); return !b1 || !b2 || (b1.len + b2.len === 0); },
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
