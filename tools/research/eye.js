@@ -50,7 +50,7 @@
       farRatio: 3,        // depth：遠くで見た回数が、教わったときの枠の中の数のこの倍を超えた色は、教わった物の色から外す
     }, opt || {});
     let W = 0, H = 0, gw = 0, gh = 0, bg, bgOk, stable, last, fg, lab;
-    let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null, keep = null, ign = null, floorY = null, prevSamp = null, farF = null; const farHist = new Map();
+    let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null, keep = null, ign = null, floorY = null, prevD = null, prevW = 0, reuse = false, farF = null; const farHist = new Map();
     let prevRows = null, acc = [], moving = [], cam = [], lastShift = [];
     const memo = { tracks: [], bars: [] }; // 名前のメモ
     const perf = { n: 0, sum: 0, max: 0, over: 0, last: 0, hist: [] };
@@ -60,7 +60,7 @@
       W = w; H = h; gw = Math.floor(w / o.cell); gh = Math.floor(h / o.cell);
       const n = gw * gh;
       bg = new Int32Array(n); bgOk = new Uint8Array(n); stable = new Uint16Array(n); last = new Int32Array(n).fill(-1);
-      fg = new Uint8Array(n); lab = new Int32Array(n); occ = new Uint8Array(n); keep = new Uint8Array(n); ign = new Uint8Array(n); farF = new Int32Array(n); prevSamp = null;
+      fg = new Uint8Array(n); lab = new Int32Array(n); occ = new Uint8Array(n); keep = new Uint8Array(n); ign = new Uint8Array(n); farF = new Int32Array(n); prevD = null;
       prevRows = null; acc = new Array(o.bands).fill(0); moving = new Array(o.bands).fill(0); cam = new Array(o.bands).fill(0); lastShift = new Array(o.bands).fill(0);
     }
     const rgb = (d, x, y) => { const i = (y * W + x) * 4; return (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
@@ -148,15 +148,16 @@
         while (acc[b] <= -o.cell) { rollBand(b, -1); acc[b] += o.cell; }
       }
       // 遠くと近く：このコマで流れた帯の点が、前のコマの「ずれた先」と同じ色なら背景と一緒に流れた（遠く）。前のコマの同じ所とは違う色のときだけ数える
-      if (o.depth && prevSamp) {
+      if (o.depth && d === prevD && !reuse) { reuse = true; prevD = null; } // 同じ入れ物を使い回している（試しの仕組み）：次から写しを取る
+      if (o.depth && prevD && prevW === W) {
         const taughtBox = tracks.filter(t => t.cmap && !t.miss).map(t => [Math.floor((t.x - t.w / 2) / o.cell) - 1, Math.ceil((t.x + t.w / 2) / o.cell) + 1, Math.floor((t.bottom - t.h) / o.cell) - 1, Math.ceil(t.bottom / o.cell) + 1]);
-        for (let gy = 0; gy < gh; gy++) { const s = sh[bandOf(gy)]; if (!s) continue; const y = gy * o.cell + c2, row = gy * W;
-          for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx, x = gx * o.cell + c2; if (x + s < 0 || x + s >= W || ign[k]) continue; if (taughtBox.some(b => gx >= b[0] && gx <= b[1] && gy >= b[2] && gy <= b[3])) continue;
-            const cur = rgb(d, x, y), was = prevSamp[row + x + s], same = prevSamp[row + x];
+        for (let gy = 0; gy < gh; gy++) { const s = sh[bandOf(gy)]; if (!s) continue; const y = gy * o.cell + c2;
+          for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx, x = gx * o.cell + c2; if (x + s < 0 || x + s >= W || ign[k] || occ[k] || keep[k]) continue; if (taughtBox.some(b => gx >= b[0] && gx <= b[1] && gy >= b[2] && gy <= b[3])) continue; // 追っている物の枠の中は数えない
+            const cur = rgb(d, x, y), was = rgb(prevD, x + s, y), same = rgb(prevD, x, y);
             if (dist(cur, was) < 24 && dist(cur, same) > 40) { farF[k] = f; bg[k] = cur; bgOk[k] = 1; const q = q4(cur); farHist.set(q, (farHist.get(q) || 0) + 1); } } }
         for (const t of tracks) if (t.cmap && t.cin) for (const [q] of t.cmap) { if ((farHist.get(q) || 0) > Math.max(8, o.farRatio * (t.cin.get(q) || 0))) { t.cref -= t.cin.get(q) || 0; t.cmap.delete(q); t.farCut = (t.farCut || 0) + 1; } } // 遠くでよく見る色は外す
       }
-      if (o.depth) { if (!prevSamp) prevSamp = new Int32Array(gh * W); for (let gy = 0; gy < gh; gy++) { const y = gy * o.cell + c2, row = gy * W; for (let x = 0; x < W; x++) prevSamp[row + x] = rgb(d, x, y); } }
+      if (o.depth) { prevD = reuse ? Uint8ClampedArray.from(d) : d; prevW = W; } // ブラウザでは毎コマ新しい絵なので、そのまま取っておく（写さない）
       // ①② 読む・背景
       let nfg = 0;
       for (let gy = 0, k = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++, k++) {
