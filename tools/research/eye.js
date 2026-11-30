@@ -45,9 +45,12 @@
       keepAge: 10,        // alive：このコマ数以上追った物の色を守る
       colorTrack: true,   // 説明で教わった物は、背景の引き算を使わず「その物にだけ多い色」で追う（CamShift の考え。11-30 本物の画面でスクロールのたびに背景がずれて人物が消えた）
       cMin: 0.25,         // colorTrack：教わったときの色の点の数のこの割合以上が見つかれば「見えている」
+      depth: true,        // 遠くと近く（11-30 カオル「画面の見た目として遠くと近くをわかるようにできない？」）：スクロールしたとき、背景と一緒に流れた点は遠く（背景）。
+                          // その場で背景として覚え直し、その色を教わった物の色から外す（後ろの人・背景の絵に貼り付かないように）
+      farRatio: 3,        // depth：遠くで見た回数が、教わったときの枠の中の数のこの倍を超えた色は、教わった物の色から外す
     }, opt || {});
     let W = 0, H = 0, gw = 0, gh = 0, bg, bgOk, stable, last, fg, lab;
-    let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null, keep = null, ign = null, floorY = null;
+    let tracks = [], nextId = 1, f = 0, bars = [], nextBar = 1, occ = null, keep = null, ign = null, floorY = null, prevSamp = null, farF = null; const farHist = new Map();
     let prevRows = null, acc = [], moving = [], cam = [], lastShift = [];
     const memo = { tracks: [], bars: [] }; // 名前のメモ
     const perf = { n: 0, sum: 0, max: 0, over: 0, last: 0, hist: [] };
@@ -57,7 +60,7 @@
       W = w; H = h; gw = Math.floor(w / o.cell); gh = Math.floor(h / o.cell);
       const n = gw * gh;
       bg = new Int32Array(n); bgOk = new Uint8Array(n); stable = new Uint16Array(n); last = new Int32Array(n).fill(-1);
-      fg = new Uint8Array(n); lab = new Int32Array(n); occ = new Uint8Array(n); keep = new Uint8Array(n); ign = new Uint8Array(n);
+      fg = new Uint8Array(n); lab = new Int32Array(n); occ = new Uint8Array(n); keep = new Uint8Array(n); ign = new Uint8Array(n); farF = new Int32Array(n); prevSamp = null;
       prevRows = null; acc = new Array(o.bands).fill(0); moving = new Array(o.bands).fill(0); cam = new Array(o.bands).fill(0); lastShift = new Array(o.bands).fill(0);
     }
     const rgb = (d, x, y) => { const i = (y * W + x) * 4; return (d[i] << 16) | (d[i + 1] << 8) | d[i + 2]; };
@@ -144,6 +147,16 @@
         while (acc[b] >= o.cell) { rollBand(b, 1); acc[b] -= o.cell; }
         while (acc[b] <= -o.cell) { rollBand(b, -1); acc[b] += o.cell; }
       }
+      // 遠くと近く：このコマで流れた帯の点が、前のコマの「ずれた先」と同じ色なら背景と一緒に流れた（遠く）。前のコマの同じ所とは違う色のときだけ数える
+      if (o.depth && prevSamp) {
+        const taughtBox = tracks.filter(t => t.cmap && !t.miss).map(t => [Math.floor((t.x - t.w / 2) / o.cell) - 1, Math.ceil((t.x + t.w / 2) / o.cell) + 1, Math.floor((t.bottom - t.h) / o.cell) - 1, Math.ceil(t.bottom / o.cell) + 1]);
+        for (let gy = 0; gy < gh; gy++) { const s = sh[bandOf(gy)]; if (!s) continue; const y = gy * o.cell + c2, row = gy * W;
+          for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx, x = gx * o.cell + c2; if (x + s < 0 || x + s >= W || ign[k]) continue; if (taughtBox.some(b => gx >= b[0] && gx <= b[1] && gy >= b[2] && gy <= b[3])) continue;
+            const cur = rgb(d, x, y), was = prevSamp[row + x + s], same = prevSamp[row + x];
+            if (dist(cur, was) < 24 && dist(cur, same) > 40) { farF[k] = f; bg[k] = cur; bgOk[k] = 1; const q = q4(cur); farHist.set(q, (farHist.get(q) || 0) + 1); } } }
+        for (const t of tracks) if (t.cmap && t.cin) for (const [q] of t.cmap) { if ((farHist.get(q) || 0) > Math.max(8, o.farRatio * (t.cin.get(q) || 0))) { t.cref -= t.cin.get(q) || 0; t.cmap.delete(q); t.farCut = (t.farCut || 0) + 1; } } // 遠くでよく見る色は外す
+      }
+      if (o.depth) { if (!prevSamp) prevSamp = new Int32Array(gh * W); for (let gy = 0; gy < gh; gy++) { const y = gy * o.cell + c2, row = gy * W; for (let x = 0; x < W; x++) prevSamp[row + x] = rgb(d, x, y); } }
       // ①② 読む・背景
       let nfg = 0;
       for (let gy = 0, k = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++, k++) {
@@ -354,12 +367,12 @@
         const sig = [...inH].filter(([q, n]) => n >= 3 && (ring.get(q) || 0) < n / 4).sort((x, y) => y[1] - x[1]).slice(0, 8);
         let aT = 0; for (const [, n] of inH) aT += n;
         const cmap = new Map(); let cref = 0;
-        for (const [q, n, w] of [...inH].filter(([, n]) => n >= 3).map(([q, n]) => { const aa = n / aT, gg = (gH.get(q) || 0) / (gT || 1); return [q, n, aa / (aa + gg)]; }).filter(x => x[2] >= 0.5).sort((x, y) => y[1] * y[2] - x[1] * x[2]).slice(0, 12)) { cmap.set(q, w); cref += n; }
+        for (const [q, n, w] of [...inH].filter(([q, n]) => n >= 3 && !(o.depth && (farHist.get(q) || 0) > Math.max(8, o.farRatio * n))).map(([q, n]) => { const aa = n / aT, gg = (gH.get(q) || 0) / (gT || 1); return [q, n, aa / (aa + gg)]; }).filter(x => x[2] >= 0.5).sort((x, y) => y[1] * y[2] - x[1] * x[2]).slice(0, 12)) { cmap.set(q, w); cref += n; }
         if (!t) { let bo = 0; for (const u of tracks) { if (used.has(u) || u.miss) continue; const ix = Math.max(0, Math.min(u.x + u.w / 2, box[0] + box[2]) - Math.max(u.x - u.w / 2, box[0])), iy = Math.max(0, Math.min(u.bottom, box[1] + box[3]) - Math.max(u.bottom - u.h, box[1])), ov = ix * iy; if (ov < box[2] * box[3] * 0.4 || ov < u.w * u.h * 0.4) continue; if (ov > bo) { bo = ov; t = u; } } } // 枠と大きく重なり、枠よりずっと大きくない物だけ使う（2 人を包む大きな物は使わない）
         if (!t) { t = { id: nextId++, name: null, x: box[0] + box[2] / 2, y: box[1] + box[3] / 2, vx: 0, vy: 0, miss: 0, age: o.keepAge, sig, ref: null, base: null, bh: [], ph: [], conf: 0.6, seenF: f, w: box[2], h: box[3], bottom: box[1] + box[3], size: sig.reduce((s, x) => s + x[1], 0) }; tracks.push(t); }
         for (const u of tracks) if (u.name === a.name && u !== t) u.name = null;
         used.add(t);
-        if (o.colorTrack && cmap.size) { t.cmap = cmap; t.cref = cref; }
+        if (o.colorTrack && cmap.size) { t.cmap = cmap; t.cref = cref; t.cin = new Map([...cmap.keys()].map(q => [q, inH.get(q) || 0])); }
         Object.assign(t, { name: a.name, ref: sig.length ? sig : t.sig, live: 1, rw: box[2], rh: box[3], briefed: f, age: Math.max(t.age, o.keepAge), x: box[0] + box[2] / 2, bottom: box[1] + box[3], w: Math.max(t.w, box[2]), h: Math.max(t.h, box[3]) });
         memo.tracks = memo.tracks.filter(r => r.name !== a.name).concat([{ name: a.name, sig: t.ref, size: t.size, near: null }]);
         out.push(a.name + '＝' + t.id + '（色 ' + sig.length + '・追う色 ' + cmap.size + '）');
