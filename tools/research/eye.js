@@ -47,6 +47,8 @@
       cMin: 0.25,         // colorTrack：教わったときの色の点の数のこの割合以上が見つかれば「見えている」
       depth: true,        // 遠くと近く（11-30 カオル「画面の見た目として遠くと近くをわかるようにできない？」）：スクロールしたとき、背景と一緒に流れた点は遠く（背景）。
                           // その場で背景として覚え直し、その色を教わった物の色から外す（後ろの人・背景の絵に貼り付かないように）
+      reweightEvery: 15,  // colorTrack：このコマ数ごとに、教わった物の色の重みを今の画面で付け直す（画面にありふれてきた色は外す。11-30 本物で大きくスクロールしたあと、じゅうたんの色に貼り付いた）
+      camComp: true,      // 物の前の位置を、足もとの帯が流れた分だけずらしてから探す（カメラが動いたとき）
       farRatio: 3,        // depth：遠くで見た回数が、教わったときの枠の中の数のこの倍を超えた色は、教わった物の色から外す
     }, opt || {});
     let W = 0, H = 0, gw = 0, gh = 0, bg, bgOk, stable, last, fg, lab;
@@ -147,6 +149,7 @@
         while (acc[b] >= o.cell) { rollBand(b, 1); acc[b] -= o.cell; }
         while (acc[b] <= -o.cell) { rollBand(b, -1); acc[b] += o.cell; }
       }
+      if (o.camComp) for (const t of tracks) { const gyF = Math.min(gh - 1, Math.max(0, Math.floor((t.bottom - 1) / o.cell))), s = sh[bandOf(gyF)]; if (s) { t.x -= s; if (t.bornX !== undefined) t.bornX -= s; } } // 画面が s ピクセル左へ流れた → 世界に止まっている物も s 左へ
       // 遠くと近く：このコマで流れた帯の点が、前のコマの「ずれた先」と同じ色なら背景と一緒に流れた（遠く）。前のコマの同じ所とは違う色のときだけ数える
       if (o.depth && f % 30 === 0) for (const [q, v] of farHist) { if (v * 0.86 < 0.5) farHist.delete(q); else farHist.set(q, v * 0.86); } // 遠くで見た色は直近の分だけ（30 コマで 86%・約 4 秒で半分）。11-30 本物で、メニューや前の面の色まで貯まって人物の色が消えた
       if (o.depth && d === prevD && !reuse) { reuse = true; prevD = null; } // 同じ入れ物を使い回している（試しの仕組み）：次から写しを取る
@@ -208,6 +211,14 @@
       if (E.debugBlobs) E.debugBlobs(blobs, lows, f, { bgOk, gw });
       // ④ 追う：近くて色が似た物から順に対応づける。1 つのかたまりに 2 つの物が入ったら、しるしの色の位置で分ける
       const C = o.cell, used = new Set(), pairs = [], cUsed = new Set();
+      if (o.colorTrack && o.reweightEvery && f % o.reweightEvery === 0 && tracks.some(t => t.cmap)) { // 色の重みの付け直し：画面の残り（教わった物の窓と無視する所を除く）での割合 g で a/(a+g)
+        const T = tracks.filter(t => t.cmap && t.cin), wins = T.map(t => { const rw = Math.max(t.rw || t.w, 16), rh = Math.max(t.rh || t.h, 16); return [Math.floor((t.x - rw * 0.6) / C), Math.ceil((t.x + rw * 0.6) / C), Math.floor((t.bottom - rh * 1.1) / C), Math.ceil(t.bottom / C) + 1]; });
+        const gH = new Map(); let gT = 0;
+        for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) { const k = gy * gw + gx; if (ign[k] || wins.some(w => gx >= w[0] && gx <= w[1] && gy >= w[2] && gy <= w[3])) continue; const q = q4(last[k]); gH.set(q, (gH.get(q) || 0) + 1); gT++; }
+        for (const t of T) { let aT = 0; for (const [, n] of t.cin) aT += n; let cref = 0;
+          for (const [q, n] of t.cin) { const aa = n / (aT || 1), gg = (gH.get(q) || 0) / (gT || 1), w = aa / (aa + gg); if (w >= 0.5) { t.cmap.set(q, w); cref += n; } else t.cmap.delete(q); }
+          if (t.cmap.size) t.cref = cref; else for (const [q, n] of t.cin) { t.cmap.set(q, 0.5); cref += n; t.cref = cref; } } // 全部消えたら元に戻す（何も追えなくなるよりは）
+      }
       if (o.colorTrack) for (const t of tracks) { // 教わった物は色で追う。その枠にほぼ入るかたまりは、その物の一部として使い済みにする（名前の無い写しを作らない）
         if (!t.cmap) continue;
         const r = colorFind(t); if (!r) continue;
@@ -377,7 +388,7 @@
         if (!t) { t = { id: nextId++, name: null, x: box[0] + box[2] / 2, y: box[1] + box[3] / 2, vx: 0, vy: 0, miss: 0, age: o.keepAge, sig, ref: null, base: null, bh: [], ph: [], conf: 0.6, seenF: f, w: box[2], h: box[3], bottom: box[1] + box[3], size: sig.reduce((s, x) => s + x[1], 0) }; tracks.push(t); }
         for (const u of tracks) if (u.name === a.name && u !== t) u.name = null;
         used.add(t);
-        if (o.colorTrack && cmap.size) { t.cmap = cmap; t.cref = cref; t.cin = new Map([...cmap.keys()].map(q => [q, inH.get(q) || 0])); }
+        if (o.colorTrack && cmap.size) { t.cmap = cmap; t.cref = cref; t.cin = new Map([...inH].filter(([q, n]) => n >= 3 && cmap.has(q))); }
         Object.assign(t, { name: a.name, ref: sig.length ? sig : t.sig, live: 1, rw: box[2], rh: box[3], briefed: f, age: Math.max(t.age, o.keepAge), x: box[0] + box[2] / 2, bottom: box[1] + box[3], w: Math.max(t.w, box[2]), h: Math.max(t.h, box[3]) });
         memo.tracks = memo.tracks.filter(r => r.name !== a.name).concat([{ name: a.name, sig: t.ref, size: t.size, near: null }]);
         out.push(a.name + '＝' + t.id + '（色 ' + sig.length + '・追う色 ' + cmap.size + '）');
