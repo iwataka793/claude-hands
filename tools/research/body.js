@@ -18,7 +18,8 @@
     const eye = createEye(c.eye || {}), brain = createBrain(c.brain || {}), look = typeof createLook === 'function' ? createLook(c.look || {}) : null;
     const B = { eye, brain, look, seen: {}, cfg: c, on: true, f: 0, q: [], held: {}, rounds: [], round: null, ev: [], snaps: [], perf: { eye: [], brain: [], gap: [], drops: 0, over: 0 }, last: null };
     // 手：キーの列（[コマ, キー, 押す/離す]）
-    const key = (n, down) => { if (!!B.held[n] === down) return; B.held[n] = down; const m = c.keys[n]; if (!m) return; c.keyTarget().dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
+    B.keyLog = []; // 押したキーの記録 [コマ, キー, 押す 1／離す 0, 試合中 F／それ以外 -]（11-30 本物で原因の分からないポーズがあった）
+    const key = (n, down) => { if (!!B.held[n] === down) return; B.held[n] = down; const m = c.keys[n]; if (!m) return; B.keyLog.push([B.f, n, down ? 1 : 0, B.last && B.last.fight ? 'F' : '-']); if (B.keyLog.length > 3000) B.keyLog.shift(); c.keyTarget().dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: m[0], code: m[1], keyCode: m[2], which: m[2], bubbles: true, cancelable: true })); };
     B.seq = steps => { let t = B.f; for (const [dt, keys, hold] of steps) { t += dt; for (const k of keys) { B.q.push([t, k, true]); B.q.push([t + (hold || 3), k, false]); } } B.q.sort((a, b) => a[0] - b[0]); };
     B.releaseAll = () => Object.keys(B.held).forEach(k => key(k, false));
     B.tap = (n, ms) => { key(n, true); setTimeout(() => key(n, false), ms || 120); };
@@ -84,7 +85,7 @@
         if (!B.round && life.me > 90 && life.op > 90) B.round = { f0: B.f };
         if (B.round && (life.me === 0 || life.op === 0)) { B.round.win = life.op === 0 && life.me > 0; B.round.me = life.me; B.round.op = life.op; B.round.sec = Math.round((B.f - B.round.f0) / 60); B.rounds.push(B.round); B.round = null; B.releaseAll(); B.q = []; }
       } else if (c.idleKeys && c.idleKeys.length && (c.inMenu ? c.inMenu(B, map) : true)) { // 試合の外（設定の inMenu で確かめる）：決まったキーを順に押して進める
-        idle++; if (idle % c.idleEvery === 0) { const k = c.idleKeys[(idle / c.idleEvery) % c.idleKeys.length]; if (!(c.idleLate && c.idleLate.includes(k) && idle < (c.idleLateF || 600))) B.tap(k); } // idleLate のキー（ストII のスタート＝試合中はポーズ）は、止まってから idleLateF コマたつまで押さない
+        idle++; if (idle % c.idleEvery === 0) { const k = c.idleKeys[(idle / c.idleEvery) % c.idleKeys.length]; if (!(c.idleLate && c.idleLate.includes(k) && idle < (c.idleLateF || 600))) { B.tap(k); B.ev.push([B.f, '!idle', k]); } } // idleLate のキー（ストII のスタート＝試合中はポーズ）は、止まってから idleLateF コマたつまで押さない
       }
       if (lifeRaw && (B.round || fight)) { hist.push(h); if (hist.length > c.hitLook + 5) hist.shift(); hitCheck(lifeRaw, map, me); } else { lifeH.length = 0; hitOpen = null; }
       const tb = now() - t1; B.perf.brain.push(tb); if (B.perf.brain.length > 600) B.perf.brain.shift();
