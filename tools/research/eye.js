@@ -313,7 +313,9 @@
             const len = e - x;
             if (len >= o.barMinLen && len < W * 0.95 && rgb(d, x + (len >> 1), y + 2) === c) {
               const same = bars.find(B => Math.abs(B.y - y) <= 12 && x < B.x1 && e > B.x0 && dist(B.color, c) < 30); // 同じ色で 12 ピクセル以内の重なる行＝同じゲージの別の段
-              if (same) { if (x < same.x0 || e > same.x1) { same.x0 = Math.min(same.x0, x); same.x1 = Math.max(same.x1, e); same.max = Math.max(same.max, same.x1 - same.x0); } } // 減った途中で見つけたゲージも、満タンの画面で本当の長さに広げる
+              const faded = !same && bars.find(B => B.name && Math.abs(B.y - y) <= 12 && x < B.x1 && e > B.x0 && B.len < B.max * 0.1 && dist(B.color, c) < 150 && len >= o.barMinLen);
+              if (faded) { faded.color = c; faded.changed = true; } // 名前の付いたゲージがほぼ 0 で、同じ所に似た色の長い線 → 色が変わった（画面が明るくなる途中で覚えた色など。11-30 本物でずっと 0 と読んだ）
+              else if (same) { if (x < same.x0 || e > same.x1) { same.x0 = Math.min(same.x0, x); same.x1 = Math.max(same.x1, e); same.max = Math.max(same.max, same.x1 - same.x0); } } // 減った途中で見つけたゲージも、満タンの画面で本当の長さに広げる
               else if (!bars.some(B => Math.abs(B.y - y) <= 6 && x < B.x1 && e > B.x0)) bars.push({ id: 'b' + (nextBar++), name: null, y, x0: x, x1: e, color: c, len, max: len, born: f, changed: false });
             }
             x = e;
