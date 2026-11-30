@@ -9,6 +9,7 @@
 //   そのまま／雪（人の枠の外を白くする）／置物（説明のときの人の絵を、動かない置物として反対側に貼る＝象と同じ「色も形も同じだが動かない」）
 //   暗い（全体を 55%＝ラウンドの始めの暗さ）／揺れ（画面全体を左右に揺らす＝カメラが動く）
 // 点：正解の枠が付いたコマごとに、目の枠の真ん中が正解の枠（8 ピクセル広げた）に入れば当たり。見えていないと言ったら「見えない」、違う所を指したら「外れ」
+//   正解で「写っていない」コマ（ゲームが位置を出さなかった）で目が「見える」と言ったら「いないのに見えると言った」（幻）
 //   外れのうち確信度 0.8 以上のものを「自信のある外れ」として別に数える（いちばん危ない：体は疑わずに動く）
 const path = require('path'), fs = require('fs');
 const { PNG } = require('pngjs');
@@ -20,10 +21,11 @@ require(path.join(__dirname, '..', 'games', 'sf2-ryu.js'));
 const eyeCfg = (globalThis.SF2_RYU && globalThis.SF2_RYU.eye) || {};
 const truth = JSON.parse(fs.readFileSync(path.join(dir, 'truth.json'), 'utf8'));
 const files = fs.readdirSync(dir).filter(n => /^f\d+\.png$/.test(n)).sort();
-const W = 512, H = 448;
+const first = PNG.sync.read(fs.readFileSync(path.join(dir, files[0]))), W = first.width, H = first.height; // 大きさはコマから（ストII は 512×448・アタリは 3 倍で 480×630）
 const frames = files.map(n => { const p = PNG.sync.read(fs.readFileSync(path.join(dir, n))); if (p.width !== W || p.height !== H) throw new Error(n + ' の大きさが ' + p.width + '×' + p.height); return p.data; });
 const names = ['me', 'opponent'];
 const labeled = Object.keys(truth.boxes).map(Number).sort((a, b) => a - b);
+const after = labeled.filter(i => i > truth.brief.at), sheetAt = new Set([0, 1, 2, 3, 4, 5].map(k => after[Math.floor((k + 0.5) * after.length / 6)]).filter(x => x !== undefined)); // シートに出すコマ：説明のあとから 6 枚を等間隔
 
 // 正解の枠を全部のコマへ（付けたコマの間はまっすぐつなぐ）。雪・置物で使う
 function boxAt(i, n) {
@@ -44,29 +46,43 @@ const variants = {
 
 function run(vName) {
   const v = variants[vName], eye = createEye(Object.assign({}, eyeCfg)), sh = i => (v.shift ? v.shift(i) : 0);
-  const sc = { me: { hit: 0, none: 0, miss: 0, sure: 0, n: 0 }, opponent: { hit: 0, none: 0, miss: 0, sure: 0, n: 0 } }, ms = [], bad = [];
+  const sc = { me: { hit: 0, none: 0, miss: 0, sure: 0, n: 0, abs: 0, ghost: 0 }, opponent: { hit: 0, none: 0, miss: 0, sure: 0, n: 0, abs: 0, ghost: 0 } }, ms = [], bad = [], sheets = [];
   for (let i = 0; i < frames.length; i++) {
     const data = v.make(frames[i], i), t0 = process.hrtime.bigint();
     eye.step({ width: W, height: H, data }); ms.push(Number(process.hrtime.bigint() - t0) / 1e6);
-    if (i === truth.brief.at) { const tb = truth.boxes[i]; eye.brief({ actors: names.filter(n => tb[n]).map(n => ({ name: n, box: [tb[n][0] + sh(i), tb[n][1], tb[n][2], tb[n][3]] })), ignore: truth.brief.ignore, floor: truth.brief.floor }); }
+    if (i === truth.brief.at) { const tb = truth.boxes[i] || {}; eye.brief({ actors: names.filter(n => tb[n]).map(n => ({ name: n, box: [tb[n][0] + sh(i), tb[n][1], tb[n][2], tb[n][3]] })), ignore: truth.brief.ignore, floor: truth.brief.floor }); }
+    if (opt.sheet && sheetAt.has(i)) sheets.push({ i, data, eye: names.map(n => eye.byName(n)), gt: names.map(n => truth.boxes[i][n] && [truth.boxes[i][n][0] + sh(i), truth.boxes[i][n][1], truth.boxes[i][n][2], truth.boxes[i][n][3]]) });
     if (i <= truth.brief.at || !truth.boxes[i]) continue;
     for (const n of names) {
-      const g = truth.boxes[i][n]; if (!g) continue; const gb = [g[0] + sh(i), g[1], g[2], g[3]], s = sc[n]; s.n++;
+      const g = truth.boxes[i][n]; if (!g) { if (Object.keys(truth.boxes[i]).length || truth.absentOk) { sc[n].abs++; if (eye.byName(n)) sc[n].ghost++; } continue; } const gb = [g[0] + sh(i), g[1], g[2], g[3]], s = sc[n]; s.n++;
       const t = eye.byName(n);
       if (!t) { s.none++; continue; }
       const cy = t.bottom - t.h / 2;
       if (inBox(t.x, cy, gb, 8)) s.hit++; else { s.miss++; const sure = (t.conf || 0) >= 0.8; if (sure) s.sure++; if (bad.length < 6) bad.push(i + ' ' + n + '：目 ' + Math.round(t.x) + ',' + Math.round(cy) + '／正解 ' + Math.round(gb[0] + gb[2] / 2) + ',' + Math.round(gb[1] + gb[3] / 2) + (sure ? '（自信あり）' : '')); }
     }
   }
+  if (opt.sheet && sheets.length) saveSheet(vName, sheets);
   const pt = s => s.n ? Math.round(s.hit / s.n * 100) : null, srt = ms.slice().sort((a, b) => a - b);
   return { name: vName, me: pt(sc.me), op: pt(sc.opponent), sc, p95: Math.round(srt[Math.floor(srt.length * 0.95)] * 10) / 10, bad };
 }
 
+// 確かめ用のシート（--sheet=<フォルダ>）：正解の枠（自分＝緑・相手＝水色）と目の枠（自分＝赤・相手＝紫）を 6 枚並べる
+function saveSheet(vName, sh) {
+  const cols = 3, rows = Math.ceil(sh.length / cols), o = new PNG({ width: W * cols, height: H * rows });
+  sh.forEach((s, k) => { const ox = (k % cols) * W, oy = Math.floor(k / cols) * H;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (y * W + x) * 4, b = ((oy + y) * W * cols + ox + x) * 4; o.data[b] = s.data[a]; o.data[b + 1] = s.data[a + 1]; o.data[b + 2] = s.data[a + 2]; o.data[b + 3] = 255; }
+    const rect = (r, c) => { if (!r) return; const [x0, y0, w, h] = r.map(Math.round); for (let t = 0; t < 2; t++) { for (let x = x0; x <= x0 + w; x++) for (const y of [y0 + t, y0 + h - t]) put(x, y, c); for (let y = y0; y <= y0 + h; y++) for (const x of [x0 + t, x0 + w - t]) put(x, y, c); } };
+    const put = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const b = ((oy + y) * W * cols + ox + x) * 4; o.data[b] = c[0]; o.data[b + 1] = c[1]; o.data[b + 2] = c[2]; };
+    rect(s.gt[0], [0, 255, 0]); rect(s.gt[1], [0, 255, 255]);
+    s.eye.forEach((t, j) => t && rect([t.x - t.w / 2, t.bottom - t.h, t.w, t.h], j ? [255, 0, 255] : [255, 0, 0]));
+  });
+  fs.mkdirSync(opt.sheet, { recursive: true }); fs.writeFileSync(path.join(opt.sheet, vName + '.png'), PNG.sync.write(o));
+}
 console.log('コマ ' + frames.length + '・正解の枠のあるコマ ' + labeled.length + '・説明 ' + truth.brief.at + ' コマ目');
 const list = opt.only ? [opt.only] : Object.keys(variants);
 const rows = list.map(run);
 for (const r of rows) {
-  const f = s => '当たり ' + s.hit + '・見えない ' + s.none + '・外れ ' + s.miss + '（自信あり ' + s.sure + '）／' + s.n;
+  const f = s => '当たり ' + s.hit + '・見えない ' + s.none + '・外れ ' + s.miss + '（自信あり ' + s.sure + '）／' + s.n + (s.abs ? '・いないのに見えると言った ' + s.ghost + '／' + s.abs : '');
   console.log('\n【' + r.name + '】自分 ' + r.me + ' 点・相手 ' + r.op + ' 点・目の時間 95% ' + r.p95 + ' ミリ秒');
   console.log('  自分：' + f(r.sc.me)); console.log('  相手：' + f(r.sc.opponent));
   for (const b of r.bad) console.log('  例 ' + b);
