@@ -148,6 +148,7 @@
         while (acc[b] <= -o.cell) { rollBand(b, -1); acc[b] += o.cell; }
       }
       // 遠くと近く：このコマで流れた帯の点が、前のコマの「ずれた先」と同じ色なら背景と一緒に流れた（遠く）。前のコマの同じ所とは違う色のときだけ数える
+      if (o.depth && f % 30 === 0) for (const [q, v] of farHist) { if (v * 0.86 < 0.5) farHist.delete(q); else farHist.set(q, v * 0.86); } // 遠くで見た色は直近の分だけ（30 コマで 86%・約 4 秒で半分）。11-30 本物で、メニューや前の面の色まで貯まって人物の色が消えた
       if (o.depth && d === prevD && !reuse) { reuse = true; prevD = null; } // 同じ入れ物を使い回している（試しの仕組み）：次から写しを取る
       if (o.depth && prevD && prevW === W) {
         const taughtBox = tracks.filter(t => t.cmap && !t.miss).map(t => [Math.floor((t.x - t.w / 2) / o.cell) - 1, Math.ceil((t.x + t.w / 2) / o.cell) + 1, Math.floor((t.bottom - t.h) / o.cell) - 1, Math.ceil(t.bottom / o.cell) + 1]);
@@ -176,6 +177,7 @@
       }
       const fgFrac = nfg / (gw * gh);
       if (fgFrac > o.shiftFrac) { // 場面が動いた：背景を忘れて、動いたセルだけで見る
+        if (fgFrac > 0.8) farHist.clear(); // 場面が丸ごと変わった（面・メニュー）：遠くで見た色も忘れる
         for (let k = 0; k < gw * gh; k++) { if (dist(last[k], bg[k]) > o.diff) bgOk[k] = 0; fg[k] = stable[k] < 2 ? 1 : 0; }
       }
       // ③ かたまり
