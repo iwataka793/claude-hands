@@ -1,0 +1,75 @@
+// 難しい試し v1（2026-11-30）：本物のプレイのコマと正解の枠で、目の「位置の正しさ」を 0〜100 点で出す
+// きっかけ：クラウドの合成の試し（eye_test）は背景に無い色の四角で人を作っていて、色だけで通ってしまった。本物では象・背景の人に貼り付いた
+// 使い方：node tools/research/test/hard_test.js <コマのフォルダ> [--only=雪] [--eye=<eye.js の場所>]
+//   コマのフォルダ（公開 repo に入れない。PC と作業場の中だけ）：f00000.png, f00001.png …（512×448・連番）と truth.json
+//   truth.json = { "brief": { "at": 説明するコマ, "ignore": [[x,y,w,h]], "floor": 床の高さ },
+//                  "boxes": { "コマ番号": { "me": [x,y,w,h], "opponent": [x,y,w,h] } } }   （Claude が方眼の絵を見て付ける。説明の枠は brief.at の正解を使う）
+//   PNG を読むのに pngjs を使う（作業場の /home/claude/work に入れた。NODE_PATH=/home/claude/work/node_modules）
+// 意地悪の種類（同じコマに手を加えて、色に頼っていないかを見る）
+//   そのまま／雪（人の枠の外を白くする）／置物（説明のときの人の絵を、動かない置物として反対側に貼る＝象と同じ「色も形も同じだが動かない」）
+//   暗い（全体を 55%＝ラウンドの始めの暗さ）／揺れ（画面全体を左右に揺らす＝カメラが動く）
+// 点：正解の枠が付いたコマごとに、目の枠の真ん中が正解の枠（8 ピクセル広げた）に入れば当たり。見えていないと言ったら「見えない」、違う所を指したら「外れ」
+//   外れのうち確信度 0.8 以上のものを「自信のある外れ」として別に数える（いちばん危ない：体は疑わずに動く）
+const path = require('path'), fs = require('fs');
+const { PNG } = require('pngjs');
+const args = process.argv.slice(2), dir = args.find(a => !a.startsWith('--'));
+const opt = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => { const [k, v] = a.slice(2).split('='); return [k, v === undefined ? true : v]; }));
+if (!dir) { console.log('コマのフォルダを渡してください'); process.exit(1); }
+const { createEye } = require(opt.eye ? path.resolve(opt.eye) : path.join(__dirname, '..', 'eye.js'));
+require(path.join(__dirname, '..', 'games', 'sf2-ryu.js'));
+const eyeCfg = (globalThis.SF2_RYU && globalThis.SF2_RYU.eye) || {};
+const truth = JSON.parse(fs.readFileSync(path.join(dir, 'truth.json'), 'utf8'));
+const files = fs.readdirSync(dir).filter(n => /^f\d+\.png$/.test(n)).sort();
+const W = 512, H = 448;
+const frames = files.map(n => { const p = PNG.sync.read(fs.readFileSync(path.join(dir, n))); if (p.width !== W || p.height !== H) throw new Error(n + ' の大きさが ' + p.width + '×' + p.height); return p.data; });
+const names = ['me', 'opponent'];
+const labeled = Object.keys(truth.boxes).map(Number).sort((a, b) => a - b);
+
+// 正解の枠を全部のコマへ（付けたコマの間はまっすぐつなぐ）。雪・置物で使う
+function boxAt(i, n) {
+  if (truth.boxes[i] && truth.boxes[i][n]) return truth.boxes[i][n];
+  let a = null, b = null; for (const k of labeled) { if (k <= i && truth.boxes[k][n]) a = k; if (k >= i && truth.boxes[k][n] && b === null) b = k; }
+  if (a === null || b === null) return null; if (a === b) return truth.boxes[a][n];
+  const u = (i - a) / (b - a), A = truth.boxes[a][n], B = truth.boxes[b][n]; return A.map((v, j) => v + (B[j] - v) * u);
+}
+const inBox = (x, y, b, m) => b && x >= b[0] - m && x <= b[0] + b[2] + m && y >= b[1] - m && y <= b[1] + b[3] + m;
+
+const variants = {
+  'そのまま': { make: (d) => d },
+  '雪': { make: (d, i) => { const o = Uint8ClampedArray.from(d), bs = names.map(n => boxAt(i, n)); if (!bs[0] && !bs[1]) return o; for (let y = 0; y < H; y++) { if (truth.brief.ignore && truth.brief.ignore.some(g => inBox(0, y, [0, g[1], W, g[3]], 0))) continue; for (let x = 0; x < W; x++) { if (bs.some(b => inBox(x, y, b, 0))) continue; const k = (y * W + x) * 4, l = (d[k] * 3 + d[k + 1] * 6 + d[k + 2]) / 10, v = 215 + l * 0.15; o[k] = v; o[k + 1] = v; o[k + 2] = Math.min(255, v + 12); } } return o; } },
+  '置物': { make: (d, i) => { const o = Uint8ClampedArray.from(d), src = frames[truth.brief.at]; for (const n of names) { const b = truth.boxes[truth.brief.at] && truth.boxes[truth.brief.at][n]; if (!b) continue; const dx = Math.round(W - b[0] - b[2] - b[0]); for (let y = Math.max(0, b[1] | 0); y < Math.min(H, (b[1] + b[3]) | 0); y++) for (let x = Math.max(0, b[0] | 0); x < Math.min(W, (b[0] + b[2]) | 0); x++) { const tx = x + dx; if (tx < 0 || tx >= W) continue; const s = (y * W + x) * 4, t = (y * W + tx) * 4; o[t] = src[s]; o[t + 1] = src[s + 1]; o[t + 2] = src[s + 2]; } } return o; } },
+  '暗い': { make: (d) => { const o = Uint8ClampedArray.from(d); for (let k = 0; k < o.length; k += 4) { o[k] *= 0.55; o[k + 1] *= 0.55; o[k + 2] *= 0.55; } return o; } },
+  '揺れ': { shift: i => Math.round(24 * Math.sin(i / 20)), make: (d, i) => { const s = Math.round(24 * Math.sin(i / 20)), o = new Uint8ClampedArray(d.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const sx = x - s, t = (y * W + x) * 4; if (sx < 0 || sx >= W) { o[t + 3] = 255; continue; } const k = (y * W + sx) * 4; o[t] = d[k]; o[t + 1] = d[k + 1]; o[t + 2] = d[k + 2]; o[t + 3] = 255; } return o; } },
+};
+
+function run(vName) {
+  const v = variants[vName], eye = createEye(Object.assign({}, eyeCfg)), sh = i => (v.shift ? v.shift(i) : 0);
+  const sc = { me: { hit: 0, none: 0, miss: 0, sure: 0, n: 0 }, opponent: { hit: 0, none: 0, miss: 0, sure: 0, n: 0 } }, ms = [], bad = [];
+  for (let i = 0; i < frames.length; i++) {
+    const data = v.make(frames[i], i), t0 = process.hrtime.bigint();
+    eye.step({ width: W, height: H, data }); ms.push(Number(process.hrtime.bigint() - t0) / 1e6);
+    if (i === truth.brief.at) { const tb = truth.boxes[i]; eye.brief({ actors: names.filter(n => tb[n]).map(n => ({ name: n, box: [tb[n][0] + sh(i), tb[n][1], tb[n][2], tb[n][3]] })), ignore: truth.brief.ignore, floor: truth.brief.floor }); }
+    if (i <= truth.brief.at || !truth.boxes[i]) continue;
+    for (const n of names) {
+      const g = truth.boxes[i][n]; if (!g) continue; const gb = [g[0] + sh(i), g[1], g[2], g[3]], s = sc[n]; s.n++;
+      const t = eye.byName(n);
+      if (!t) { s.none++; continue; }
+      const cy = t.bottom - t.h / 2;
+      if (inBox(t.x, cy, gb, 8)) s.hit++; else { s.miss++; const sure = (t.conf || 0) >= 0.8; if (sure) s.sure++; if (bad.length < 6) bad.push(i + ' ' + n + '：目 ' + Math.round(t.x) + ',' + Math.round(cy) + '／正解 ' + Math.round(gb[0] + gb[2] / 2) + ',' + Math.round(gb[1] + gb[3] / 2) + (sure ? '（自信あり）' : '')); }
+    }
+  }
+  const pt = s => s.n ? Math.round(s.hit / s.n * 100) : null, srt = ms.slice().sort((a, b) => a - b);
+  return { name: vName, me: pt(sc.me), op: pt(sc.opponent), sc, p95: Math.round(srt[Math.floor(srt.length * 0.95)] * 10) / 10, bad };
+}
+
+console.log('コマ ' + frames.length + '・正解の枠のあるコマ ' + labeled.length + '・説明 ' + truth.brief.at + ' コマ目');
+const list = opt.only ? [opt.only] : Object.keys(variants);
+const rows = list.map(run);
+for (const r of rows) {
+  const f = s => '当たり ' + s.hit + '・見えない ' + s.none + '・外れ ' + s.miss + '（自信あり ' + s.sure + '）／' + s.n;
+  console.log('\n【' + r.name + '】自分 ' + r.me + ' 点・相手 ' + r.op + ' 点・目の時間 95% ' + r.p95 + ' ミリ秒');
+  console.log('  自分：' + f(r.sc.me)); console.log('  相手：' + f(r.sc.opponent));
+  for (const b of r.bad) console.log('  例 ' + b);
+}
+const all = rows.flatMap(r => [r.me, r.op]).filter(x => x !== null);
+console.log('\n合計（平均）' + (all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : '-') + ' 点');
