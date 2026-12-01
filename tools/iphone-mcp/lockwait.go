@@ -56,8 +56,8 @@ func (p *Phone) waitUnlocked(ctx context.Context, max time.Duration) error {
 		if l, e := p.Locked(); e == nil && !l {
 			slog.Info("unlocked", "waited", time.Since(start).String())
 			appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone のロックが外れた（続けます）", OK: true, Ms: time.Since(start).Milliseconds()})
-			time.Sleep(1500 * time.Millisecond) // ロック画面が消えてホームか前のアプリに戻るのを待つ
 			p.markUnlocked()
+			p.dismissCoverSheet(ctx)
 			return nil
 		}
 	}
@@ -68,4 +68,36 @@ func (p *Phone) markUnlocked() {
 	p.mu.Lock()
 	p.unlockedAt = time.Now()
 	p.mu.Unlock()
+}
+
+// dismissCoverSheet：Face ID が通った直後は、ロックは外れていてもロック画面（上にスワイプする前の画面）が出たままで、
+// その間に別のアプリを開く操作は iPhone に無視される（2026-12-02 08:27 に実機で確かめた）。
+// 外れたのを見つけたら、ロック画面が出ていれば WDA の unlock（上へのスワイプ）で閉じてから続ける。
+// ロックはもう外れているので、これは本人確認を飛ばすものではない（パスコードは扱わない）。
+func (p *Phone) dismissCoverSheet(ctx context.Context) {
+	if err := p.EnsureWDA(ctx); err != nil {
+		time.Sleep(1500 * time.Millisecond)
+		return
+	}
+	for i := 0; i < 5; i++ {
+		p.mu.Lock()
+		b, err := p.wdaCallLocked("GET", "/wda/locked", nil)
+		p.mu.Unlock()
+		if err != nil || gjsonValue(b) != "true" {
+			if i > 0 {
+				slog.Info("cover sheet dismissed", "tries", i)
+			}
+			time.Sleep(700 * time.Millisecond)
+			return
+		}
+		p.mu.Lock()
+		_, _ = p.wdaCallLocked("POST", "/wda/unlock", map[string]any{})
+		p.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Second):
+		}
+	}
+	slog.Warn("cover sheet still shown")
 }
