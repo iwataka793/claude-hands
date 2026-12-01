@@ -282,7 +282,17 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - 原因が分からないときは、わざと同じ失敗を起こして形を比べる（例：無い名前を指定して同じエラーになるか）
 - 実際に動いている版のソースを見る（SideStore は LiveContainer 版、AltSign + ldid。upstream とは別物）
 
+### 7-0. 目の学び直し（Modal の GPU。2026-12-01〜・いまはこちらを使う）
+
+- アカウント：カオル（GitHub で登録・ワークスペース iwataka793）。カード登録済み（GPU はカードが無いと使えない）。無料分は毎月 30 ドル（T4 は 1 時間 0.59 ドル＝月 50 時間ほど）。**使える上限（Usage limit）は 30 ドル**にしてある（無料分を超えて請求されない）。上限を変えるのはカオル
+- 鍵：PC で `python -m modal token new` → カオルの Chrome に「Create token」が出る → カオルが Authorize。鍵は PC の Modal の設定に入る（Claude は見ない）
+- 材料：作業場で YOLO の形（images・labels）に組んで ds.zip にし、24 MB ずつに分けて device_commit_files で `devkit\downloads\modal` に置き、PC でつなぐ → `python -m modal volume put hands-data ds.zip /ds.zip --force`（自分だけの置き場。公開しない）。始めの重み actor2.pt も同じ置き場
+- 学習：`tools/research/vision/modal/train_modal.py` を `devkit\downloads\modal` に置き、`python -m modal run train_modal.py --epochs 40`（Start-Process で裏で動かし run.log を見る）。順番待ちなし・40 回 6 分。終わると actor4.onnx・actor4.pt・results4.csv がそのフォルダにできる。**Modal は終われば自分で止まる**（止める操作はいらない）
+- PC の Python 3.14 では `PYTHONUTF8=1` を付ける（日本語の出力で止まらないように）
+
 ### 7-1. 目の学び直し（Kaggle の GPU。2026-12-01〜）
+
+- 2026-12-01 午後は編集画面からでも GPU の待ち列が 1 時間以上だった → Modal に切り替えた。Kaggle は予備
 
 - アカウント：カオル（ユーザー名 iwataka793・Google で登録・電話の確認済み）。GPU は週 30 時間ほど（T4×2。P100 は引退）
 - 鍵：`%USERPROFILE%\.kaggle\access_token`（新しい API トークン。kaggle 2.2.5 が読む）。置くのはカオル：PowerShell で `Read-Host -AsSecureString` に鍵を貼る形（**コマンドを先に動かしてから鍵をコピーして貼る**。先に鍵をコピーするとコマンドのコピーで上書きされる）。Claude は中身を見ない

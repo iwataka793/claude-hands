@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>eyesender2</title></head>
+<body style="font:16px sans-serif;background:#111;color:#ddd">
+<h3>学び直した目 2（eye416m）と 1（eye416n）をゲームのタブへ渡す</h3>
+<button id="open" style="font-size:18px">ゲームを開く</button>
+<button id="send" style="font-size:18px">目を渡す</button>
+<pre id="log"></pre>
+<script src="eye416m.js"></script>
+<script src="eye416n.js"></script>
+<script>
+const L=s=>{document.getElementById('log').textContent+=s+'\n';};
+let W=null;
+document.getElementById('open').onclick=()=>{W=window.open('https://captown.capcom.com/ja/classic_games/22','sf2game');L(W?'開いた':'開けなかった');};
+document.getElementById('send').onclick=()=>{
+  if(!W||W.closed){L('ゲームのタブがない');return;}
+  for(const name of ['eye416m','eye416n']){const s=atob(MODELS[name]),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
+    const n=u.length;W.postMessage({type:'claude-eye',name,buf:u.buffer},'*',[u.buffer]);L('渡した '+name+' '+n+' バイト');}
+};
+</script>
+</body></html>
