@@ -286,8 +286,12 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 
 - アカウント：カオル（GitHub で登録・ワークスペース iwataka793）。カード登録済み（GPU はカードが無いと使えない）。無料分は毎月 30 ドル（T4 は 1 時間 0.59 ドル＝月 50 時間ほど）。**使える上限（Usage limit）は 30 ドル**にしてある（無料分を超えて請求されない）。上限を変えるのはカオル
 - 鍵：PC で `python -m modal token new` → カオルの Chrome に「Create token」が出る → カオルが Authorize。鍵は PC の Modal の設定に入る（Claude は見ない）
-- 材料：作業場で YOLO の形（images・labels）に組んで ds.zip にし、24 MB ずつに分けて device_commit_files で `devkit\downloads\modal` に置き、PC でつなぐ → `python -m modal volume put hands-data ds.zip /ds.zip --force`（自分だけの置き場。公開しない）。始めの重み actor2.pt も同じ置き場
-- 学習：`tools/research/vision/modal/train_modal.py` を `devkit\downloads\modal` に置き、`python -m modal run train_modal.py --epochs 40`（Start-Process で裏で動かし run.log を見る）。順番待ちなし・40 回 6 分。終わると actor4.onnx・actor4.pt・results4.csv がそのフォルダにできる。**Modal は終われば自分で止まる**（止める操作はいらない）
+- **1 回の回し方（録画 → 正解 → 材料 → 学習 → 試験）**
+  1. 録画：ゲームのタブで rec2p.js を入れ、オプションで「タイムせいげん なし」、選ぶ画面（青）で `RECLOOP.run(PLAN, 0)`（PLAN の 1 つ＝[1P キャラ, 2P キャラ, 面]・1 試合 3 分ほど・40 秒撮る）。tar はカオルのダウンロードに落ちる → `devkit\downloads\sf2-rec` へ移して stage
+  2. 正解：作業場で `vision/ingest.sh vNN`（tar を開いて `vision/selflabel.py` で正解。目の答えは `det_<目>.json` にとっておくので 2 回目からは数秒）。新しい面は **`vision/labsheet.py` の見本 12 枚を必ず目で見る**（観客・背景の人に枠が付いていないか）
+  3. 材料：`python vision/mkds.py <作業場> <出力>` → ds.zip（rec2・rec3 は入れない）。24 MB ずつに分け、`/mnt/user-data/outputs/` から device_commit_files で `devkit\downloads\modal\<回>` に置き、PC でつなぐ（MD5 を両方で比べる） → `python -m modal volume put hands-data ds.zip /ds.zip --force`。続きから学ぶ前の目の .pt も同じ置き場へ
+  4. 学習：`tools/research/vision/modal/train_modal.py` を同じフォルダに置き、`python -m modal run train_modal.py --epochs 40 --base actor4.pt --out actor5`（Start-Process で裏で動かし train.log を見る）。順番待ちなし・材料 7300 枚で 40 回 15 分ほど。終わると actor5.onnx・actor5.pt・actor5.csv ができる。**Modal は終われば自分で止まる**
+  5. 試験：`vision/evaltest.py <目.onnx>…`（rec2・rec3 の手で付けた正解で「見つけた割合」「余計な枠」）と、学習に入れていない録画で比べる
 - PC の Python 3.14 では `PYTHONUTF8=1` を付ける（日本語の出力で止まらないように）
 
 ### 7-1. 目の学び直し（Kaggle の GPU。2026-12-01〜）

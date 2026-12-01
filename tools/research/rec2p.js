@@ -64,3 +64,29 @@
   }
   root.REC2P = { KEYS, kd, press, pressAs, side, releaseAll, choreo, mute, unfocus, thumb, tarrec, record, sleep };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+
+// 2P の記録を続けて回す（2026-12-01 夕）。オプションで「タイムせいげん なし」にしてから、選ぶ画面（青）で RECLOOP.run(PLAN, 0)
+//  PLAN の 1 つ = [1P のキャラ, 2P のキャラ, 面]（キャラは 4×2 の番号 0 リュウ…7 ダルシム・面は 0〜11 を左右で動かす）
+//  1 試合の終わらせ方：2P は立っているだけ・1P が左右に歩いて強い技（時間無制限なので、片方だけ攻めないと終わらない）
+(function (root) {
+  const P = root.REC2P;
+  const SCR = () => { const cv = document.querySelector('canvas#canvas'); const c = document.createElement('canvas'); c.width = 64; c.height = 56; const g = c.getContext('2d'); g.drawImage(cv, 0, 0, 64, 56); const d = g.getImageData(0, 0, 64, 56).data; let blue = 0, dark = 0; for (let k = 0; k < d.length; k += 4) { const r = d[k], gg = d[k + 1], b = d[k + 2]; if (b > 90 && b < 170 && r < 60 && gg < 70) blue++; if (r + gg + b < 40) dark++; } return { blue: Math.round(100 * blue / (64 * 56)), dark: Math.round(100 * dark / (64 * 56)) }; };
+  const MOVE = async (p, from, to, cols) => { P.side(p); await P.sleep(250); const fr = Math.floor(from / cols), fc = from % cols, tr = Math.floor(to / cols), tc = to % cols; for (let i = 0; i < Math.abs(tr - fr); i++) await P.press(tr > fr ? 'down' : 'up', 90); for (let i = 0; i < Math.abs(tc - fc); i++) await P.press(tc > fc ? 'right' : 'left', 90); };
+  const FINISH = async (maxSec) => { const end = performance.now() + maxSec * 1000; let t = 0; P.side(2); P.releaseAll(); P.side(1);
+    while (performance.now() < end) { const dir = (t++ % 2) ? 'left' : 'right';
+      for (let i = 0; i < 6; i++) { P.kd(dir, true); await P.sleep(160); P.kd(dir, false); const k = ['hp', 'hk'][i % 2]; P.kd(k, true); await P.sleep(90); P.kd(k, false); await P.sleep(120); }
+      if (SCR().dark > 55) { await P.sleep(300); await P.press('start'); await P.sleep(2500); } if (SCR().blue > 45) return 'select'; }
+    return 'timeout'; };
+  const L = { SCR, MOVE, FINISH, log: [], stop: false, cur: { p1: 0, p2: 0, stage: 0 }, thumbs: [] };
+  L.run = async (plan, start, prefix = 'sf2-v', first = 3) => {
+    for (let i = start; i < plan.length && !L.stop; i++) { const [c1, c2, st] = plan[i]; const name = prefix + String(i + first).padStart(2, '0') + '.tar';
+      const f = await FINISH(300); L.log.push([name, 'finish', f]); if (f !== 'select') { L.log.push([name, '止めた']); return; }
+      await MOVE(1, L.cur.p1, c1, 4); await P.press('lp'); L.cur.p1 = c1; await P.sleep(500);
+      await MOVE(2, L.cur.p2, c2, 4); await P.press('lp'); L.cur.p2 = c2; await P.sleep(2500);
+      P.side(1); await P.sleep(250); await P.press('down'); await P.sleep(200);
+      const d = st - L.cur.stage; for (let k = 0; k < Math.abs(d); k++) await P.press(d > 0 ? 'right' : 'left', 90); L.cur.stage = st; await P.sleep(400); L.thumbs.push([name, P.thumb(200)]);
+      await P.press('start'); await P.sleep(5000);
+      const r = await P.record(name, 40); L.log.push([name, c1, c2, st, r.frames, r.mb]); }
+    L.log.push(['おわり']); };
+  root.RECLOOP = L;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
