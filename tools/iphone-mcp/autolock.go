@@ -199,7 +199,45 @@ func (a *app) alCurrent(ctx context.Context) (string, error) {
 	return best, nil
 }
 
+// openAutoLockPage：設定を起動し直して「自動ロック」の画面を開く。
+func (a *app) openAutoLockPage(ctx context.Context) error {
+	if _, err := a.phone.Launch(prefsBundle, true); err != nil { // 起動し直して一番上の画面から
+		return fmt.Errorf("設定を開けない：%w", err)
+	}
+	ids, err := a.waitIDs(ctx, "type == 'XCUIElementTypeSearchField' AND visible == 1", 8)
+	if err != nil {
+		return fmt.Errorf("設定の検索欄が出ない：%w", err)
+	}
+	x, y, err := a.center(ctx, ids[0])
+	if err != nil {
+		return err
+	}
+	if _, err := a.opTap(ctx, x, y, 0, 0); err != nil {
+		return err
+	}
+	time.Sleep(600 * time.Millisecond)
+	if _, err := a.opType(ctx, "自動ロック", "", false, false, false); err != nil {
+		return err
+	}
+	ids, err = a.waitIDs(ctx, "label BEGINSWITH '自動ロック、' AND visible == 1", 6)
+	if err != nil {
+		return fmt.Errorf("検索の結果に「自動ロック」が出ない：%w", err)
+	}
+	if x, y, err = a.center(ctx, ids[0]); err != nil {
+		return err
+	}
+	if _, err := a.opTap(ctx, x, y, 0, 0); err != nil {
+		return err
+	}
+	if _, err := a.waitIDs(ctx, "type == 'XCUIElementTypeCell' AND label == 'なし'", 6); err != nil {
+		return fmt.Errorf("自動ロックの画面が出ない：%w", err)
+	}
+	return nil
+}
+
 // setAutoLock：設定の「自動ロック」を want にして、前の値を返す。終わったら前に出ていたアプリに戻す。
+// 設定アプリは、値を変えてすぐ終わらせると変えた値を保存しない（2026-12-02 08:38 に実機で確かめた：3分にして
+// すぐ起動し直すと元の値のまま）。なので変えたら一度ホームに戻して保存させ、開き直して本当に変わったかを確かめる。
 func (a *app) setAutoLock(ctx context.Context, want string) (string, error) {
 	ok := false
 	for _, o := range autoLockOptions {
@@ -209,65 +247,52 @@ func (a *app) setAutoLock(ctx context.Context, want string) (string, error) {
 		return "", fmt.Errorf("自動ロックの値「%s」は知らない", want)
 	}
 	front := a.frontBundle(ctx)
-	if _, err := a.phone.Launch(prefsBundle, true); err != nil { // 起動し直して一番上の画面から
-		return "", fmt.Errorf("設定を開けない：%w", err)
-	}
-	ids, err := a.waitIDs(ctx, "type == 'XCUIElementTypeSearchField' AND visible == 1", 8)
-	if err != nil {
-		return "", fmt.Errorf("設定の検索欄が出ない：%w", err)
-	}
-	x, y, err := a.center(ctx, ids[0])
-	if err != nil {
+	defer func() {
+		// 前に出ていたアプリに戻す（ホームだったらホームへ。設定だったら設定のまま）
+		switch front {
+		case "":
+		case "com.apple.springboard":
+			_, _ = a.phone.WDA(ctx, "POST", "/wda/homescreen", map[string]any{})
+		default:
+			_, _ = a.phone.WDA(ctx, "POST", "/session/{s}/wda/apps/activate", map[string]any{"bundleId": front})
+		}
+		time.Sleep(800 * time.Millisecond)
+	}()
+	if err := a.openAutoLockPage(ctx); err != nil {
 		return "", err
-	}
-	if _, err := a.opTap(ctx, x, y, 0, 0); err != nil {
-		return "", err
-	}
-	time.Sleep(600 * time.Millisecond)
-	if _, err := a.opType(ctx, "自動ロック", "", false, false, false); err != nil {
-		return "", err
-	}
-	ids, err = a.waitIDs(ctx, "label BEGINSWITH '自動ロック、' AND visible == 1", 6)
-	if err != nil {
-		return "", fmt.Errorf("検索の結果に「自動ロック」が出ない：%w", err)
-	}
-	if x, y, err = a.center(ctx, ids[0]); err != nil {
-		return "", err
-	}
-	if _, err := a.opTap(ctx, x, y, 0, 0); err != nil {
-		return "", err
-	}
-	if _, err := a.waitIDs(ctx, "type == 'XCUIElementTypeCell' AND label == 'なし'", 6); err != nil {
-		return "", fmt.Errorf("自動ロックの画面が出ない：%w", err)
 	}
 	prev, err := a.alCurrent(ctx)
 	if err != nil {
 		return "", err
 	}
-	if prev != want {
-		cids, err := a.findIDs(ctx, fmt.Sprintf("type == 'XCUIElementTypeCell' AND label == '%s'", predQuote(want)))
-		if err != nil || len(cids) == 0 {
-			return prev, fmt.Errorf("「%s」の行が見つからない", want)
-		}
-		if x, y, err = a.center(ctx, cids[0]); err != nil {
-			return prev, err
-		}
-		if _, err := a.opTap(ctx, x, y, 0, 0); err != nil {
-			return prev, err
-		}
-		time.Sleep(800 * time.Millisecond)
-		if cur, err := a.alCurrent(ctx); err != nil || cur != want {
-			return prev, fmt.Errorf("「%s」にしたが、チェックが %s のまま（%v）", want, cur, err)
-		}
+	if prev == want {
+		return prev, nil
 	}
-	// 前に出ていたアプリに戻す（ホームだったらホームへ）
-	switch front {
-	case "", prefsBundle:
-	case "com.apple.springboard":
-		_, _ = a.phone.WDA(ctx, "POST", "/wda/homescreen", map[string]any{})
-	default:
-		_, _ = a.phone.WDA(ctx, "POST", "/session/{s}/wda/apps/activate", map[string]any{"bundleId": front})
+	cids, err := a.findIDs(ctx, fmt.Sprintf("type == 'XCUIElementTypeCell' AND label == '%s'", predQuote(want)))
+	if err != nil || len(cids) == 0 {
+		return prev, fmt.Errorf("「%s」の行が見つからない", want)
 	}
+	x, y, err := a.center(ctx, cids[0])
+	if err != nil {
+		return prev, err
+	}
+	if _, err := a.opTap(ctx, x, y, 0, 0); err != nil {
+		return prev, err
+	}
+	time.Sleep(800 * time.Millisecond)
+	if cur, err := a.alCurrent(ctx); err != nil || cur != want {
+		return prev, fmt.Errorf("「%s」にしたが、チェックが %s のまま（%v）", want, cur, err)
+	}
+	// ホームに戻して保存させる → 開き直して確かめる
+	_, _ = a.phone.WDA(ctx, "POST", "/wda/homescreen", map[string]any{})
+	time.Sleep(1500 * time.Millisecond)
+	if err := a.openAutoLockPage(ctx); err != nil {
+		return prev, fmt.Errorf("確かめのために開き直せない：%w", err)
+	}
+	if cur, err := a.alCurrent(ctx); err != nil || cur != want {
+		return prev, fmt.Errorf("「%s」にしたが、開き直すと %s だった（保存されていない。%v）", want, cur, err)
+	}
+	_, _ = a.phone.WDA(ctx, "POST", "/wda/homescreen", map[string]any{})
 	time.Sleep(800 * time.Millisecond)
 	return prev, nil
 }
