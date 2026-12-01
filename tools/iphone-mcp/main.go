@@ -76,6 +76,7 @@ func main() {
 	// 見張り：スイッチがオフになった／しばらく使われていない → 全部切る
 	go func() {
 		restoreFails := 0
+		var lastTry time.Time // つながっていないときに、戻すためにつなぎに行った時刻（2 分に 1 回まで）
 		for range time.Tick(15 * time.Second) {
 			a.phone.StopWDAIfIdle(time.Duration(wdaIdleMin) * time.Minute)
 			expired := a.sw.IdleExpired()
@@ -87,11 +88,25 @@ func main() {
 			if mode != ModeOperate {
 				resetAutoLockCheck()
 				// 道具が「なし」にした自動ロックを元に戻す（autolock.go）。ロック中なら、外れるまでつないだまま 15 秒ごとに試す
-				if _, ok := a.alLoad(); ok && a.phone.Connected() && restoreFails < 3 {
+				// つながっていなくても（道具を入れ直した・つながる前にスイッチを切った）、戻すものが残っていればつなぎに行く
+				connected := a.phone.Connected()
+				if _, ok := a.alLoad(); ok && restoreFails < 3 && (connected || time.Since(lastTry) >= 2*time.Minute) {
 					ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-					done, why := a.restoreAutoLock(ctx)
+					done, why := false, ""
+					if !connected {
+						lastTry = time.Now()
+						if err := a.phone.Ensure(ctx); err != nil {
+							why = "つなげない"
+							slog.Info("autolock: restore waits (cannot connect)", "error", err)
+						}
+					}
+					if why == "" {
+						done, why = a.restoreAutoLock(ctx)
+					}
 					cancel()
 					switch {
+					case why == "つなげない":
+						// iPhone が外れている・PC が眠っていた。数えずに 2 分後にまた試す
 					case done:
 						restoreFails = 0
 					case why == "ロック中":
@@ -268,7 +283,7 @@ type waitIn struct {
 	Text    string  `json:"text,omitempty" jsonschema:"待つ文字（画面の部品の label / name / value）。unlock のときは要らない"`
 	Partial bool    `json:"partial,omitempty" jsonschema:"true なら一部が合えばよい"`
 	Gone    bool    `json:"gone,omitempty" jsonschema:"true なら消えるまで待つ（「読み込み中」など）"`
-	Unlock  bool    `json:"unlock,omitempty" jsonschema:"true なら iPhone のロックが外れるまで待つ（外すのはカオル。先に PushNotification などでカオルに知らせてから）。seconds の既定は 120・最大 300"`
+	Unlock  bool    `json:"unlock,omitempty" jsonschema:"true なら iPhone のロックが外れるまで待つ（外すのはカオル。先に PushNotification などでカオルに知らせてから）。seconds の既定・最大とも 120（PC とのやりとりが 140 秒ほどで切れるため。外れなければもう一度呼ぶ）"`
 	Seconds float64 `json:"seconds,omitempty" jsonschema:"最大何秒待つか（既定 10。unlock なら 120）"`
 	Show    string  `json:"show,omitempty" jsonschema:"待ったあとの画面を付けるか：changed（既定）／always／never"`
 }
@@ -441,8 +456,8 @@ func (a *app) register(s *mcp.Server) {
 				if in.Seconds <= 0 {
 					in.Seconds = 120
 				}
-				if in.Seconds > 300 {
-					in.Seconds = 300
+				if in.Seconds > 120 { // PC とクラウドのやりとりは 140 秒ほどで切れる（2026-12-02 に 300 秒で切れた）
+					in.Seconds = 120
 				}
 				if err := a.phone.Ensure(ctx); err != nil {
 					return fail("%v", err), nil, nil
