@@ -43,12 +43,14 @@
     E2.feed = (f, dets, tags) => {
       E2.dets = { f, dets, tags }; E2.nFeed++;
       // 置物：前の答えとほぼ同じ場所・同じ色のまま still コマ以上続く枠は人ではない（ただし全部が止まっている＝ゲームが止まったときは外さない）
-      const prev = E2.prevDets || [], still = dets.map((q, j) => { let k = 0; for (const p of prev) if (iou(p.b, q) > o.stillIou && tdist(p.tag, tags[j]) < o.stillTag) k = Math.max(k, p.still + 1); return k; });
+      // 追っている人の今の場所に重なる枠は置物にしない（じっとしゃがんでいる人を置物と間違えない。12-01 本物で見つけた）
+      const onPerson = dets.map(q => Object.values(E2.tr).some(s => s.conf >= o.minVis && iou(est(s, f), q) > 0.5));
+      const prev = E2.prevDets || [], still = dets.map((q, j) => { if (onPerson[j]) return 0; let k = 0; for (const p of prev) if (iou(p.b, q) > o.stillIou && tdist(p.tag, tags[j]) < o.stillTag) k = Math.max(k, p.still + 1); return k; });
       E2.prevDets = dets.map((q, j) => ({ b: q, tag: tags[j], still: still[j] }));
       // 一度置物と分かった場所は覚えておく（人が前を通って止まっていない回が混じっても、同じ場所・同じ色なら置物のまま）
       E2.zones = (E2.zones || []).filter(z => f - z.seen < o.zoneTtl);
       dets.forEach((q, j) => { if (still[j] >= o.stillN && !E2.zones.some(z => iou(z.b, q) > 0.7)) E2.zones.push({ b: q, tag: tags[j], seen: f }); });
-      const inZone = j => E2.zones.some(z => { const hit = iou(z.b, dets[j]) > 0.7 && tdist(z.tag, tags[j]) < o.zoneTag; if (hit) z.seen = f; return hit; });
+      const inZone = j => !onPerson[j] && E2.zones.some(z => { const hit = iou(z.b, dets[j]) > 0.7 && tdist(z.tag, tags[j]) < o.zoneTag; if (hit) z.seen = f; return hit; });
       E2.dets.kept = dets; if (o.stillN && dets.length && dets.some((q, j) => still[j] < o.stillN && !inZone(j))) { const keep = dets.map((q, j) => still[j] < o.stillN && !inZone(j)); E2.statues = dets.filter((q, j) => !keep[j]); dets = dets.filter((q, j) => keep[j]); tags = tags.filter((t, j) => keep[j]); E2.dets.kept = dets; } else E2.statues = [];
       // ラウンドの始め（o.autoOk が偽→真になったとき。ストII は体力の帯が 2 本とも満タンになったとき）は、名前を付け直す（相手が替わる・位置が戻る）
       const ok = o.autoOk ? !!o.autoOk(E2) : false; if (ok && !E2.prevOk) E2.needAuto = true; E2.prevOk = ok;
