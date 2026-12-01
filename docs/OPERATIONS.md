@@ -269,6 +269,7 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - **本番ビルドでも DEBUG が有効**で、署名の準備のときに PlugIns の中の「.xctest」を含む名前のものを黙って消す（2026-11-24 の LOG）。テスト部品を含むアプリは名前から `.xctest` を外す（`tools/wda-sidestore/make_ss_ipa.py`）
 - **PlugIns に「.appex」でないものを入れない**：入れるときは PlugIns の中の束を全部「拡張」として表に書くが、更新（Refresh）は .appex だけを数えて表と比べ、合わないとエラー 1408「App Extensions in DB and Disk are matching: false」で断る。同じ Refresh All の中のほかのアプリ（LiveContainer も）まで同じエラーで失敗する（LOG 2026-12-02）。WebDriverAgent はテスト本体を PlugIns の外に出した形で入れる
 - 更新は「新しいプロファイルを入れる」だけ（アプリは入れ直さない）。期限の前でもいつでも 7 日に戻せる（App ID の期限は関係ない。2026-11-25 の「期限前の Refresh は何もしない」は間違いだった）
+- 自動更新：オートメーション「毎日 21:00」→ ショートカット DevKitRefresh6。前の更新から 6 日たっていて Wi-Fi があるときだけ、LocalDevVPN に接続して Refresh All。前の更新の日は iCloud Drive のショートカットのフォルダの `devkit-refresh-last.txt`（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\`）
 - 更新に PC は要らない。要るのは LocalDevVPN のオンと **Wi-Fi**（モバイル回線だけだと「not connected to Wi-Fi, Bridge or a Wired network」で止まる。LOG 2026-12-02）
 - 更新がうまくいかないときは、まず記録（ConsoleLogs）の `AppManager.log(): error` と `Failed to Refresh` の行を見る（アカウントの行は除いて絞る）
 - LocalDevVPN の Tunnel IP は `10.7.0.0`（SideStore は Tunnel IP + 1 に話しかける）。SideStore の Health Check がすべて緑なら OK
@@ -307,7 +308,7 @@ iPhone の道具（[MCP.md](MCP.md)）の残り：
 7. （済 0.1.7。かかっている・外れているの両方を実機で確かめた）ロックの判定：画面（真っ黒）ではなく iOS の状態で見て、外れていなければ「カオルに外してもらう」と返す
 8. （済 0.1.7）ログを PC のファイルにも残す（3 万行からあふれて、前のことを確かめられなかった）
 9. （済 2026-11-25）設定アプリの操作（名前で開く → 検索欄に打つ → スクロールして探す。見るだけで何も変えない）と、ショートカットを 1 つ作って URL で実行するところまで確かめる
-10. （済 2026-12-02。更新が効かなかった本当の理由は WebDriverAgent の PlugIns の形だった。直した形で入れ直し、Refresh All とショートカット DevKitRefresh の両方で WDA・LiveContainer とも 7 日に戻った。ロック中・VPN が切れているときに動くかは未確認）SideStore に、ショートカットから入れ直し（Refresh All）を呼ぶ機能があるか見る（次の入れ直しの期限は 12 月 1 日ごろ）
+10. （済 2026-12-02。更新が効かなかった本当の理由は WebDriverAgent の PlugIns の形だった。直した形で入れ直し、Refresh All とショートカットの両方で WDA・LiveContainer とも 7 日に戻った。自動更新は毎日 21:00 のオートメーションから DevKitRefresh6（Wi-Fi・6 日・VPN 接続を見てから更新。LOG 2026-12-02 朝 2）。画面ロック中の本番は 12/8 21:00 に記録で確かめる）SideStore に、ショートカットから入れ直し（Refresh All）を呼ぶ機能があるか見る（次の入れ直しの期限は 12 月 1 日ごろ）
 
 安全の見直し（2026-11-25）：
 
