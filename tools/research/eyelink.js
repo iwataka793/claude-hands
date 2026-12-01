@@ -26,17 +26,18 @@ onmessage=async e=>{const m=e.data;try{
     if (!eye.feed) throw new Error('体の目が合わせた目（eye2.js）になっていない（cfg.makeEye）');
     const cv = typeof body.cfg.canvas === 'string' ? document.querySelector(body.cfg.canvas) : body.cfg.canvas;
     const url = URL.createObjectURL(new Blob([workerCode()], { type: 'text/javascript' })), W = new Worker(url);
-    const L = { W, busy: false, sent: 0, got: 0, skipped: 0, errs: [], pre: [], inf: [], lag: [], every: o.every };
+    const L = { W, busy: false, busyAt: 0, lost: 0, pause: false, sent: 0, got: 0, skipped: 0, errs: [], pre: [], inf: [], lag: [], every: o.every };
     await new Promise((ok, ng) => { W.onmessage = e => e.data.type === 'ready' ? ok() : ng(new Error(e.data.msg)); W.onerror = e => ng(new Error(e.message)); W.postMessage({ type: 'init', buf: buf.slice(0), ep: o.ep, size: o.size }); });
     W.onmessage = e => { const m = e.data; L.busy = false;
       if (m.type === 'res') { L.got++; L.pre.push(m.pre); L.inf.push(m.inf); L.lag.push(eye.f - m.f); for (const a of [L.pre, L.inf, L.lag]) if (a.length > 300) a.shift(); eye.feed(m.f, m.dets, m.tags.map(t => Float64Array.from(t))); L.lastDets = m.dets; }
       else if (m.type === 'err') { L.errs.push(m.msg); if (L.errs.length > 20) L.errs.shift(); } };
     const step0 = eye.step;
     eye.step = img => { const map = step0(img), f = eye.f;
-      if (f % o.every === 0) { if (L.busy) L.skipped++; else { L.busy = true; L.sent++; createImageBitmap(cv).then(bm => W.postMessage({ type: 'frame', bm, f }, [bm])).catch(err => { L.busy = false; L.errs.push(String(err)); }); } }
+      if (L.busy && performance.now() - L.busyAt > 1000) { L.busy = false; L.lost++; } // 答えが 1 秒来ない：落ちたとみなして次を送る
+      if (!L.pause && f % o.every === 0) { if (L.busy) L.skipped++; else { L.busy = true; L.busyAt = performance.now(); L.sent++; createImageBitmap(cv).then(bm => W.postMessage({ type: 'frame', bm, f }, [bm])).catch(err => { L.busy = false; L.errs.push(String(err)); }); } }
       return map; };
     const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? Math.round(s[s.length >> 1] * 10) / 10 : null; };
-    L.stats = () => ({ sent: L.sent, got: L.got, skipped: L.skipped, preMs: med(L.pre), infMs: med(L.inf), lagF: med(L.lag), errs: L.errs.slice(-3), people: Object.keys(eye.tr) });
+    L.stats = () => ({ sent: L.sent, got: L.got, lost: L.lost, skipped: L.skipped, preMs: med(L.pre), infMs: med(L.inf), lagF: med(L.lag), errs: L.errs.slice(-3), people: Object.keys(eye.tr) });
     L.stop = () => { eye.step = step0; W.terminate(); };
     body.link = L; return L;
   }
