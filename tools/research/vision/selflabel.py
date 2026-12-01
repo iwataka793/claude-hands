@@ -1,4 +1,4 @@
-# 新しい目で記録に正解を付ける（2026-12-01）。3 コマに 1 回。使い方：python selflabel.py actor4.onnx recv05 …（作業場の sf2/<rec> で。目の答えは det_<目>.json にとっておく）
+# 新しい目で記録に正解を付ける（2026-12-01）。3 コマに 1 回。使い方：python selflabel.py actor5.onnx recv05 …（作業場の sf2/<rec> で。目の答えは det_<目>.json にとっておく）
 #  2 人を追う：床に足がある 2 枠から始めて前後に追う。空中のコマは床に戻ったら正解にする。絵が動かない枠（観客）に乗り移ったら消す
 #  観客の多い面は 2 人とも床にいるコマだけ・背景に人の大きさの人がいる面（ガイルの面）は使わない。むずかしいコマ：確かな枠が 1 つのとき弱い枠を足す
 import json, sys, numpy as np, onnxruntime as ort
@@ -10,6 +10,9 @@ def prep(im):
 def iou(a, b):
     ix = max(0, min(a[0]+a[2], b[0]+b[2]) - max(a[0], b[0])); iy = max(0, min(a[1]+a[3], b[1]+b[3]) - max(a[1], b[1])); i = ix*iy
     return i / (a[2]*a[3] + b[2]*b[3] - i + 1e-9)
+def inside(a, b):
+    ix = max(0, min(a[0]+a[2], b[0]+b[2]) - max(a[0], b[0])); iy = max(0, min(a[1]+a[3], b[1]+b[3]) - max(a[1], b[1]))
+    return ix*iy / (min(a[2]*a[3], b[2]*b[3]) + 1e-9)
 def nms(c):
     c = sorted(c, key=lambda x: -x[4]); k = []
     for b in c:
@@ -42,7 +45,8 @@ for rec in recs:
     #  床に足がある確かな枠がちょうど 2 つのコマから 2 人を始め、次のコマでは「動きを足した見込みの枠」と
     #  よく重なる枠（0.25 以上）だけを同じ人にする。4 回続けて見失ったらその人は消え、床の枠から始め直す。
     #  2 人とも見つかったコマだけ正解にする。ほかの確かな枠（観客など）は「人ではない」として学ぶ
-    cf = {k: [b for b in v if b[4] >= 0.3 and not isst(b)] for k, v in F.items()}
+    # 画面の端に出る細い枠（幅 28 点より細い）は人として使わない（目のくせ。v13 の右端など）
+    cf = {k: [b for b in v if b[4] >= 0.3 and not isst(b) and b[2] >= 28] for k, v in F.items()}
     bots = sorted(b[1]+b[3] for v in cf.values() for b in v); floor = bots[int(len(bots)*0.9)] if bots else 0
     # 床の線：下の端がいちばん多く集まる所（6 点ごとに数える）。そこから 8 点上までを「床に足がある」とする（背景の人の足は少し上にある）
     import collections
@@ -136,7 +140,7 @@ for rec in recs:
     G1 = track(sorted(cf)); G2 = track(sorted(cf, reverse=True)); easy = {}; crowd = {}
     for k in set(G1) | set(G2):
         g = [list(x) for x in G1.get(k, set()) | G2.get(k, set())]
-        if len(g) == 2 and iou(g[0], g[1]) < 0.3:
+        if len(g) == 2 and iou(g[0], g[1]) < 0.3 and inside(g[0], g[1]) < 0.5:   # 片方がもう片方の中に入っている（1 人に 2 枠）は使わない
             easy[k] = sorted(g, key=lambda b: b[0])
             if len(cf[k]) > 2: crowd[k] = easy[k]
     # あとから：床から離れていて、前後 6 コマにもほぼ同じ所に確かな枠がある枠は背景の人 → そのコマは使わない

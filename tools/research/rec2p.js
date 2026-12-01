@@ -58,29 +58,38 @@
   }
   // 対戦中に sec 秒、両方を動かしながら記録して tar で保存
   async function record(name, sec, opt) {
-    const R = root.createRec('#canvas', 2600); R.start(); await choreo(sec, opt); R.stop();
+    const R = root.createRec('#canvas', 2600, (opt && opt.every) || root.REC_EVERY || 1); R.start(); await choreo(sec, opt); R.stop();
     for (let i = 0; i < 60 && R.pending > 0; i++) await sleep(200);
     const r = await tarrec(R, name); R.buf.clear(); return r;
   }
   root.REC2P = { KEYS, kd, press, pressAs, side, releaseAll, choreo, mute, unfocus, thumb, tarrec, record, sleep };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
-// 2P の記録を続けて回す（2026-12-01 夕）。オプションで「タイムせいげん なし」にしてから、選ぶ画面（青）で RECLOOP.run(PLAN, 0)
+// 2P の記録を続けて回す（2026-12-01 夕）。窓を 4 つ並べて同時に回せる（タブだと見えていないゲームは止まる。別の窓にして並べる）。
+//  選ぶ画面に入った直後の 1 回目のキーは取りこぼすことがある（キャラ・面がずれる）。面のカーソルの初めの位置も決まっていない → 撮った面は正解付けの見本で確かめる
+// オプションで「タイムせいげん なし」にしてから、選ぶ画面（青）で RECLOOP.run(PLAN, 0)
 //  PLAN の 1 つ = [1P のキャラ, 2P のキャラ, 面]（キャラは 4×2 の番号 0 リュウ…7 ダルシム・面は 0〜11 を左右で動かす）
 //  1 試合の終わらせ方：2P は立っているだけ・1P が左右に歩いて強い技（時間無制限なので、片方だけ攻めないと終わらない）
 (function (root) {
   const P = root.REC2P;
   const SCR = () => { const cv = document.querySelector('canvas#canvas'); const c = document.createElement('canvas'); c.width = 64; c.height = 56; const g = c.getContext('2d'); g.drawImage(cv, 0, 0, 64, 56); const d = g.getImageData(0, 0, 64, 56).data; let blue = 0, dark = 0; for (let k = 0; k < d.length; k += 4) { const r = d[k], gg = d[k + 1], b = d[k + 2]; if (b > 90 && b < 170 && r < 60 && gg < 70) blue++; if (r + gg + b < 40) dark++; } return { blue: Math.round(100 * blue / (64 * 56)), dark: Math.round(100 * dark / (64 * 56)) }; };
-  const MOVE = async (p, from, to, cols) => { P.side(p); await P.sleep(250); const fr = Math.floor(from / cols), fc = from % cols, tr = Math.floor(to / cols), tc = to % cols; for (let i = 0; i < Math.abs(tr - fr); i++) await P.press(tr > fr ? 'down' : 'up', 90); for (let i = 0; i < Math.abs(tc - fc); i++) await P.press(tc > fc ? 'right' : 'left', 90); };
-  const FINISH = async (maxSec) => { const end = performance.now() + maxSec * 1000; let t = 0; P.side(2); P.releaseAll(); P.side(1);
-    while (performance.now() < end) { const dir = (t++ % 2) ? 'left' : 'right';
-      for (let i = 0; i < 6; i++) { P.kd(dir, true); await P.sleep(160); P.kd(dir, false); const k = ['hp', 'hk'][i % 2]; P.kd(k, true); await P.sleep(90); P.kd(k, false); await P.sleep(120); }
-      if (SCR().dark > 55) { await P.sleep(300); await P.press('start'); await P.sleep(2500); } if (SCR().blue > 45) return 'select'; }
+  const MOVE = async (p, from, to, cols) => { P.side(p); await P.sleep(500); const fr = Math.floor(from / cols), fc = from % cols, tr = Math.floor(to / cols), tc = to % cols; for (let i = 0; i < Math.abs(tr - fr); i++) await P.press(tr > fr ? 'down' : 'up', 90); for (let i = 0; i < Math.abs(tc - fc); i++) await P.press(tc > fc ? 'right' : 'left', 90); };
+  // 2P の体力（黄色の帯の長さ・0〜100）。上の帯の 74 行目の右側
+  const LIFE2 = () => { const cv = document.querySelector('canvas#canvas'); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.drawImage(cv, 0, 0); const d = g.getImageData(290, 74, 150, 1).data; let y = 0; for (let k = 0; k < d.length; k += 4) if (d[k] > 230 && d[k + 1] > 200 && d[k + 2] < 60) y++; return Math.round(100 * y / 150); };
+  // 試合の終わらせ方：2P は立っているだけ。1P は歩きながら強い技。相手の体力が減っている間は同じ向き（そばで攻め続ける）、7 秒減らなければ向きを変える
+  //  結果の画面（黒が多い・顔の絵で減るので 45 から・2 回続けて黒いとき）でスタート → 選ぶ画面（青）で終わり
+  const FINISH = async (maxSec) => { const end = performance.now() + maxSec * 1000; let dir = 'right', last = LIFE2(), since = performance.now(); P.side(2); P.releaseAll(); P.side(1);
+    while (performance.now() < end) {
+      for (let i = 0; i < 6; i++) { P.kd(dir, true); await P.sleep(200); P.kd(dir, false); const k = ['hp', 'hk', 'mp'][i % 3]; P.kd(k, true); await P.sleep(90); P.kd(k, false); await P.sleep(100); }
+      const s = SCR(); if (s.blue > 45) return 'select';
+      if (s.dark > 45) { await P.sleep(800); if (SCR().dark > 45) { await P.press('start'); await P.sleep(2500); if (SCR().blue > 45) return 'select'; } continue; }
+      const now = LIFE2(); if (now < last || now > last + 20) since = performance.now(); last = now;
+      if (performance.now() - since > 7000) { dir = dir === 'right' ? 'left' : 'right'; since = performance.now(); } }
     return 'timeout'; };
-  const L = { SCR, MOVE, FINISH, log: [], stop: false, cur: { p1: 0, p2: 0, stage: 0 }, thumbs: [] };
+  const L = { SCR, MOVE, FINISH, LIFE2, log: [], stop: false, cur: { p1: 0, p2: 0, stage: 0 }, thumbs: [] };
   L.run = async (plan, start, prefix = 'sf2-v', first = 3) => {
     for (let i = start; i < plan.length && !L.stop; i++) { const [c1, c2, st] = plan[i]; const name = prefix + String(i + first).padStart(2, '0') + '.tar';
-      const f = await FINISH(300); L.log.push([name, 'finish', f]); if (f !== 'select') { L.log.push([name, '止めた']); return; }
+      const f = await FINISH(600); L.log.push([name, 'finish', f]); if (f !== 'select') { L.log.push([name, '止めた']); return; }
       await MOVE(1, L.cur.p1, c1, 4); await P.press('lp'); L.cur.p1 = c1; await P.sleep(500);
       await MOVE(2, L.cur.p2, c2, 4); await P.press('lp'); L.cur.p2 = c2; await P.sleep(2500);
       P.side(1); await P.sleep(250); await P.press('down'); await P.sleep(200);

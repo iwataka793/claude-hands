@@ -6,6 +6,8 @@ import json, os, random, shutil, sys, zipfile
 from PIL import Image
 W, OUT = sys.argv[1], sys.argv[2]
 TEST = {'rec2', 'rec3'}
+# インドの面（試験の rec2・rec3 と同じ面）で撮れてしまった記録など、学習に入れないもの：作業場の exclude.txt（1 行 1 つ・# のあとは説明）
+if os.path.exists(f'{W}/exclude.txt'): TEST |= {l.split('#')[0].strip() for l in open(f'{W}/exclude.txt') if l.split('#')[0].strip()}
 random.seed(0); D = os.path.join(OUT, 'ds'); shutil.rmtree(D, ignore_errors=True)
 for s in ('train', 'val'):
     os.makedirs(f'{D}/images/{s}'); os.makedirs(f'{D}/labels/{s}')
