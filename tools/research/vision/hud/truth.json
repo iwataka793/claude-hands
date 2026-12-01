@@ -1,0 +1,13 @@
+{"recv01":["BLANKA","CHUN LI"],"recv02":["E.HONDA","ZANGIEF"],"recv03":["GUILE","DHALSIM"],"recv04":["RYU","CHUN LI"],
+"recv05":["KEN","BLANKA"],"recv06":["ZANGIEF","GUILE"],"recv07":["DHALSIM","E.HONDA"],"recv08":["CHUN LI","RYU"],
+"recv09":["BLANKA","KEN"],"recv10":["E.HONDA","CHUN LI"],"recv11":["GUILE","ZANGIEF"],"recv12":["DHALSIM","BLANKA"],
+"recv13":["DHALSIM","ZANGIEF"],"recv14":["BLANKA","DHALSIM"],"recv15":["E.HONDA","BLANKA"],"recv16":["ZANGIEF","GUILE"],
+"recv17":["DHALSIM","RYU"],"recv18":["DHALSIM","E.HONDA"],"recv19":["ZANGIEF","DHALSIM"],"recv20":["ZANGIEF","E.HONDA"],
+"recv21":["DHALSIM","KEN"],"recv22":["RYU","ZANGIEF"],"recw01":["BLANKA","GUILE"],"recw02":["E.HONDA","DHALSIM"],
+"recw03":["BLANKA","ZANGIEF"],"recw04":["GUILE","BLANKA"],"recw05":["RYU","ZANGIEF"],"recw06":["GUILE","E.HONDA"],
+"recw07":["CHUN LI","E.HONDA"],"recw08":["DHALSIM","RYU"],"recw09":["E.HONDA","GUILE"],"recw10":["DHALSIM","RYU"],
+"recx01":["E.HONDA","GUILE"],"recx02":["RYU","ZANGIEF"],"recx03":["E.HONDA","RYU"],"recx04":["KEN","RYU"],
+"recx05":["KEN","RYU"],"recx06":["CHUN LI","GUILE"],"recx07":["KEN","ZANGIEF"],"recx08":["DHALSIM","E.HONDA"],
+"recx09":["CHUN LI","BLANKA"],"recx10":["GUILE","DHALSIM"],"recy01":["BLANKA","CHUN LI"],"recy02":["GUILE","KEN"],
+"recy03":["GUILE","BLANKA"],"recy04":["RYU","CHUN LI"],"recy05":["KEN","E.HONDA"],"recy06":["RYU","E.HONDA"],
+"recy07":["GUILE","CHUN LI"],"recy08":["BLANKA","RYU"],"recy09":["ZANGIEF","GUILE"],"recy10":["CHUN LI","E.HONDA"]}
