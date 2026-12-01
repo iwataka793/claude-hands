@@ -15,7 +15,8 @@
     const c = Object.assign({ snapEvery: 15, snaps: 48, idleEvery: 120, budgetEye: 4, budgetBrain: 1, keyTarget: () => document, minConfAct: 0.5, interruptible: ['approach', 'retreat', 'guard', 'poke', 'jab'], commitF: 5, hitLook: 30, hitDrop: 2, hitGap: 30, hitsMax: 50, hitImgs: 20, jumpPx: 60, projBorn: 100 }, cfg);
     const cv = typeof c.canvas === 'string' ? document.querySelector(c.canvas) : c.canvas;
     const cx = cv.getContext('2d', { willReadFrequently: true });
-    const eye = createEye(c.eye || {}), brain = createBrain(c.brain || {}), look = typeof createLook === 'function' ? createLook(c.look || {}) : null;
+    const eye = (c.makeEye || createEye)(c.eye || {}), // makeEye：ほかの目を使うとき（12-01：合わせた目 eye2.js）
+          brain = createBrain(c.brain || {}), look = typeof createLook === 'function' ? createLook(c.look || {}) : null;
     const B = { eye, brain, look, seen: {}, cfg: c, on: true, f: 0, q: [], held: {}, rounds: [], round: null, ev: [], snaps: [], perf: { eye: [], brain: [], gap: [], drops: 0, over: 0 }, last: null };
     // 手：キーの列（[コマ, キー, 押す/離す]）
     B.keyLog = []; // 押したキーの記録 [コマ, キー, 押す 1／離す 0, 試合中 F／それ以外 -]（11-30 本物で原因の分からないポーズがあった）

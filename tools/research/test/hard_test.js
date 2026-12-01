@@ -53,11 +53,24 @@ const variants = {
   '揺れ': { shift: i => Math.round(24 * Math.sin(i / 20)), make: (d, i) => { const s = Math.round(24 * Math.sin(i / 20)), o = new Uint8ClampedArray(d.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const sx = x - s, t = (y * W + x) * 4; if (sx < 0 || sx >= W) { o[t + 3] = 255; continue; } const k = (y * W + sx) * 4; o[t] = d[k]; o[t + 1] = d[k + 1]; o[t + 2] = d[k + 2]; o[t + 3] = 255; } return o; } },
 };
 
-function run(vName) {
+// 新しい目（--det=model.onnx）：every コマに 1 回見て、答えは lag コマあとに届く（ブラウザの Worker と同じ形）。目は eye2.js（feed がある目）
+let DET = null; const EVERY = +(opt.every || 6), LAG = +(opt.lag || 4);
+async function detInit() { if (!opt.det) return; const ort = require('onnxruntime-web'); ort.env.wasm.numThreads = 1; const e2 = require(path.join(__dirname, '..', 'eye2.js')); DET = { ort, e2, sess: await ort.InferenceSession.create(path.resolve(opt.det)), S: +(opt.size || 416) }; }
+async function detect(data) {
+  const { ort, e2, sess, S } = DET, lb = e2.letterbox(W, H, S), N = S * S, f = new Float32Array(3 * N).fill(114 / 255);
+  for (let y = 0; y < lb.nh; y++) { const sy = Math.min(H - 1, (y + 0.5) / lb.s - 0.5), y0 = Math.max(0, Math.floor(sy)), y1 = Math.min(H - 1, y0 + 1), wy = Math.max(0, sy - y0);
+    for (let x = 0; x < lb.nw; x++) { const sx = Math.min(W - 1, (x + 0.5) / lb.s - 0.5), x0 = Math.max(0, Math.floor(sx)), x1 = Math.min(W - 1, x0 + 1), wx = Math.max(0, sx - x0), o = (y + lb.py) * S + x + lb.px;
+      for (let c = 0; c < 3; c++) { const a = data[(y0 * W + x0) * 4 + c], b = data[(y0 * W + x1) * 4 + c], cc = data[(y1 * W + x0) * 4 + c], d = data[(y1 * W + x1) * 4 + c]; f[c * N + o] = ((a * (1 - wx) + b * wx) * (1 - wy) + (cc * (1 - wx) + d * wx) * wy) / 255; } } }
+  const out = await sess.run({ images: new ort.Tensor('float32', f, [1, 3, S, S]) }), o = out[sess.outputNames[0]];
+  const dets = e2.decode(o.data, o.dims[2], lb, 0.3, 8); return { dets, tags: dets.map(b => e2.tagOf(data, W, H, b)) };
+}
+async function run(vName) {
   const v = variants[vName], eye = createEye(Object.assign({}, eyeCfg)), sh = i => (v.shift ? v.shift(i) : 0);
-  const sc = { me: { hit: 0, none: 0, miss: 0, sure: 0, n: 0, abs: 0, ghost: 0 }, opponent: { hit: 0, none: 0, miss: 0, sure: 0, n: 0, abs: 0, ghost: 0 } }, ms = [], bad = [], sheets = [];
+  const q = []; const sc = { me: { hit: 0, none: 0, miss: 0, sure: 0, n: 0, abs: 0, ghost: 0 }, opponent: { hit: 0, none: 0, miss: 0, sure: 0, n: 0, abs: 0, ghost: 0 } }, ms = [], bad = [], sheets = [];
   for (let i = 0; i < frames.length; i++) {
-    const data = v.make(frames[i], i), t0 = process.hrtime.bigint();
+    const data = v.make(frames[i], i);
+    if (DET) { while (q.length && q[0].at <= i) { const a = q.shift(); eye.feed(a.f, a.dets, a.tags); } if (i % EVERY === 0) { const r = await detect(data); q.push({ at: i + LAG, f: i + 1, dets: r.dets, tags: r.tags }); } }
+    const t0 = process.hrtime.bigint();
     eye.step({ width: W, height: H, data }); ms.push(Number(process.hrtime.bigint() - t0) / 1e6);
     if (i === truth.brief.at) { const tb = truth.boxes[i] || {}; eye.brief({ actors: names.filter(n => tb[n]).map(n => ({ name: n, box: [tb[n][0] + sh(i), tb[n][1], tb[n][2], tb[n][3]] })), ignore: truth.brief.ignore, floor: truth.brief.floor }); }
     if (opt.sheet && sheetAt.has(i)) sheets.push({ i, data, eye: names.map(n => eye.byName(n)), gt: names.map(n => truth.boxes[i][n] && [truth.boxes[i][n][0] + sh(i), truth.boxes[i][n][1], truth.boxes[i][n][2], truth.boxes[i][n][3]]) });
@@ -89,7 +102,7 @@ function saveSheet(vName, sh) {
 }
 console.log('コマ ' + frames.length + '・正解の枠のあるコマ ' + labeled.length + '・説明 ' + truth.brief.at + ' コマ目');
 const list = opt.only ? [opt.only] : Object.keys(variants);
-const rows = list.map(run);
+(async () => { await detInit(); const rows = []; for (const n of list) rows.push(await run(n));
 for (const r of rows) {
   const f = s => '当たり ' + s.hit + '・見えない ' + s.none + '・外れ ' + s.miss + '（自信あり ' + s.sure + '）／' + s.n + (s.abs ? '・いないのに見えると言った ' + s.ghost + '／' + s.abs : '');
   console.log('\n【' + r.name + '】自分 ' + r.me + ' 点・相手 ' + r.op + ' 点・目の時間 95% ' + r.p95 + ' ミリ秒');
@@ -98,3 +111,4 @@ for (const r of rows) {
 }
 const all = rows.flatMap(r => [r.me, r.op]).filter(x => x !== null);
 console.log('\n合計（平均）' + (all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : '-') + ' 点');
+})();
