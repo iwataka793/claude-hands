@@ -52,6 +52,7 @@
       E2.dets.kept = dets; if (o.stillN && dets.length && dets.some((q, j) => still[j] < o.stillN && !inZone(j))) { const keep = dets.map((q, j) => still[j] < o.stillN && !inZone(j)); E2.statues = dets.filter((q, j) => !keep[j]); dets = dets.filter((q, j) => keep[j]); tags = tags.filter((t, j) => keep[j]); E2.dets.kept = dets; } else E2.statues = [];
       // ラウンドの始め（o.autoOk が偽→真になったとき。ストII は体力の帯が 2 本とも満タンになったとき）は、名前を付け直す（相手が替わる・位置が戻る）
       const ok = o.autoOk ? !!o.autoOk(E2) : false; if (ok && !E2.prevOk) E2.needAuto = true; E2.prevOk = ok;
+      const trs = Object.values(E2.tr); if (trs.length && trs.every(s => s.conf < o.minVis)) E2.needAuto = true; // 2 人とも見失った（試合の合間・コンティニュー）：次に始まったら付け直す
       if (E2.needAuto && ok && E2.auto(f, dets, tags)) { E2.needAuto = false; return; }
       const tr = E2.tr; if (!Object.keys(tr).length) { E2.auto(f, dets, tags); return; }
       const gap = E2.lastFeed === null ? 1 : Math.max(1, f - E2.lastFeed); E2.lastFeed = f;
