@@ -1,0 +1,3 @@
+{"id": "iwataka793/hands-eye-train", "title": "hands-eye-train", "code_file": "train.py", "language": "python", "kernel_type": "script",
+ "is_private": true, "enable_gpu": true, "enable_internet": true,
+ "dataset_sources": ["iwataka793/sf2-rec", "iwataka793/hands-train"], "competition_sources": [], "kernel_sources": []}

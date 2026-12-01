@@ -2,6 +2,18 @@
 
 新しいものが上。
 
+## 2026-12-01 昼：Kaggle に登録して、新しい目の学び直しを GPU で始めた
+
+- **登録**（カオルの Chrome・profile=kaoru。カオル「登録寸前までよろしく」）：Google で登録（Gmail のアカウント）。表示名 VENQ・ユーザー名 **iwataka793**（変えられない）・お知らせメールはオフ。規約の「I Agree」・電話番号の確認はカオル。電話の確認が済み、GPU 週 30 時間・自分だけのデータ 214 GB が使える
+  - カオルの Chrome につなぐには、カオルが `chrome://inspect/#remote-debugging` をオンにする（オフになっていた）
+- **鍵**：設定の「API Tokens」で新しい鍵（名前 claude-hands-pc）を作り、`%USERPROFILE%\.kaggle\access_token` に置いた（kaggle 2.2.5 が読む。古い kaggle.json の形ではない）。置き方：PowerShell で `Read-Host -AsSecureString` に鍵を貼る（Claude は中身を見ない。長さ・空白の有無だけで確かめた）
+  - しくじり：最初の手順は「鍵をコピー → コマンドをコピーして貼る」で、クリップボードがコマンドに上書きされ、ファイルにコマンドの文字が入った。**コマンドを先に動かして、あとから鍵を貼る形にする**
+  - 1 回目のエラーの行に鍵が出て、その画面の写しがチャットに来た → 鍵の作り直しをすすめた（まだ。カオルの都合のよいときに）
+- PC の Python 3.14 に kaggle 2.2.5 を入れた（`pip install --user`。six が足りず足した）
+- **自分だけのデータ**（private。公開しない）：`iwataka793/sf2-rec`（記録 9 本・1.3 GB・PC から 1 秒 40 MB ほどで上がった）と `iwataka793/hands-train`（正解の枠 labels.json・作り物の場面 synth.zip・今の目 actor2.pt）。zip は Kaggle が中で開く（synth/synth/… になった）
+- **跳んでいる人の正解を足した**（作業場の `bridge.py`）：色の目と新しい目が合ったコマ（agree）の間 30 コマ以内で、色の目の枠（確か 80 以上）が両端を結んだ線から大きく外れず、新しい目の弱い答え（確か 0.05 以上）とも重なるコマ。rec5〜9 で 601 コマ（空中 169）。見本 12 枚を目で見て、跳んでいるガイル・本田にも合っていた
+- **学習**：自分だけのノートブック `iwataka793/hands-eye-train`（台本 train.py・GPU・ネットあり）を kaggle コマンドで送った。actor2 から 40 回まわし、rec2・rec3（学習に使わない）で前の目と見つけた割合を比べ、ONNX も作る。台本の形なので終われば自分で止まる
+
 ## 2026-12-01 朝 2：新しい目を体につないだ（合わせた目 eye2.js・eyelink.js）
 
 - **合わせた目 `tools/research/eye2.js`**：体から見た使い方は eye.js と同じ（step・brief・byName・find・bar・predict・name）に、`feed(見たコマ, 枠, 名札)` を足した。人の枠は新しい目の答え（遅れて届く）を neweye.py と同じ決まりで追い、答えの合間は前の動きでのばす。体力の帯・飛び道具は色の目のまま
