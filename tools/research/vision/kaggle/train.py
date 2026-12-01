@@ -24,6 +24,9 @@ def put(img_path, boxes, split, name):
             if x1 - x0 < 4 or y1 - y0 < 4: continue
             f.write(f'0 {(x0+x1)/2/w:.6f} {(y0+y1)/2/h:.6f} {(x1-x0)/w:.6f} {(y1-y0)/h:.6f}\n')
 def untar(rec, keys):
+    # Kaggle は上げた tar を中で開いてフォルダ（sf2-rec5/f00000.png…）にする。フォルダがあればそのまま使う
+    for root, dirs, files in os.walk(IN):
+        if f'sf2-{rec}' in dirs and os.path.exists(os.path.join(root, f'sf2-{rec}', 'f00000.png')): return os.path.join(root, f'sf2-{rec}')
     out = os.path.join(T, rec); os.makedirs(out, exist_ok=True)
     want = {f'f{int(k):05d}.png' for k in keys}
     with tarfile.open(find(f'sf2-{rec}.tar')) as tf:
