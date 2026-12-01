@@ -12,7 +12,12 @@
 - 原因（ソースで確かめた）：入れるとき（InstallAppOperation.findOrCreateInstalledExtensions）は PlugIns の中の束を全部「拡張」として表に書く。更新のとき（AppManager._refresh）は AltSign の appExtensions（`.appex` だけ）を数えて表と比べる。11/24 の形（PlugIns/WebDriverAgentRunner。.appex ではない）だと、表 1 個・実物 0 個で必ず合わない。つまり **11/24 に入れたときから一度も更新できない形**だった
 - 直し方：テスト本体を PlugIns の外（アプリの一番上 `WebDriverAgentRunner/`）に出し、PlugIns は空にする（make_ss_ipa.py）。入れるとき・更新のときとも拡張 0 個で合う。go-ios は「アプリ/PlugIns/<名前>」の形で場所を渡すので、名前を `../WebDriverAgentRunner` にする（iphone-mcp の既定・config.example.ps1）
 - ldid は入れ子の束を場所に関係なく署名する（AltSign の entitlementProvider は .appex 以外に空を返す。11/24 の PlugIns の形と同じ扱い）
-- 実機での確かめ（このあと）：①新しい ss.ipa を SideStore で入れる → 記録で拡張の数を見る ②道具で WDA を起こして画面を操作 ③期限を待たずに Refresh All → 記録でエラー 1408 が消え、WDA と LiveContainer がそろって 7 日になるか
+- 実機で確かめた（06:27〜06:31）：
+  1. wda-6 の ss.ipa をカオルが SideStore の「＋」で入れた。署名・送る中身は PlugIns が空・テスト本体が アプリ/WebDriverAgentRunner、installation_proxy_install succeeded
+  2. 道具 mcp-39（0.1.39、テスト本体の名前 ../WebDriverAgentRunner）で WDA が起動し、画面の部品が読めた
+  3. 期限を待たずに My Apps の Refresh All（06:30）→ WDA・LiveContainer とも「Using existing App ID → 新しいプロファイル → misagent_install succeeded」。エラー 1408 は 0 件。画面は両方 7 DAYS
+  4. ショートカット DevKitRefresh（オートメーションと同じ）でも同じく両方成功（06:31）。そのあとも WDA は動いた
+- 残り：ロック中・LocalDevVPN が切れているときにオートメーションが動くかは、まだ確かめていない（次の火曜 21:00 の記録で見る）
 
 ## 2026-11-30 夜：学習を速くする置き場（Kaggle）を決めた
 
