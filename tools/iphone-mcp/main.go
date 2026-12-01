@@ -61,7 +61,7 @@ func main() {
 	}
 	a := &app{
 		sw:        NewSwitch(stateDir, time.Duration(idleMin)*time.Minute),
-		phone:     NewPhone(pairDir, env("IPHONE_MCP_WDA_TEST", "WebDriverAgentRunner"), filepath.Join(stateDir, "logs")),
+		phone:     NewPhone(pairDir, env("IPHONE_MCP_WDA_TEST", "../WebDriverAgentRunner"), filepath.Join(stateDir, "logs")),
 		stateDir:  stateDir,
 		idleLimit: time.Duration(idleMin) * time.Minute,
 	}

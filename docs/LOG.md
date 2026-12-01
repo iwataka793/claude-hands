@@ -2,6 +2,18 @@
 
 新しいものが上。
 
+## 2026-12-02 朝：WebDriverAgent が SideStore で一度も更新できていなかった本当の理由と、作り直し
+
+- 症状：12/1 18:25 に WDA の期限が切れ、オートメーション（21:00）でも手でも何度 Refresh しても EXPIRED のまま。LiveContainer は PC をつないだときしか戻らなかった
+- **2026-11-25 の見立て「App ID の期限が来るまで Refresh は何もしない」は間違い**だった。今の SideStore（ddf08f58）の更新は、毎回新しいプロファイルを取って入れるだけで、App ID の期限は見ていない（無料のアカウントは取るたびに新しく作られる）。11/25 は installd の入れ直しの記録を探していたが、0.6 からの更新はアプリを入れ直さないので、もともと出ない（見る所が違った）
+- 記録（ConsoleLogs の 12/1 21:00・12/2 05:11・05:43・06:15。アカウントの行を除いて読んだ）：毎回
+  `AppManager.refresh: App Extensions in DB and Disk are matching: false / dbAppEx: ["com.facebook.WebDriverAgentRunner.xctrunner"]; diskAppEx: []` → `OperationError Code=1408 Failed to Refresh WebDriverAgentRunner-Runner`
+- 12/1 21:00 と 12/2 05:43 は、**同じ Refresh All の中の LiveContainer の更新も同じエラーで失敗**していた（`Failed to Refresh LiveContainer`）。オートメーションは何も更新できていなかった
+- 原因（ソースで確かめた）：入れるとき（InstallAppOperation.findOrCreateInstalledExtensions）は PlugIns の中の束を全部「拡張」として表に書く。更新のとき（AppManager._refresh）は AltSign の appExtensions（`.appex` だけ）を数えて表と比べる。11/24 の形（PlugIns/WebDriverAgentRunner。.appex ではない）だと、表 1 個・実物 0 個で必ず合わない。つまり **11/24 に入れたときから一度も更新できない形**だった
+- 直し方：テスト本体を PlugIns の外（アプリの一番上 `WebDriverAgentRunner/`）に出し、PlugIns は空にする（make_ss_ipa.py）。入れるとき・更新のときとも拡張 0 個で合う。go-ios は「アプリ/PlugIns/<名前>」の形で場所を渡すので、名前を `../WebDriverAgentRunner` にする（iphone-mcp の既定・config.example.ps1）
+- ldid は入れ子の束を場所に関係なく署名する（AltSign の entitlementProvider は .appex 以外に空を返す。11/24 の PlugIns の形と同じ扱い）
+- 実機での確かめ（このあと）：①新しい ss.ipa を SideStore で入れる → 記録で拡張の数を見る ②道具で WDA を起こして画面を操作 ③期限を待たずに Refresh All → 記録でエラー 1408 が消え、WDA と LiveContainer がそろって 7 日になるか
+
 ## 2026-11-30 夜：学習を速くする置き場（Kaggle）を決めた
 
 - カオル「計算早くする方法ない？オンラインで」→ 無料の GPU は Kaggle（週に約 30 時間・T4×2 か P100）と Colab（量が決まっていない）。有料なら Google Cloud（T4 は 1 時間 0.35 ドル＋計算機の料金。無料のお試し分では GPU は使えない）
@@ -1189,7 +1201,7 @@
 - Wi-Fi（Intel AX211）は Wake on Magic Packet が有効だが、いまは Wi-Fi を切っていて LAN だけ。これも wake_programmable には出ない
 - 前にカオルが試してだめだったのも同じ理由とみる
 
-## 2026-11-25 SideStore の「Refresh All」で日数が 7 日に戻らない理由
+## 2026-11-25 SideStore の「Refresh All」で日数が 7 日に戻らない理由（**訂正：この見立ては間違い。2026-12-02 朝を見る**）
 
 - カオルが My Apps の Refresh All を押した（08:41）。日数は WebDriverAgent 6 日・LiveContainer 7 日のまま
 - SideStore の記録（ConsoleLogs。PC に取って必要な行だけ読み、取った写しはごみ箱へ）：ログイン → チームと証明書の確認 → App ID の一覧を取って終わり。プロファイルの取り直し・入れ直しはしていない（installd にも入れ直しの記録なし）

@@ -180,7 +180,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | 「別の iPhone の道具が使っています」 | もう 1 つのサーバーがつないでいる。30 分待つか、カオルにスイッチをいったんオフ → オンにしてもらう |
 | 「iPhone が見つかりません」 | USB・ロック・「このコンピュータを信頼」をカオルに確かめてもらう |
 | 画面が真っ黒 | ロック中か画面が消えている。ログで確かめる |
-| WDA のエラー | `iphone_status` の `WDA の最後のエラー`。7 日ごとの SideStore の更新が切れていないか |
+| WDA のエラー | `iphone_status` の `WDA の最後のエラー`。7 日ごとの SideStore の更新が切れていないか（更新が断られていないかは SideStore の記録で見る。OPERATIONS.md 6 章）。Error 104（テスト本体が作れない）なら、入っている WDA の形と道具のテスト本体の名前（既定 `../WebDriverAgentRunner`）が合っているか |
 | 道具が急に「つなげません」「トンネル」のエラーを返す | ロックや USB の抜き差しで切れた。0.1.8 からは次に呼んだとき自分でつなぎ直す。それでもだめならスイッチをオフ → 操作も可 |
 | 道具そのものがおかしい | `%USERPROFILE%\devkit\iphone-mcp\server.log` を読む（device_list_dir / device_stage_files で。このフォルダが会話につながっていなければ、カオルに許可をもらう。`AppData` の中は許可が出ない） |
 

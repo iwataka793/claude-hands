@@ -45,7 +45,7 @@ type Phone struct {
 	mu sync.Mutex
 
 	pairDir string // トンネルの鍵（selfIdentity.plist など）を置く場所
-	wdaTest string // WebDriverAgent のテスト本体の名前（SideStore 向けは .xctest なし）
+	wdaTest string // WebDriverAgent のテスト本体の名前（go-ios は アプリ/PlugIns/<名前> を渡す。SideStore 向けは PlugIns の外に置くので ../WebDriverAgentRunner）
 
 	device ios.DeviceEntry // USB（usbmux）経由
 	rsd    ios.DeviceEntry // トンネル経由（iOS 17+ の開発者サービス用）

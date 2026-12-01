@@ -240,7 +240,7 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 | トンネル | `ios tunnel start --userspace` | 管理者権限いらない。15 秒ほど待つ |
 | 画面 | `ios screenshot --output=x.png` | トンネルが要る |
 | アプリ一覧 | `ios apps --list` | 全部出るので必ず絞る |
-| WDA 起動 | `ios runwda --bundleid=B --testrunnerbundleid=B --xctestconfig=WebDriverAgentRunner` | テスト本体名は `.xctest` なし（7 章） |
+| WDA 起動 | `ios runwda --bundleid=B --testrunnerbundleid=B --xctestconfig=../WebDriverAgentRunner` | テスト本体は PlugIns の外（アプリの一番上）。go-ios は「アプリ/PlugIns/<名前>」を渡すので `../` を付ける（6 章） |
 | 転送 | `ios forward 8100 8100` | PC の 8100 番 → iPhone の WDA |
 | 落ちた記録 | `ios crash ls` | 名前だけ絞って見る |
 | アプリの中のファイル | `ios fsync --app=<bundle id> tree --path=/` / `pull --srcPath= --dstPath=` | 開発者署名のアプリ（LiveContainer など）の中が読める。Windows では tree の字下げが出ない（全部平ら） |
@@ -258,6 +258,7 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - 入れ方：iPhone の Safari で ss.ipa を落とす → LocalDevVPN をオン → SideStore の My Apps「＋」→ 選ぶ
   - LiveContainer の中ではなく iPhone 本体に入る（LiveContainer の中では動かない）
 - 更新：SideStore の 7 日更新（Refresh）に任せる。PC 側の自動更新はやめた
+- 形：テスト本体は `アプリ/WebDriverAgentRunner`（PlugIns の外。PlugIns は空）。道具（iphone-mcp）の既定のテスト本体の名前は `../WebDriverAgentRunner`（環境変数 `IPHONE_MCP_WDA_TEST` で変えられる）。PlugIns に何か入った形だと SideStore の更新が毎回断られる（6 章）
 - 使う API（go.ps1 の中）：`/status`、`POST /session`、`/session/{id}/wda/apps/activate`、`/session/{id}/window/size`、`/session/{id}/wda/dragfromtoforduration`、`/session/{id}/wda/tap`、`/session/{id}/source`
 
 ---
@@ -266,6 +267,9 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 
 - SideStore は LiveContainer 同梱版（0.6.4-20260714、LiveContainer/SideStore の ddf08f58）
 - **本番ビルドでも DEBUG が有効**で、署名の準備のときに PlugIns の中の「.xctest」を含む名前のものを黙って消す（2026-11-24 の LOG）。テスト部品を含むアプリは名前から `.xctest` を外す（`tools/wda-sidestore/make_ss_ipa.py`）
+- **PlugIns に「.appex」でないものを入れない**：入れるときは PlugIns の中の束を全部「拡張」として表に書くが、更新（Refresh）は .appex だけを数えて表と比べ、合わないとエラー 1408「App Extensions in DB and Disk are matching: false」で断る。同じ Refresh All の中のほかのアプリ（LiveContainer も）まで同じエラーで失敗する（LOG 2026-12-02）。WebDriverAgent はテスト本体を PlugIns の外に出した形で入れる
+- 更新は「新しいプロファイルを入れる」だけ（アプリは入れ直さない）。期限の前でもいつでも 7 日に戻せる（App ID の期限は関係ない。2026-11-25 の「期限前の Refresh は何もしない」は間違いだった）
+- 更新がうまくいかないときは、まず記録（ConsoleLogs）の `AppManager.log(): error` と `Failed to Refresh` の行を見る（アカウントの行は除いて絞る）
 - LocalDevVPN の Tunnel IP は `10.7.0.0`（SideStore は Tunnel IP + 1 に話しかける）。SideStore の Health Check がすべて緑なら OK
 - Anisette サーバーは「SideStore (New)」
 - 無料 Apple ID の制限：有効なアプリ 3 つまで、App ID は 7 日で 10 個まで（My Apps の下に残り数）、証明書は 1 年
@@ -302,7 +306,7 @@ iPhone の道具（[MCP.md](MCP.md)）の残り：
 7. （済 0.1.7。かかっている・外れているの両方を実機で確かめた）ロックの判定：画面（真っ黒）ではなく iOS の状態で見て、外れていなければ「カオルに外してもらう」と返す
 8. （済 0.1.7）ログを PC のファイルにも残す（3 万行からあふれて、前のことを確かめられなかった）
 9. （済 2026-11-25）設定アプリの操作（名前で開く → 検索欄に打つ → スクロールして探す。見るだけで何も変えない）と、ショートカットを 1 つ作って URL で実行するところまで確かめる
-10. （ショートカット DevKitRefresh を作り、URL で動いた。期限前の Refresh は何もしない（App ID の期限まで延ばせない。LOG 2026-11-25）。12 月 1 日 18:25 以降〜12 月 2 日 06:54 までに Refresh All をして、7 日に戻るか確かめる）SideStore に、ショートカットから入れ直し（Refresh All）を呼ぶ機能があるか見る（次の入れ直しの期限は 12 月 1 日ごろ）
+10. （ショートカット DevKitRefresh を作り、URL で動いた。更新が効かなかった本当の理由は WebDriverAgent の PlugIns の形だった（LOG 2026-12-02）。直した形で入れ直して、Refresh で 7 日に戻るかを確かめる）SideStore に、ショートカットから入れ直し（Refresh All）を呼ぶ機能があるか見る（次の入れ直しの期限は 12 月 1 日ごろ）
 
 安全の見直し（2026-11-25）：
 
