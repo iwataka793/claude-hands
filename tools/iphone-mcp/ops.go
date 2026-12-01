@@ -41,6 +41,9 @@ func (a *app) shotPNG(ctx context.Context) ([]byte, error) {
 	if err := a.phone.Ensure(ctx); err != nil {
 		return nil, err
 	}
+	if err := a.phone.waitUnlocked(ctx, lockWaitMax); err != nil { // ロック中は真っ黒に写るので、外れるまで待つ
+		return nil, err
+	}
 	svc, err := instruments.NewScreenshotService(a.phone.rsd)
 	if err != nil {
 		return nil, fmt.Errorf("画面を撮れません：%v", err)

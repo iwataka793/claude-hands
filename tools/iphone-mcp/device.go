@@ -74,8 +74,9 @@ type Phone struct {
 	logDir string // ログを PC にも残す場所
 	logF   *logFile
 
-	hold    net.Listener // holdPort の札
-	checked time.Time    // 最後につながりを確かめた時刻
+	hold       net.Listener // holdPort の札
+	checked    time.Time    // 最後につながりを確かめた時刻
+	unlockedAt time.Time    // 最後に「ロックが外れている」と確かめた時刻（lockwait.go）
 
 	locMu sync.Mutex
 	loc   *instruments.LocationSimulationService // 仮の位置（つないでいる間だけ効く）
@@ -636,6 +637,12 @@ func (p *Phone) StopWDAIfIdle(idle time.Duration) {
 
 // WDA はセッション付きの呼び出し。path の {s} をセッション番号に置き換える。
 func (p *Phone) WDA(ctx context.Context, method, path string, body any) ([]byte, error) {
+	if err := p.Ensure(ctx); err != nil {
+		return nil, err
+	}
+	if err := p.waitUnlocked(ctx, lockWaitMax); err != nil { // ロック中なら外れるまで待つ（lockwait.go）
+		return nil, err
+	}
 	if err := p.EnsureWDA(ctx); err != nil {
 		return nil, err
 	}

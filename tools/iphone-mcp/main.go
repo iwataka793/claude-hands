@@ -77,7 +77,23 @@ func main() {
 	go func() {
 		for range time.Tick(15 * time.Second) {
 			a.phone.StopWDAIfIdle(time.Duration(wdaIdleMin) * time.Minute)
-			if a.sw.IdleExpired() || a.sw.Current() == ModeOff {
+			expired := a.sw.IdleExpired()
+			mode := a.sw.Current()
+			pending := false
+			if mode != ModeOperate {
+				resetAutoLockCheck()
+				// 道具が「なし」にした自動ロックを元に戻す（autolock.go）。ロック中なら、外れるまでつないだまま 15 秒ごとに試す
+				if _, ok := a.alLoad(); ok && a.phone.Connected() {
+					ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+					done, why := a.restoreAutoLock(ctx)
+					cancel()
+					if !done {
+						pending = true
+						slog.Info("autolock: restore pending", "why", why)
+					}
+				}
+			}
+			if (expired || mode == ModeOff) && !pending {
 				if a.phone.Connected() {
 					a.phone.Disconnect()
 				}
@@ -91,6 +107,13 @@ func main() {
 	startLink(s, stateDir)                                                    // 連動の口（link.go。PC の台本から iPhone の手を動かす）
 	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		slog.Error("server", "error", err)
+	}
+	if _, ok := a.alLoad(); ok && a.phone.Connected() { // 閉じる前に自動ロックを戻す（ロック中なら次につないだときに戻す）
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		if done, why := a.restoreAutoLock(ctx); !done {
+			slog.Info("autolock: restore at exit failed", "why", why)
+		}
+		cancel()
 	}
 	a.phone.Disconnect()
 }
@@ -228,10 +251,11 @@ type alertIn struct {
 
 type waitIn struct {
 	whyArg
-	Text    string  `json:"text" jsonschema:"待つ文字（画面の部品の label / name / value）"`
+	Text    string  `json:"text,omitempty" jsonschema:"待つ文字（画面の部品の label / name / value）。unlock のときは要らない"`
 	Partial bool    `json:"partial,omitempty" jsonschema:"true なら一部が合えばよい"`
 	Gone    bool    `json:"gone,omitempty" jsonschema:"true なら消えるまで待つ（「読み込み中」など）"`
-	Seconds float64 `json:"seconds,omitempty" jsonschema:"最大何秒待つか（既定 10）"`
+	Unlock  bool    `json:"unlock,omitempty" jsonschema:"true なら iPhone のロックが外れるまで待つ（外すのはカオル。先に PushNotification などでカオルに知らせてから）。seconds の既定は 120・最大 300"`
+	Seconds float64 `json:"seconds,omitempty" jsonschema:"最大何秒待つか（既定 10。unlock なら 120）"`
 	Show    string  `json:"show,omitempty" jsonschema:"待ったあとの画面を付けるか：changed（既定）／always／never"`
 }
 
@@ -321,6 +345,7 @@ func (a *app) register(s *mcp.Server) {
 			st := a.phone.Status()
 			st["スイッチ"] = a.sw.Current().String()
 			st["自動オフまで（使わない時間）"] = a.idleLimit.String()
+			st["自動ロック"] = a.AutoLockNote()
 			st["版"] = version
 			b, _ := json.MarshalIndent(st, "", "  ")
 			return text(string(b)), nil, nil
@@ -392,12 +417,30 @@ func (a *app) register(s *mcp.Server) {
 			return text(fmt.Sprintf("部品 %d 個のうち：\n%s", total, out)), nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_wait", Description: "画面に文字が出るまで（gone なら消えるまで）待つ。読み込みの終わりを待つのに使う。見るだけで使える"},
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_wait", Description: "画面に文字が出るまで（gone なら消えるまで）待つ。読み込みの終わりを待つのに使う。unlock なら iPhone のロックが外れるまで待つ（ロック中と返されたとき。外すのはカオル）。見るだけで使える"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in waitIn) (*mcp.CallToolResult, any, error) {
 			if r := a.gate(ModeView); r != nil {
 				return r, nil, nil
 			}
 			start := time.Now()
+			if in.Unlock {
+				if in.Seconds <= 0 {
+					in.Seconds = 120
+				}
+				if in.Seconds > 300 {
+					in.Seconds = 300
+				}
+				if err := a.phone.Ensure(ctx); err != nil {
+					return fail("%v", err), nil, nil
+				}
+				if err := a.phone.waitUnlocked(ctx, time.Duration(in.Seconds*float64(time.Second))); err != nil {
+					return fail("%v", err), nil, nil
+				}
+				return text(fmt.Sprintf("ロックは外れている（%.0f 秒待った）。続けられます", time.Since(start).Seconds())), nil, nil
+			}
+			if in.Text == "" {
+				return fail("text（待つ文字）を指定してください（ロックが外れるのを待つなら unlock: true）"), nil, nil
+			}
 			m, err := a.opWait(ctx, in.Text, in.Partial, in.Gone, in.Seconds)
 			if err != nil {
 				return a.after(ctx, afterOpts{Show: "always", Settle: 0.5}, start, nil, err.Error(), true), nil, nil
@@ -416,6 +459,9 @@ func (a *app) register(s *mcp.Server) {
 					return fail("%v", err), nil, nil
 				}
 				return text(m), nil, nil
+			}
+			if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+				return fail("%v", err), nil, nil
 			}
 			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opApp(ctx, in.Action, in.Bundle, in.URL) }), nil, nil
 		})
@@ -446,6 +492,11 @@ func (a *app) register(s *mcp.Server) {
 			}
 			if w := stepsFinal(in.Steps); w != "" { // E：戻せない操作の最後のボタン
 				return fail("E（戻せない操作の最後の一押し）：iPhone の「%s」は Claude は押しません。ここまで進めた画面をカオルに見せて、押すのはカオル", w), nil, nil
+			}
+			if need == ModeOperate {
+				if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+					return fail("%v", err), nil, nil
+				}
 			}
 			if len(in.Steps) == 1 {
 				// 1 手だけ：前の 1 つずつの道具と同じ（前後の画面を比べて、変わったときだけ画面を付ける）
