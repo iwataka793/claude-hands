@@ -287,7 +287,7 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - アカウント：カオル（GitHub で登録・ワークスペース iwataka793）。カード登録済み（GPU はカードが無いと使えない）。無料分は毎月 30 ドル（T4 は 1 時間 0.59 ドル＝月 50 時間ほど）。**使える上限（Usage limit）は 30 ドル**にしてある（無料分を超えて請求されない）。上限を変えるのはカオル
 - 鍵：PC で `python -m modal token new` → カオルの Chrome に「Create token」が出る → カオルが Authorize。鍵は PC の Modal の設定に入る（Claude は見ない）
 - **1 回の回し方（録画 → 正解 → 材料 → 学習 → 試験）**
-  1. 録画：ゲームのタブで rec2p.js を入れ、オプションで「タイムせいげん なし」、選ぶ画面（青）で `RECLOOP.run(PLAN, 0)`（PLAN の 1 つ＝[1P キャラ, 2P キャラ, 面]・1 試合 3 分ほど・40 秒撮る）。tar はカオルのダウンロードに落ちる → `devkit\downloads\sf2-rec` へ移して stage
+  1. 録画：ゲームのタブで rec.js・rec2p.js を入れ（窓を 4 つ並べて同時に撮れる：別の窓にしないと見えないゲームは止まる。4 つのときは `REC_EVERY=2`）、オプションで「タイムせいげん なし」、選ぶ画面（青）で `RECLOOP.run(PLAN, 0)`（PLAN の 1 つ＝[1P キャラ, 2P キャラ, 面]・1 試合 3 分ほど・40 秒撮る）。tar はカオルのダウンロードに落ちる → `devkit\downloads\sf2-rec` へ移して stage
   2. 正解：作業場で `vision/ingest.sh vNN`（tar を開いて `vision/selflabel.py` で正解。目の答えは `det_<目>.json` にとっておくので 2 回目からは数秒）。新しい面は **`vision/labsheet.py` の見本 12 枚を必ず目で見る**（観客・背景の人に枠が付いていないか）
   3. 材料：`python vision/mkds.py <作業場> <出力>` → ds.zip（rec2・rec3 は入れない）。24 MB ずつに分け、`/mnt/user-data/outputs/` から device_commit_files で `devkit\downloads\modal\<回>` に置き、PC でつなぐ（MD5 を両方で比べる） → `python -m modal volume put hands-data ds.zip /ds.zip --force`。続きから学ぶ前の目の .pt も同じ置き場へ
   4. 学習：`tools/research/vision/modal/train_modal.py` を同じフォルダに置き、`python -m modal run train_modal.py --epochs 40 --base actor4.pt --out actor5`（Start-Process で裏で動かし train.log を見る）。順番待ちなし・材料 7300 枚で 40 回 15 分ほど。終わると actor5.onnx・actor5.pt・actor5.csv ができる。**Modal は終われば自分で止まる**
