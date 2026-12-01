@@ -18,6 +18,8 @@
   3. 期限を待たずに My Apps の Refresh All（06:30）→ WDA・LiveContainer とも「Using existing App ID → 新しいプロファイル → misagent_install succeeded」。エラー 1408 は 0 件。画面は両方 7 DAYS
   4. ショートカット DevKitRefresh（オートメーションと同じ）でも同じく両方成功（06:31）。そのあとも WDA は動いた
 - 残り：ロック中・LocalDevVPN が切れているときにオートメーションが動くかは、まだ確かめていない（次の火曜 21:00 の記録で見る）
+- PC から外して試した（06:33〜06:35。カオルの手で）：USB が切れたのは 06:33:52（道具の server.log）。そのあと Wi-Fi ありで WDA だけ・LiveContainer だけ・Refresh All の 3 回とも misagent_install succeeded、エラー 1408 は 0 件。**PC は要らない**。前に「外すと LiveContainer も更新できない」と見えたのは、WDA のエラーに巻き込まれていたため
+- Wi-Fi を切って 5G だけにすると（06:34:18 に SideStore の見ているネットの口が 3 → 2）、「Operation Failed: You do not appear to be connected to Wi-Fi, Bridge or a Wired network connection!」で止まる（記録には更新の始まりも出ない）。SideStore は iPhone 自身にプロファイルを入れるとき、Wi-Fi などの口を通して自分の iPhone に話しかけるので、モバイル回線だけでは更新できない
 
 ## 2026-11-30 夜：学習を速くする置き場（Kaggle）を決めた
 

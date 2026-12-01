@@ -269,6 +269,7 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - **本番ビルドでも DEBUG が有効**で、署名の準備のときに PlugIns の中の「.xctest」を含む名前のものを黙って消す（2026-11-24 の LOG）。テスト部品を含むアプリは名前から `.xctest` を外す（`tools/wda-sidestore/make_ss_ipa.py`）
 - **PlugIns に「.appex」でないものを入れない**：入れるときは PlugIns の中の束を全部「拡張」として表に書くが、更新（Refresh）は .appex だけを数えて表と比べ、合わないとエラー 1408「App Extensions in DB and Disk are matching: false」で断る。同じ Refresh All の中のほかのアプリ（LiveContainer も）まで同じエラーで失敗する（LOG 2026-12-02）。WebDriverAgent はテスト本体を PlugIns の外に出した形で入れる
 - 更新は「新しいプロファイルを入れる」だけ（アプリは入れ直さない）。期限の前でもいつでも 7 日に戻せる（App ID の期限は関係ない。2026-11-25 の「期限前の Refresh は何もしない」は間違いだった）
+- 更新に PC は要らない。要るのは LocalDevVPN のオンと **Wi-Fi**（モバイル回線だけだと「not connected to Wi-Fi, Bridge or a Wired network」で止まる。LOG 2026-12-02）
 - 更新がうまくいかないときは、まず記録（ConsoleLogs）の `AppManager.log(): error` と `Failed to Refresh` の行を見る（アカウントの行は除いて絞る）
 - LocalDevVPN の Tunnel IP は `10.7.0.0`（SideStore は Tunnel IP + 1 に話しかける）。SideStore の Health Check がすべて緑なら OK
 - Anisette サーバーは「SideStore (New)」
