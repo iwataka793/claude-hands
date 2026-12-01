@@ -22,6 +22,7 @@
   - オートメーションの再生から → 更新できた
 - 初めのうちに出た許可の窓：「DevKitRefresh6 がテキストを出力」→ 常に許可、「DevKitRefresh が別のショートカットを実行」→ 許可。そのあとはもう出ない。iOS が DevKitRefresh6 の最後に「停止して保存済みのファイルを出力」を足していた（害はないので残した）
 - PC から iCloud Drive のファイルを書き換えても、iPhone 側はファイルのアプリで開くまで古い中身のことがある（試しのときの注意）
+- 片付け（カオル「いらないものはすててよし」）：PC に取った SideStore の記録の写し（devkit\iphone-mcp\files の ss1202・sslogs-1202）と、installers の古い WDA（PlugIns の形）・古い iPhone の道具（mcp-25）を取り置きへ。installers に wda-6 の ss.ipa と mcp-39 を置いた
 - 残り：画面ロック中の本番の 21:00 で動くか（次に 6 日たつ 12/8 21:00 の SideStore の記録とファイルの日付で見る）
 
 ## 2026-12-02 朝：WebDriverAgent が SideStore で一度も更新できていなかった本当の理由と、作り直し
