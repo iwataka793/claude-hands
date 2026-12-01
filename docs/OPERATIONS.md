@@ -282,6 +282,22 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - 原因が分からないときは、わざと同じ失敗を起こして形を比べる（例：無い名前を指定して同じエラーになるか）
 - 実際に動いている版のソースを見る（SideStore は LiveContainer 版、AltSign + ldid。upstream とは別物）
 
+### 7-1. 目の学び直し（Kaggle の GPU。2026-12-01〜）
+
+- アカウント：カオル（ユーザー名 iwataka793・Google で登録・電話の確認済み）。GPU は週 30 時間ほど（T4×2。P100 は引退）
+- 鍵：`%USERPROFILE%\.kaggle\access_token`（新しい API トークン。kaggle 2.2.5 が読む）。置くのはカオル：PowerShell で `Read-Host -AsSecureString` に鍵を貼る形（**コマンドを先に動かしてから鍵をコピーして貼る**。先に鍵をコピーするとコマンドのコピーで上書きされる）。Claude は中身を見ない
+- PC の kaggle コマンド：`python -m kaggle …`（`PYTHONIOENCODING=utf-8`。`cmd /c` は許可が要るので使わない）
+- 自分だけのデータ（private。公開しない・公開 repo に入れない）：
+  - `iwataka793/sf2-rec`：記録（`devkit\downloads\sf2-rec\sf2-recN.tar`）。Kaggle は tar を中で開いて `sf2-recN/f00000.png…` のフォルダにする
+  - `iwataka793/hands-train`：正解 `labels.json`・作り物の場面 `synth.zip`（中で開かれ synth/synth/…）・始めの重み `actor2.pt`
+  - 足すとき：フォルダにファイルを置いて `python -m kaggle datasets version -p <フォルダ> -m "<何を足したか>"`（全部上げ直し。1 秒 40 MB ほど）
+- 台本：`tools/research/vision/kaggle/train.py`・`kernel-metadata.json`（ノートブック `iwataka793/hands-eye-train`・GPU・ネットあり）。`python -m kaggle kernels push -p <フォルダ> --no-run` で保存だけする
+- **動かすのは編集画面から**：`https://www.kaggle.com/code/iwataka793/hands-eye-train/edit` を **カオルの Chrome**（profile=kaoru）で開き「Run All」。裏で動かす列（push で走らせる・Save Version）は GPU のとき何時間も順番待ちのままになる（2026-12-01。掲示板にも同じ報告）
+  - コンソールの Enter は道具の決まりで Claude は押せない（押すのはカオル）
+  - 終わったら出力の一覧（/kaggle/working）の「Download」で best.onnx・result.json をカオルのダウンロードに落とし、`devkit\downloads\kaggle-out` へ移す（best.pt は落ちてこないことがある）
+  - **使い終わったら「⋮ → Stop session」で止める**（開いている間は GPU の時間が減る）
+- 正解の付け方：`vision/bridge.py`（合ったコマの間を色の目で埋める）・`vision/selflabel.py`（新しい目の確かな枠 2 つのコマ＋前後から見積もった所の弱い枠で 1 人足すコマ）。足したら見本を目で見る
+
 ---
 
 ## 8. 未検証・これから

@@ -34,13 +34,15 @@ def untar(rec, keys):
             if os.path.basename(m.name) in want: m.name = os.path.basename(m.name); tf.extract(m, out)
     return out
 n_sf2 = {'train': 0, 'val': 0}
-for rec in ('rec5', 'rec6', 'rec7', 'rec8', 'rec9'):
+HARD = {(r, k) for r, k in L.get('hard', [])}
+for rec in sorted(k for k in L if k.startswith('rec')):
     lab = L[rec]; out = untar(rec, lab.keys())
     for k, r in lab.items():
         p = os.path.join(out, f'f{int(k):05d}.png')
         if not os.path.exists(p): continue
         s = 'val' if random.random() < 0.1 else 'train'; n_sf2[s] += 1
         put(p, [r[nm] for nm in ('me', 'opponent') if nm in r], s, f'sf2-{rec}_{k}')
+        if (rec, k) in HARD and s == 'train': put(p, [r[nm] for nm in ('me', 'opponent') if nm in r], s, f'sf2-{rec}_{k}_b'); n_sf2['hard2'] = n_sf2.get('hard2', 0) + 1  # むずかしいコマは 2 回見せる
 try: syn = find('synth')
 except FileNotFoundError:
     import zipfile; zipfile.ZipFile(find('synth.zip')).extractall(T); syn = os.path.join(T, 'synth')
@@ -75,10 +77,10 @@ before = recall(find('actor2.pt')); print('前の目（actor2）', before, flush
 EP = int(os.environ.get('EPOCHS', '40'))
 t0 = time.time()
 m = YOLO(find('actor2.pt'))
-m.train(data=f'{D}/data.yaml', epochs=EP, imgsz=416, batch=32, device=0, workers=4, project=W, name='actor3', exist_ok=True,
+m.train(data=f'{D}/data.yaml', epochs=EP, imgsz=416, batch=32, device=0, workers=4, project=W, name='actor4', exist_ok=True,
         hsv_h=0.3, hsv_s=0.7, hsv_v=0.5, mosaic=1.0, fliplr=0.5, degrees=5, scale=0.4, patience=15, verbose=False, plots=False)
 mins = round((time.time() - t0) / 60, 1)
-best = f'{W}/actor3/weights/best.pt'; after = recall(best); print('新しい目（actor3）', after, flush=True)
+best = f'{W}/actor4/weights/best.pt'; after = recall(best); print('新しい目（actor4）', after, flush=True)
 YOLO(best).export(format='onnx', imgsz=416, opset=17, simplify=True)
 json.dump({'before': before, 'after': after, 'train_min': mins, 'epochs': EP, 'sf2': n_sf2}, open(f'{W}/result.json', 'w'), ensure_ascii=False)
-print('学習', mins, '分・できた', os.listdir(f'{W}/actor3/weights'), flush=True)
+print('学習', mins, '分・できた', os.listdir(f'{W}/actor4/weights'), flush=True)
