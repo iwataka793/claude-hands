@@ -50,7 +50,10 @@
       dets.forEach((q, j) => { if (still[j] >= o.stillN && !E2.zones.some(z => iou(z.b, q) > 0.7)) E2.zones.push({ b: q, tag: tags[j], seen: f }); });
       const inZone = j => E2.zones.some(z => { const hit = iou(z.b, dets[j]) > 0.7 && tdist(z.tag, tags[j]) < o.zoneTag; if (hit) z.seen = f; return hit; });
       E2.dets.kept = dets; if (o.stillN && dets.length && dets.some((q, j) => still[j] < o.stillN && !inZone(j))) { const keep = dets.map((q, j) => still[j] < o.stillN && !inZone(j)); E2.statues = dets.filter((q, j) => !keep[j]); dets = dets.filter((q, j) => keep[j]); tags = tags.filter((t, j) => keep[j]); E2.dets.kept = dets; } else E2.statues = [];
-      const tr = E2.tr; if (!Object.keys(tr).length) return E2.auto(f, dets, tags);
+      // ラウンドの始め（o.autoOk が偽→真になったとき。ストII は体力の帯が 2 本とも満タンになったとき）は、名前を付け直す（相手が替わる・位置が戻る）
+      const ok = o.autoOk ? !!o.autoOk(E2) : false; if (ok && !E2.prevOk) E2.needAuto = true; E2.prevOk = ok;
+      if (E2.needAuto && ok && E2.auto(f, dets, tags)) { E2.needAuto = false; return; }
+      const tr = E2.tr; if (!Object.keys(tr).length) { E2.auto(f, dets, tags); return; }
       const gap = E2.lastFeed === null ? 1 : Math.max(1, f - E2.lastFeed); E2.lastFeed = f;
       for (const n in tr) { const s = tr[n], b = est(s, f); s.b = b; s.f = f; } // 前の動きで f コマ目までのばす
       if (!dets.length) { for (const n in tr) { const s = tr[n]; s.conf *= 0.7; s.v = [s.v[0] * 0.8, s.v[1] * 0.8]; } return; }
@@ -83,9 +86,9 @@
     }
     // 名前の付け方（説明が無いとき）：背の高い枠がちょうど 2 つのコマで、左＝自分・右＝相手（ストII はラウンドの始めに 1P が左）。o.autoOk(E2) で場面を絞れる
     E2.auto = (f, dets, tags) => {
-      if (o.noAuto) return; const big = dets.map((d, j) => [d, j]).filter(([d]) => d[3] >= o.autoMin);
-      if (big.length !== 2 || (o.autoOk && !o.autoOk(E2))) return; big.sort((a, b) => a[0][0] - b[0][0]);
-      start(f, [['me', big[0][0], tags[big[0][1]]], ['opponent', big[1][0], tags[big[1][1]]]]);
+      if (o.noAuto) return false; const big = dets.map((d, j) => [d, j]).filter(([d]) => d[3] >= o.autoMin);
+      if (big.length !== 2 || (o.autoOk && !o.autoOk(E2)) || iou(big[0][0], big[1][0]) > 0.05) return false; big.sort((a, b) => a[0][0] - b[0][0]);
+      start(f, [['me', big[0][0], tags[big[0][1]]], ['opponent', big[1][0], tags[big[1][1]]]]); E2.autoF = f; return true;
     };
     E2.step = img => {
       E2.f++; E2.img = img; const m = E.step(img);
