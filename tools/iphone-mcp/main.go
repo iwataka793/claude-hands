@@ -75,21 +75,35 @@ func main() {
 	}
 	// 見張り：スイッチがオフになった／しばらく使われていない → 全部切る
 	go func() {
+		restoreFails := 0
 		for range time.Tick(15 * time.Second) {
 			a.phone.StopWDAIfIdle(time.Duration(wdaIdleMin) * time.Minute)
 			expired := a.sw.IdleExpired()
 			mode := a.sw.Current()
 			pending := false
+			if mode == ModeOperate {
+				restoreFails = 0
+			}
 			if mode != ModeOperate {
 				resetAutoLockCheck()
 				// 道具が「なし」にした自動ロックを元に戻す（autolock.go）。ロック中なら、外れるまでつないだまま 15 秒ごとに試す
-				if _, ok := a.alLoad(); ok && a.phone.Connected() {
+				if _, ok := a.alLoad(); ok && a.phone.Connected() && restoreFails < 3 {
 					ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 					done, why := a.restoreAutoLock(ctx)
 					cancel()
-					if !done {
-						pending = true
-						slog.Info("autolock: restore pending", "why", why)
+					switch {
+					case done:
+						restoreFails = 0
+					case why == "ロック中":
+						pending = true // 外れたら戻す（ロック中を確かめるのは軽い）
+					default:
+						// 画面の操作でうまくいかないときは、カオルの iPhone を 15 秒ごとに設定へ飛ばし続けないよう 3 回まで
+						restoreFails++
+						pending = restoreFails < 3
+						slog.Warn("autolock: restore failed", "why", why, "fails", restoreFails)
+						if !pending {
+							appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを元に戻せなかった（設定で戻してください）", OK: false, Res: oneLine(why, 200)})
+						}
 					}
 				}
 			}

@@ -153,11 +153,19 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 - `iphone_button` unlock：外れない（パスコード・顔認証の端末）。ロックがかかっていれば「外すのはカオル」と返す
 - ロック中は画面が真っ黒に写り、`iphone_button` home は「ロックが外れていない」と断られる
 - 外す試しを続けると顔認証が止まる。くり返さない
+- **ロック待ち（mcp-40〜）**：画面を使う手（iphone_do・iphone_app・画面を撮る・部品を読むなど WDA を使うもの）の前に、道具がロックを見る。かかっていれば PC の LIVE の窓に赤で「iPhone がロック中（カオルが外すのを待っています）」を出し、45 秒まで外れるのを待つ。外れたらそのまま続ける（「iPhone のロックが外れた（続けます）」）
+- **45 秒で外れなかったら（返事に「iPhone がロックされています」）Claude がやること**：
+  1. `PushNotification` で「iPhone のロックを外してください（○○の途中）」とカオルに知らせ、`SendUserMessage` でも同じことを書く（カオルが画面を見ていなくても気づけるように）
+  2. 待つ間は、画面を使わない作業（コード・ログ・ファイル・ビルド）を進める
+  3. `iphone_wait` の `unlock: true`（既定 120 秒・最大 300 秒）で外れるのを待ち、外れたら止まったところから続ける。外れなければ、ほかの作業のあとでもう一度
+- ロック・解除はログでもすぐ分かる：`ScreenLockChange: Screen lock state changed - unlocked: (yes|no)`・`Keybag state changed from \w+ to (Locked|Unlocked)`（2026-12-02。ロックは押した直後、keybag の Locked はその 10 秒後）
 
 ### 処理中にロックさせない
 
-- カオルに頼まれて長い処理をするときは、iPhone は設定の「自動ロック」を「なし」に（設定 → 検索「自動ロック」→ 1 つ目）、PC は pc_powershell で `SetThreadExecutionState`（ES_CONTINUOUS・ES_SYSTEM_REQUIRED・ES_DISPLAY_REQUIRED）。PC の常駐役の PowerShell は開きっぱなしなので、戻すまで効く
-- 終わったら必ず元に戻す。iPhone の自動ロックの元の値は 4 分（2026-11-25）。PC は ES_CONTINUOUS だけを渡して戻す
+- **iPhone は道具が自動でやる（mcp-40〜）**：スイッチが「操作も可」で画面を動かす手（iphone_do の操作・iphone_app）を最初に使うとき、道具が設定の「自動ロック」を「なし」にし、元の値を `devkit\iphone-mcp\autolock.json` に控える（そのあと前に出ていたアプリに戻す。10 秒ほど）。スイッチが「操作も可」でなくなったら（カオルが切った・30 分使わずに自動でオフ・見るだけ）、元の値に戻して控えを消す。戻すときにロック中なら、つないだまま 15 秒ごとに見て、カオルが外したときに戻す（外した直後に設定の画面が一瞬出る）。Claude デスクトップを閉じるときも戻す。画面の操作で 3 回うまくいかなかったらあきらめて LIVE に「戻せなかった」と出す（カオルが設定で戻す）
+- 今の様子は `iphone_status` の「自動ロック」。はじめから「なし」だったときは道具は触らない（戻しもしない）。止めたいときは環境 `IPHONE_MCP_KEEP_AWAKE=off`
+- 設定の場所（iOS 27.2.1）：設定 → 検索欄に「自動ロック」→「自動ロック、画面表示と明るさ」→ 30秒〜5分・なし。今の値は「checkmark」の部品と同じ高さの行。元の値は 4 分（2026-11-25・2026-12-02）
+- PC は今までどおり、長い処理のときに pc_powershell で `SetThreadExecutionState`（ES_CONTINUOUS・ES_SYSTEM_REQUIRED・ES_DISPLAY_REQUIRED）。終わったら ES_CONTINUOUS だけを渡して戻す
 
 ### 仮の位置
 
