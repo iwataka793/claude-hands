@@ -114,7 +114,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | 文字が出るまで待つ | `iphone_wait` |
 | ポップアップ | `iphone_alert` read で文とボタンを見てから、accept / dismiss（`button` で文字を選ぶ） |
 | ショートカットを動かす | `iphone_app` action=url、url=`shortcuts://run-shortcut?name=名前`（名前は英数字にしておくと楽）。ショートカットのアプリが前に出て動く |
-| SideStore の入れ直し（7 日ごと） | すぐ更新するなら上のやり方で `DevKitRefresh`（LiveContainer の「Refresh All Apps」だけ）。自動の 6 日ごとは `DevKitRefresh6`（毎日 21:00 のオートメーション。中身は LOG 2026-12-02 朝 2） |
+| SideStore の入れ直し（7 日ごと） | すぐ更新するなら LiveContainer の中の SideStore で Refresh All（前のショートカット `DevKitRefresh` は 12/2 に無くなっていた）。自動の 6 日ごとは `DevKitRefresh6`（先頭に「21:00 に・毎日」を付けたオートメーション。中身は LOG 2026-12-02 朝 2・昼）。iOS 27 ではオートメーションはショートカットの先頭の時刻なので、ショートカットを消すとオートメーションも消える |
 | 例：マップで目的地へ案内 | app activate「マップ」→ type field「Apple マップ」に目的地・enter → 経路のボタン（「○分」）→ 緑の「出発」を座標で押す |
 
 ### バックアップ（7 番。mcp-26〜。決めたこと：ASK-DESIGN.md「5. iPhone」の「バックアップ」）
