@@ -81,11 +81,11 @@ func (a *app) keepAwake(ctx context.Context) error {
 	if !alTried.IsZero() && time.Since(alTried) < 5*time.Minute {
 		return nil
 	}
-	if err := a.phone.Ensure(ctx); err != nil {
+	if err := a.phone.ensureAwake(ctx, lockWaitMax); err != nil {
+		if isLockErr(err) {
+			return err
+		}
 		return nil // つながらないなら、あとの手が同じエラーを返す
-	}
-	if err := a.phone.waitUnlocked(ctx, lockWaitMax); err != nil {
-		return err
 	}
 	alTried = time.Now()
 	prev, err := a.setAutoLock(ctx, "なし")

@@ -205,7 +205,9 @@ type logsIn struct {
 
 type screenshotIn struct {
 	whyArg
-	Full bool `json:"full,omitempty" jsonschema:"true なら縮めない元の大きさ（既定は 1/3 に縮めた JPEG）"`
+	Full    bool    `json:"full,omitempty" jsonschema:"true なら縮めない元の大きさ（既定は 1/3 に縮めた JPEG）"`
+	Seconds float64 `json:"seconds,omitempty" jsonschema:"動きを撮る秒数（0.5〜10）。指定すると WDA の動画（1 秒に 10 枚）を読み、時間で均等に選んだ frames 枚を左上から右へ並べた 1 枚の絵で返す（アニメーション・すぐ消える表示を見る）"`
+	Frames  int     `json:"frames,omitempty" jsonschema:"seconds のとき並べる枚数（既定 8・最大 16）"`
 }
 
 type elementsIn struct {
@@ -412,6 +414,9 @@ func (a *app) register(s *mcp.Server) {
 			if r := a.gate(ModeView); r != nil {
 				return r, nil, nil
 			}
+			if in.Seconds > 0 {
+				return a.motion(ctx, in.Seconds, in.Frames), nil, nil
+			}
 			png, err := a.shotPNG(ctx)
 			if err != nil {
 				return fail("%v", err), nil, nil
@@ -462,10 +467,7 @@ func (a *app) register(s *mcp.Server) {
 				if in.Seconds > 120 { // PC とクラウドのやりとりは 140 秒ほどで切れる（2026-12-02 に 300 秒で切れた）
 					in.Seconds = 120
 				}
-				if err := a.phone.Ensure(ctx); err != nil {
-					return fail("%v", err), nil, nil
-				}
-				if err := a.phone.waitUnlocked(ctx, time.Duration(in.Seconds*float64(time.Second))); err != nil {
+				if err := a.phone.ensureAwake(ctx, time.Duration(in.Seconds*float64(time.Second))); err != nil {
 					return fail("%v", err), nil, nil
 				}
 				return text(fmt.Sprintf("ロックは外れている（%.0f 秒待った）。続けられます", time.Since(start).Seconds())), nil, nil

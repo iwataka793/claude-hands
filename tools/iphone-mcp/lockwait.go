@@ -13,6 +13,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -22,6 +23,59 @@ var (
 	lockWaitMax   = 45 * time.Second // 道具の 1 回の呼び出しの中で待つ長さ（長く待つときは iphone_wait の unlock）
 	lockCheckSkip = 2 * time.Second  // この間に「外れている」と確かめていれば、もう一度は見ない（WDA を呼ぶたびに見ないため）
 )
+
+// wifiAsleepFor：最後に Wi-Fi でつながってからこの間に見えなくなったら、「画面が消えている（ロック中）」として待つ
+const wifiAsleepFor = 6 * time.Hour
+
+// errWifiAsleep：ケーブルなし（Wi-Fi）でつないでいた iPhone が一覧に見えない。
+// 画面が消えると一覧から消え、トンネルも切れる（2026-12-04 10:34 に確かめた。画面をつけると戻る）
+var errWifiAsleep = errors.New("Wi-Fi でつないでいた iPhone が見えません（画面が消えている＝ロック中と思われる）")
+
+// lockErr：ロックが外れなかった（待ちきった）。つながらないエラーと分ける
+type lockErr struct{ msg string }
+
+func (e lockErr) Error() string { return e.msg }
+
+func isLockErr(err error) bool {
+	var l lockErr
+	return errors.As(err, &l)
+}
+
+// ensureAwake：つないで（Ensure）、ロックがかかっていれば max まで外れるのを待つ。
+// Wi-Fi でつないでいて画面が消えている（一覧に見えない）ときも、ロック中と同じく画面がつくまで待つ。
+func (p *Phone) ensureAwake(ctx context.Context, max time.Duration) error {
+	start := time.Now()
+	told := false
+	for {
+		err := p.Ensure(ctx)
+		if err == nil {
+			if told {
+				appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の画面がついた（Wi-Fi でつなぎ直して続けます）", OK: true, Ms: time.Since(start).Milliseconds()})
+			}
+			left := max - time.Since(start)
+			if left < 5*time.Second {
+				left = 5 * time.Second
+			}
+			return p.waitUnlocked(ctx, left)
+		}
+		if !errors.Is(err, errWifiAsleep) {
+			return err
+		}
+		if !told {
+			told = true
+			slog.Info("wifi: device not visible, waiting for screen on", "max", max.String())
+			appendTimeline(tlEntry{T: start, Hand: "iphone", Tool: "iPhone の画面が消えている（Wi-Fi・ロック中。カオルが外すのを待っています）", OK: false})
+		}
+		if time.Since(start) >= max {
+			return lockErr{lockedMsg(time.Since(start)) + "（ケーブルなしの Wi-Fi でつないでいるので、画面が消えている間は iPhone が見えない。USB でつなぐと画面が消えていてもつながる）"}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
 
 func lockedMsg(waited time.Duration) string {
 	return fmt.Sprintf("iPhone がロックされています（%.0f 秒待っても外れません）。外すのはカオル（Face ID かパスコード）。"+
@@ -61,7 +115,7 @@ func (p *Phone) waitUnlocked(ctx context.Context, max time.Duration) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%s", lockedMsg(time.Since(start)))
+	return lockErr{lockedMsg(time.Since(start))}
 }
 
 func (p *Phone) markUnlocked() {

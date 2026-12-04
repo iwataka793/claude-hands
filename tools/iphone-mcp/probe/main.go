@@ -33,6 +33,7 @@ import (
 	"github.com/danielpaulus/go-ios/ios/instruments"
 	"github.com/danielpaulus/go-ios/ios/testmanagerd"
 	"github.com/danielpaulus/go-ios/ios/tunnel"
+	"github.com/iwataka793/claude-hands/tools/iphone-mcp/mjpeg"
 )
 
 var t0 = time.Now()
@@ -319,49 +320,31 @@ func probeWDA(dev, rd ios.DeviceEntry, test string, mjSec, fps, scale, quality i
 	}})
 	say("MJPEG の設定（%d 枚/秒・%d%%・画質 %d）：%v", fps, scale, quality, errText(err))
 
+	// 道具と同じ読み方（mjpeg パッケージ）で読んで、並べた絵 probe-sheet.jpg も作る
 	c, err := dial(9100)
 	if err != nil {
 		say("MJPEG（9100）につなげない：%v", err)
 	} else {
-		_, _ = c.Write([]byte("GET / HTTP/1.1\r\nHost: wda\r\n\r\n"))
-		_ = c.SetReadDeadline(time.Now().Add(time.Duration(mjSec+5) * time.Second))
-		r := bufio.NewReaderSize(c, 1<<20)
-		frames, bytesN := 0, 0
-		var first time.Time
-		end := time.Now().Add(time.Duration(mjSec) * time.Second)
-		buf := make([]byte, 64*1024)
-		var acc []byte
-		for time.Now().Before(end) {
-			n, err := r.Read(buf)
-			if n > 0 {
-				bytesN += n
-				acc = append(acc, buf[:n]...)
-				for {
-					i := bytes.Index(acc, []byte("\xff\xd8"))
-					if i < 0 {
-						if len(acc) > 2 {
-							acc = acc[len(acc)-2:]
-						}
-						break
-					}
-					if first.IsZero() {
-						first = time.Now()
-					}
-					frames++
-					acc = acc[i+2:]
-				}
-			}
-			if err != nil {
-				say("MJPEG を読む途中で：%v", err)
-				break
-			}
-		}
+		_, _ = c.Write([]byte("GET / HTTP/1.0\r\nHost: wda\r\n\r\n"))
+		_ = c.SetDeadline(time.Now().Add(time.Duration(mjSec+10) * time.Second))
+		fs, err := mjpeg.Read(context.Background(), bufio.NewReaderSize(c, 1<<20), time.Duration(mjSec)*time.Second)
 		c.Close()
-		sec := time.Since(first).Seconds()
-		if frames > 1 && sec > 0 {
-			say("MJPEG：%d 枚・%.1f 秒・%.1f 枚/秒・%d KB/秒", frames, sec, float64(frames-1)/sec, int(float64(bytesN)/sec/1024))
+		total := 0
+		for _, f := range fs {
+			total += len(f.JPG)
+		}
+		if len(fs) > 1 {
+			sec := (fs[len(fs)-1].At - fs[0].At).Seconds()
+			say("MJPEG：%d 枚・%.1f 秒・%.1f 枚/秒・1 枚 %d KB（%v）", len(fs), sec, float64(len(fs)-1)/sec, total/len(fs)/1024, errText(err))
+			sheet, w, h, err := mjpeg.Sheet(mjpeg.Pick(fs, 8), 4, 2)
+			if err == nil {
+				_ = os.WriteFile("probe-sheet.jpg", sheet, 0o644)
+				say("並べた絵：%dx%d・%d KB", w, h, len(sheet)/1024)
+			} else {
+				say("並べた絵を作れない：%v", err)
+			}
 		} else {
-			say("MJPEG：%d 枚（%d バイト）", frames, bytesN)
+			say("MJPEG：%d 枚（%v）", len(fs), errText(err))
 		}
 	}
 
