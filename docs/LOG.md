@@ -15,7 +15,7 @@
   - pymobiledevice3 は Wi-Fi でも同じ CoreDeviceProxy で root なしのトンネルを張れた（動いているもの 5 秒・画面 5 秒）→ go-ios の `ConnectUserSpaceTunnelLockdown` を TunnelManager を通さずに呼ぶと **go-ios でも張れた**（probe-51：トンネル 0.6 秒・画面 1.0 秒・WDA の起動 3.1 秒・WDA の画面 0.65 秒）
   - **画面が消えると切れる**：画面が消えている間は一覧に見えたり見えなかったり（100 秒で 2 回）、そのうち全く見えなくなる。画面をつけていれば見え続ける。トンネルを張ったまま画面を消すと、その場で一覧から消え、画面も撮れなくなった（10:34）
 - **画面の動き**：WDA の MJPEG（9100 番）をトンネルの中で読んだ。Wi-Fi・30 枚/秒・大きさ 50% の設定で **29.2 枚/秒**（5 MB/秒）。USB・10 枚/秒・33% で 9.6 枚/秒（1 枚 92 KB）。WDA は USE_IP（トンネルの住所）で 8100 も 9100 もトンネルの口だけで待ち、PC から iPhone の Wi-Fi の住所へつなぐと 8100・9100 とも届かなかった（よい）。go-ios の `screenshot --stream` は 6 枚/秒で 0.0.0.0 で開くので使わない
-- 道具に入れたもの（次の版）：
+- 道具に入れたもの（mcp-55）：
   - USB が無ければ Wi-Fi でつなぐ（USB を先に）。Wi-Fi で画面が消えて見えないときは、ロック中と同じに 45 秒まで待つ（LIVE に赤）。Wi-Fi の間に USB がさされたら USB でつなぎ直す。`iphone_status` に「つなぎ方」
   - `iphone_screenshot` seconds：動きを 8 枚（frames）並べた 1 枚の絵（probe で 784x840・123 KB を見て確かめた）。WDA がトンネルの口だけで待っているときだけ
   - `iphone_backup` local（PC にバックアップを取り始める）・local_status・local_shortcuts・local_files・local_cat。bkread.py は道具に埋め込んだ

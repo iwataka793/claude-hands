@@ -35,7 +35,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 1. この会話で道具が見えるか：道具の一覧に `iphone_status` があるか。無ければ、この会話が PC の Claude デスクトップとつながっていない（カオルがスマホのアプリだけで話しているときなど）。カオルに「PC の Claude デスクトップでこの会話を開いてほしい」と頼む
 2. `iphone_status` を呼ぶ（iPhone にはつながない・スイッチがオフでも使える）。見るところ：`スイッチ`、`つながっている`、`WebDriverAgent`、`版`
 3. スイッチがオフなら、カオルにオンにしてもらう
-4. ほかの道具を初めて呼んだとき、USB でつなぐ（1 秒かからない）。USB が無ければ Wi-Fi でつなぐ（下の「ケーブルなし（Wi-Fi）」。MCPVER〜）。部品を使う操作（押す・打つ・部品の一覧など）が要るときだけ WDA を起動する（数秒〜10 秒）。画面を撮る・アプリの起動と終了・中の様子・ファイルは WDA なしで動く
+4. ほかの道具を初めて呼んだとき、USB でつなぐ（1 秒かからない）。USB が無ければ Wi-Fi でつなぐ（下の「ケーブルなし（Wi-Fi）」。mcp-55〜）。部品を使う操作（押す・打つ・部品の一覧など）が要るときだけ WDA を起動する（数秒〜10 秒）。画面を撮る・アプリの起動と終了・中の様子・ファイルは WDA なしで動く
    - WDA の守り（mcp-20 から）：WDA は使い終わったら止める（WDA 自身の `/wda/shutdown` を呼んでから切る。切るだけでは iPhone の中で動き続け、Wi-Fi から 8100 番に届いた。2026-11-27）。動いている間は Wi-Fi の口でも待つ（合言葉なし）。`USE_IP=127.0.0.1`（環境 `IPHONE_MCP_WDA_IP`）で iPhone の中だけで待たせると、USB の経路からも届かなくなったので、既定では使わない
    - WDA は 5 分使わなければ止める（スイッチが入っていても。`IPHONE_MCP_WDA_IDLE_MINUTES`）。次に要るときにまた起動する（数秒）
 5. Claude デスクトップは、道具ごとに初回だけ「許可」を聞いてくることがある。カオルが「常に許可」を選べば次から出ない（Claude からは変えられない）
@@ -48,7 +48,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | --- | --- |
 | 前に出ているアプリ（名前と bundle id） | 操作の道具の返事の「前のアプリ」、`iphone_app` action=state |
 | 画面の見た目 | `iphone_screenshot` |
-| 画面の動き（アニメーション・読み込み中・すぐ消える表示） | `iphone_screenshot` seconds（何枚かを 1 枚に並べる。MCPVER〜） |
+| 画面の動き（アニメーション・読み込み中・すぐ消える表示） | `iphone_screenshot` seconds（何枚かを 1 枚に並べる。mcp-55〜） |
 | ショートカットの中身・引き金・動いた記録、Pythonista のファイルなど（画面を使わずに） | `iphone_backup` local_*（PC のバックアップから。下の「PC のバックアップ」） |
 | 画面の部品（種類・文字・作った人が付けた名前・位置・大きさ） | `iphone_elements` |
 | アプリや iOS が出したログ | `iphone_logs` |
@@ -129,7 +129,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 - 作っている間の画面（2026-11-29）：ボタンが「バックアップの作成をキャンセル」・「バックアップを作成中…」・「進行状況 / N%」・「残り時間…」。終わると「最後に作成されたバックアップ: 今日 H:MM」に戻る（この日は約 30 秒）
 - Claude がしないこと：入れるもの（アプリごと）を変える・自動のバックアップやモバイル通信経由を変える・バックアップを消す・容量の買い足し・サインイン（カオル）
 
-### PC のバックアップ（中を読む用。MCPVER〜。2026-12-04 カオルが決めた）
+### PC のバックアップ（中を読む用。mcp-55〜。2026-12-04 カオルが決めた）
 
 - 上の iCloud のバックアップ（守る用）とは別。**画面を使わずに iPhone の中を読むため**に、PC に暗号化なしのバックアップを取って置いておく（`%USERPROFILE%\devkit\iphone-backup`・約 4 GB。カオルが「置いたまま」に決めた。2 回目からは変わった分だけ）。repo・クラウド・チャットには中身を出さない（必要な行だけ読む）
 - 取る：`iphone_backup` action=local（操作も可）。pymobiledevice3（`devkit\pymd3`。入れ方は `scripts/pc/pymd3-setup.ps1`）を別の動きとして始めるだけ。**iPhone に「パスコードを入力」が出るので、Claude は PushNotification と SendUserMessage でカオルに知らせる**（パスコードを入れるのはカオル）。初回は全部で 5 分 37 秒（2026-12-04）。終わったかは action=local_status
@@ -169,7 +169,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
   3. `iphone_wait` の `unlock: true`（既定・最大とも 120 秒。PC とのやりとりが 140 秒ほどで切れるため）で外れるのを待ち、外れたら止まったところから続ける。外れなければ、ほかの作業のあとでもう一度
 - ロック・解除はログでもすぐ分かる：`ScreenLockChange: Screen lock state changed - unlocked: (yes|no)`・`Keybag state changed from \w+ to (Locked|Unlocked)`（2026-12-02。ロックは押した直後、keybag の Locked はその 10 秒後）
 
-### ケーブルなし（Wi-Fi。MCPVER〜）
+### ケーブルなし（Wi-Fi。mcp-55〜）
 
 - USB の iPhone が無ければ、Wi-Fi（PC と同じ家の Wi-Fi。iTunes の Wi-Fi 同期の口）でつなぐ。USB と同じトンネル（CoreDeviceProxy）を張るので、画面・WDA・ログ・中の様子・動きは全部同じに使える（2026-12-04 に確かめた：トンネル 0.5 秒・画面 1 秒・WDA の起動 3 秒・動き 1 秒に 29 枚）。`iphone_status` の「つなぎ方」が Wi-Fi になる
 - go-ios の TunnelManager は Wi-Fi の端末を飛ばす（「張れない」と書いてある）が、iOS 27 では張れた。道具は TunnelManager を通さずに直接張る
@@ -178,7 +178,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 - Wi-Fi でつないでいる間に USB をさすと、USB でつなぎ直す（速い・画面が消えても切れない）
 - WDA はトンネルの口だけで待つので、Wi-Fi でつないでも家のほかの機器から 8100・9100 番には届かない（2026-12-04 に PC から iPhone の Wi-Fi の住所へつないで、届かないことを確かめた）
 
-### 画面の動き（MCPVER〜）
+### 画面の動き（mcp-55〜）
 
 - `iphone_screenshot` seconds（0.5〜10 秒）：WDA の MJPEG（iPhone の中の 9100 番）を読み、時間で均等に選んだ frames 枚（既定 8・最大 16）を左上から右へ 4 列に並べた 1 枚の JPEG で返す。返事の文に、それぞれの枚が何秒目か
 - 読むのは 1 秒に 10 枚・大きさ 33%（並べるときにさらに半分）。WDA は 1 秒に 29 枚まで出せた（Wi-Fi・大きさ 50%）
