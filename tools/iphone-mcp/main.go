@@ -314,10 +314,13 @@ type appIn struct {
 
 type stepsIn struct {
 	whyArg
-	Steps []map[string]any `json:"steps" jsonschema:"上から順に行う手（1 つでもよい）。1 つは {\"do\": 種類, ...引数}：tap{x,y,count,hold} / swipe{from_x,from_y,to_x,to_y,duration} / tap_text{text,index,partial,count,hold} / type{text,field,partial,clear,enter} / button{name} / pinch{scale} / alert{action,button} / wait{text,partial,gone,seconds} / scroll_to{text,partial,direction,max,tap} / app{action,bundle,url} / sleep{seconds}"`
-	Pause float64          `json:"pause,omitempty" jsonschema:"操作と操作のあいだに待つ秒数（既定 0.3）"`
-	Show  string           `json:"show,omitempty" jsonschema:"最後の画面を付けるか：1 手なら changed（既定。変わったときだけ）、2 手以上なら always（既定）／never"`
-	Log   string           `json:"log,omitempty" jsonschema:"始めてから出たログのうち、この正規表現に合う行も返す"`
+	Steps  []map[string]any `json:"steps,omitempty" jsonschema:"上から順に行う手（1 つでもよい。script のときは要らない）。1 つは {\"do\": 種類, ...引数}：tap{x,y,count,hold} / swipe{from_x,from_y,to_x,to_y,duration} / tap_text{text,index,partial,count,hold} / type{text,field,partial,clear,enter} / button{name} / pinch{scale} / alert{action,button} / wait{text,partial,gone,seconds} / scroll_to{text,partial,direction,max,tap} / app{action,bundle,url} / sleep{seconds}"`
+	Pause  float64          `json:"pause,omitempty" jsonschema:"操作と操作のあいだに待つ秒数（既定 0.3）"`
+	Show   string           `json:"show,omitempty" jsonschema:"最後の画面を付けるか：1 手なら changed（既定。変わったときだけ）、2 手以上なら always（既定）／never"`
+	Log    string           `json:"log,omitempty" jsonschema:"始めてから出たログのうち、この正規表現に合う行も返す"`
+	Script string           `json:"script,omitempty" jsonschema:"JavaScript の台本（steps の代わり。1 回の呼び出しで最後まで動かし、文字で返す。画像は失敗したときだけ）。関数：find(q)・first(q)・exists(q)・tap(q|部品|{x,y})・type(文字)・type(q,文字,{clear})・read(q)・wait(q,秒)・gone(q,秒)・sleep(秒)・swipe(x1,y1,x2,y2,秒)・scroll(up|down)・button(home|volumeup|volumedown|hide_keyboard)・launch(bundle)・activate(bundle)・terminate(bundle)・app()・alert()・accept(ボタン)・dismiss(ボタン)・screen()（丸ごと・遅い）・log(…)・return 値。q は文字か {text,partial,type,id,visible}。部品は {id,tap(),label(),value(),type(),rect()}。iOS 27 の設定の行は Button。覚えた関数（lib）も使える"`
+	Save   string           `json:"save,omitempty" jsonschema:"script を覚えた関数のファイルとしてこの名前で置く（動かさない。PC の中だけ）"`
+	Lib    string           `json:"lib,omitempty" jsonschema:"覚えた関数：list で一覧、名前でその中身（見るだけ）"`
 }
 
 type lcInstallIn struct {
@@ -517,6 +520,25 @@ func (a *app) register(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "iphone_do", Description: "iPhone の画面を動かす（押す・文字で押す・なぞる・打つ・ボタン・ピンチ・確認の窓・スクロール・アプリ・待つ）。steps に 1 つ以上の手を上から順に：1 手だけでもよい（例 [{\"do\":\"tap_text\",\"text\":\"実行\"}]）。手の種類：tap{x,y,count,hold}／tap_text{text,index,partial,count,hold}／swipe{from_x,from_y,to_x,to_y,duration}／type{text,field,partial,clear,enter}／button{name：home・volumeup・volumedown・lock・unlock・hide_keyboard・notifications・control_center・back}／pinch{scale,velocity}／alert{action：read・accept・dismiss,button}／scroll_to{text,partial,direction,max,tap}／app{action：activate・launch・terminate・state・url,bundle,url}／wait{text,partial,gone,seconds}／sleep{seconds}。途中で失敗したらそこで止め、何番目で何が起きたかと画面を返す。操作のあと画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。送信・購入・ログインなどの最後の一押し（E）は押さない。操作も可のとき（alert の read・wait・sleep だけなら見るだけでも）"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in stepsIn) (*mcp.CallToolResult, any, error) {
+			if in.Lib != "" || in.Save != "" { // 覚えた関数（scriptrun.go）
+				need := ModeView
+				if in.Save != "" {
+					need = ModeOperate
+				}
+				if r := a.gate(need); r != nil {
+					return r, nil, nil
+				}
+				return a.libAction(in), nil, nil
+			}
+			if strings.TrimSpace(in.Script) != "" { // 台本（scriptrun.go）
+				if r := a.gate(ModeOperate); r != nil {
+					return r, nil, nil
+				}
+				if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+					return fail("%v", err), nil, nil
+				}
+				return a.runScript(ctx, in), nil, nil
+			}
 			need := ModeView
 			for _, st := range in.Steps {
 				if !viewOnlyStep(st) {

@@ -6,6 +6,7 @@
 // 台本で使える関数（引数の q は、文字なら「その文字の部品」、{text, partial, type, id, visible} なら条件）：
 //
 //	find(q) → 部品の配列        first(q) → 部品か null     exists(q) → true/false
+//	（文字で探すときは見えている部品だけ。種類だけのときは見えるかを調べない＝速い。{visible:true} で調べる）
 //	tap(q | 部品 | {x,y})        type(文字) / type(q, 文字, {clear})
 //	read(q) → 文字（value か label）
 //	wait(q, 秒=5) → 部品        gone(q, 秒=5)             sleep(秒)
@@ -214,7 +215,9 @@ func (q query) pred() string {
 	if q.ID != "" {
 		and = append(and, "identifier == '"+predQuote(q.ID)+"'")
 	}
-	if q.Visible == nil || *q.Visible {
+	// 見えるかを調べるのは文字で探すときだけ（種類だけで見えるものを全部探すと、WDA が 1 個ずつ調べて遅い。
+	// 2026-12-05：StaticText 24 個で 8 秒）。visible を書けば、その通りにする
+	if (q.Visible == nil && q.Text != "") || (q.Visible != nil && *q.Visible) {
 		and = append(and, "visible == 1")
 	}
 	return strings.Join(and, " AND ")
@@ -632,4 +635,22 @@ func (n node) walk(f func(node)) {
 	for _, c := range n.Children {
 		c.walk(f)
 	}
+}
+
+// Item は screen() の 1 つ。
+type Item struct {
+	Type  string  `json:"type"`
+	Label string  `json:"label"`
+	Value string  `json:"value"`
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	W     float64 `json:"w"`
+	H     float64 `json:"h"`
+}
+
+// ParseScreen は `return screen()` の値（JSON）を読む。
+func ParseScreen(v string) ([]Item, error) {
+	var items []Item
+	err := json.Unmarshal([]byte(v), &items)
+	return items, err
 }

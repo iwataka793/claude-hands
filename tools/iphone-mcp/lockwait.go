@@ -20,8 +20,10 @@ import (
 )
 
 var (
-	lockWaitMax   = 45 * time.Second // 道具の 1 回の呼び出しの中で待つ長さ（長く待つときは iphone_wait の unlock）
-	lockCheckSkip = 2 * time.Second  // この間に「外れている」と確かめていれば、もう一度は見ない（WDA を呼ぶたびに見ないため）
+	// 道具の 1 回の呼び出しの中で待つ長さ（長く待つときは iphone_wait の unlock）。2026-12-05 に 45 秒 → 5 秒：
+	// 45 秒黙って待つ間はカオルに届く知らせが無く、気づかないまま止まっていた。すぐ返して Claude がプッシュ通知で先に知らせる
+	lockWaitMax   = 5 * time.Second
+	lockCheckSkip = 2 * time.Second // この間に「外れている」と確かめていれば、もう一度は見ない（WDA を呼ぶたびに見ないため）
 )
 
 // wifiAsleepFor：最後に Wi-Fi でつながってからこの間に見えなくなったら、「画面が消えている（ロック中）」として待つ
@@ -78,9 +80,9 @@ func (p *Phone) ensureAwake(ctx context.Context, max time.Duration) error {
 }
 
 func lockedMsg(waited time.Duration) string {
-	return fmt.Sprintf("iPhone がロックされています（%.0f 秒待っても外れません）。外すのはカオル（Face ID かパスコード）。"+
-		"Claude は PushNotification と SendUserMessage でカオルに「iPhone のロックを外して」と知らせ、"+
-		"iphone_wait の unlock で外れるのを待つ（待つ間は画面を使わない作業を進める）", waited.Seconds())
+	return fmt.Sprintf("iPhone がロックされています（%.0f 秒見ても外れません）。外すのはカオル（Face ID かパスコード）。"+
+		"Claude はすぐ PushNotification（何の作業の途中かを書く）と SendUserMessage でカオルに「iPhone のロックを外して」と知らせ、"+
+		"iphone_wait の unlock（seconds 120 まで）で外れるのを待ってから続ける（待つ間は画面を使わない作業を進める）", waited.Seconds())
 }
 
 // waitUnlocked：ロックがかかっていれば max まで外れるのを待つ。外れていれば（見られなければ）すぐ返る。
