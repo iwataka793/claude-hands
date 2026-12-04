@@ -10,6 +10,7 @@
 - 台本の `find({id:…})` は WDA が `identifier` を知らないので 500 になる（文字で探す）。道具の直し候補
 - ホーム画面のアイコンは、カオルが「アプリクリップ（構成プロファイル）」を選んだ。プロファイルのインストールはカオル
 - iPhone の組み立ては arm64 の Mac が混んでいたので Intel の Mac に。2 回目は 3 分で通った
+- 独立したアプリだと無料の枠（3 つ）を使い切るので、カオルが「LiveContainer 版＋ショートカットのアイコン」に戻すと決めた → LiveContainer に入れ直し、データ（設定）を独立版から写し、ショートカット「CoatPulse Swift」（ホーム画面の名前 CoatPulse・同じ絵）を作った。押すと LiveContainer の CoatPulse がすぐ開き、切り替え画面は 1 枚。独立版は SideStore で Deactivate → Remove（カオル了承）。手順は OPERATIONS 3-5b
 - アプリクリップのアイコンは切り替え画面に 2 枚（踏み台＋LiveContainer）残って消すのが面倒 → カオルが「独立したアプリにする」を選んだ。SideStore の My Apps の「+」で入れて、1 枚になった。無料の枠 3 つが満杯になった（WDA・LiveContainer・CoatPulse）。データは LiveContainer 側の CoatPulse から iphone_files で写した
 
 ## 2026-12-05 夜中 2：Pythonista の中身の調べと、CoatPulse（Coating Assist）の Swift 版（途中・続きは明日）
