@@ -502,6 +502,9 @@ func (a *app) register(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "iphone_backup", Description: "iPhone の iCloud バックアップ（バックアップは iCloud に任せる。docs/MCP.md）：read で「最後に作成されたバックアップ」を読む。ensure は大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替える）の前に使う：1 日より古いときだけ「今すぐバックアップを作成」を押し、取れたかを読み直す（押すかは道具の決まりで決まる）。取れなければ CHECK の窓で知らせるので、大きめの操作には進まずカオルに聞く。入れるもの・自動のバックアップ・消す・容量はカオルが決める。設定の画面を押して進むので操作も可のときだけ"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in backupIn) (*mcp.CallToolResult, any, error) {
+			if strings.HasPrefix(in.Action, "local") {
+				return a.localBackup(in), nil, nil
+			}
 			if r := a.gate(ModeOperate); r != nil {
 				return r, nil, nil
 			}
