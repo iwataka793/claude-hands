@@ -110,7 +110,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 - カオルの PC・iPhone がつながっていない間に作れるもの（確かめが CI でできるもの）は、`stage/…` のブランチで作って push する。CI（pc-mcp build）は stage のブランチでも組み立てと Windows の通しの試験をするが、入れ直し用（pc-N）は作らない（release は main だけ）
 - PC がつながったら、明日の確かめ（今の main の版）が済んでから stage を main に入れる → 入れ直し用が 1 つできる → カオルの入れ替えは 1 回 → Claude が箱と実機で確かめる（LOG にその回の「PC で確かめること」の一覧を書いておく）
 - 作る前に PC・iPhone で確かめる決まりのもの（LINK-DESIGN・ASK-DESIGN の「PC で確かめること」）は、stage でも作らない（とにかくログ）
-- **iPhone の道具の新しいやり方は、入れ直す前に試しの道具 probe で確かめる（2026-12-04〜）**：tools/iphone-mcp/probe に試す手を書き、stage に push → CI が Releases に `probe-N`（試し用・入れ直し用ではない）を置く → pc_powershell（real・ALLOW）で `devkit\downloads\probe` に落として動かし、出力（ログ）で確かめる。道具に入れる部分は probe と同じコード（パッケージ）にしておく。カオルの入れ直しは、全部確かめたあとの 1 回だけ。このセッションからは Actions の artifact を落とせない（保存先のサイトが許可されていない）ので Releases を使う
+- **iPhone の道具の新しいやり方は、入れ直す前に試しの道具 probe で確かめる（2026-12-04〜）**：tools/iphone-mcp/probe に試す手を書き、stage に push → CI が Releases に `probe-N`（試し用・入れ直し用ではない）を置く → pc_powershell（real・ALLOW）で `devkit\downloads\probe` に落とし、pc_powershell（real・ALLOW）で動かして出力（ログ）で確かめる。**devkit\downloads の動くものは箱の外で動かさない決まり（PC.md）だが、probe は iPhone（127.0.0.1:27015）につなぐので箱の中では動かない（2026-12-05 に記録で確かめた）。そこで pc-86 から、claude-hands の Releases の probe-N と中身（SHA-256）が同じで Defender でも見つからない exe だけ、カオルの ALLOW で本物で動かせる（tools/pc-mcp/ownrelease.go。2026-12-05 カオルが決めた）。台本にはフルパスで書く。** 2026-12-04 の probe は、この守りに止められずに本物で動いていた（決まりに合っていなかった）。台本の試しの文（.js）は `devkit\iphone-mcp\probe-js\` に置く（downloads に置くと .js が「動くもの」になるため）道具に入れる部分は probe と同じコード（パッケージ）にしておく。カオルの入れ直しは、全部確かめたあとの 1 回だけ。このセッションからは Actions の artifact を落とせない（保存先のサイトが許可されていない）ので Releases を使う
 
 ### 2-1. Claude が作った PC の台本・道具は、まず箱で試してから渡す（2026-11-28〜。pc-57）
 

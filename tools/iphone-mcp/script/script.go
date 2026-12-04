@@ -15,7 +15,7 @@
 //	alert() → 確認の窓の文字か null    accept(ボタン?) / dismiss(ボタン?)
 //	goto("アプリ/文字/文字…", {fresh}) → アプリを開き（fresh なら閉じてから＝最初の画面から）、文字の部品を順に押して行く。行けた道は地図に残る
 //	routes() → 地図に残っている道の一覧
-//	scrollTo(q) → 画面の外の部品を見えるところまでスクロールして返す（goto は 1 秒見えなければ自分でする）
+//	scrollTo(q) → 画面の外の部品を見えるところまでスクロールして返す（goto は 0.6 秒見えなければ自分でする）
 //	screen() → 見えている部品の一覧（[{type,label,value,x,y,w,h}]。丸ごと取るので遅い。探すのは find を使う）
 //	log(…)   return 値
 //
@@ -665,8 +665,8 @@ func (r *runner) install() {
 						id = ids[0]
 						return nil, nil
 					}
-					// 1 秒たっても見えなければ、画面の外にあるかを見て、あれば見えるところまでスクロールする（1 回だけ）
-					if !scrolled && time.Since(start) > time.Second {
+					// 0.6 秒たっても見えなければ、画面の外にあるかを見て、あれば見えるところまでスクロールする（1 回だけ）
+					if !scrolled && time.Since(start) > 600*time.Millisecond {
 						scrolled = true
 						if sid, err := r.scrollIntoView(q); err == nil {
 							id = sid

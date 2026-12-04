@@ -95,6 +95,23 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 - 文字がはっきりしているボタンは `iphone_tap_text`。見えている部品から先に探す（0.1.7 から。前はマップの「出発」で隠れた方を押した）。それでも画面が変わらなかったら、`index` を変えるか、画像の座標で `iphone_tap` する
 - `iphone_elements` は確実だが遅い（ホーム画面で 10 秒ほど）。押す場所が画像で分からないときに使う
 
+### 台本（iphone_do の script。mcp-MCPVER〜。設計は IPHONE-API-DESIGN.md）
+
+- **画面を使う作業は、まず台本で書く**。Claude が 1 手ずつ見て考えると、1 手ごとに道具のやりとり（画面を撮って落ち着くまで待つので約 3 秒）と Claude の考える時間がかかる。台本は道具の中で最後まで動かし、文字で返す（画像は止まったときだけ。止まったときは最後の数手・エラー・見えている部品の要約が付く）
+- 実機で比べた（2026-12-05・USB・設定を閉じて開き 一般 → 情報 → iOS の版を読む）：1 手ずつの iphone_do（考える時間を入れずに続けて呼んで）31 秒 → 台本 4.9 秒。閉じる・開くが各 1 秒、探す 0.25〜0.45 秒、押す 0.45〜0.6 秒（押す前に部品の文字を見て最後の一押し E を止める分を含む）
+- 書き方：`iphone_do {script: "…"}`。q は文字（その文字の部品）か `{text, partial, type, id, visible}`。**iOS 27 の設定の行は Button**（Cell ではない）。Wi‑Fi の「‑」は特別なハイフン（U+2011）なので、`partial` で「Fi」などで探す
+  ```js
+  goto("設定/一般/情報", {fresh: true})        // 閉じてから開き、文字を順に押す。見えなければ自分でなぞって探す
+  log(read({text: "iOS", partial: true}))      // → iOSバージョン、27.2.1
+  return first({text: "自動ロック", partial: true})?.label()
+  ```
+- 関数：find・first・exists・tap・type・read・wait・gone・sleep・swipe・scroll・scrollTo・button・launch・activate・terminate・app・alert・accept・dismiss・goto・routes・screen・log（説明は道具の script の欄と script/script.go の頭）
+- 速さの決まり（実測）：文字で探すのは速い（0.25 秒前後）。**種類だけで全部探す（`find({type: "StaticText"})`）は、見えるかを調べると 8 秒かかったので、種類だけのときは見えるかを調べない**。`screen()`（丸ごと）は 1.6 秒。画面の外の行は、iOS 27 の設定では作られていないので、goto・scrollTo は上になぞりながら探す（8 回まで）
+- **覚えた関数**：うまくいった手順は関数にして `iphone_do {save: "名前", script: "function 名前(…){…}"}` で置く（書き方の誤りは置く前に止める。置き換えると前の中身は .prev に残る）。次の台本から全部読み込まれる。`lib: "list"` で一覧、`lib: "名前"` で中身。置き場所は `%USERPROFILE%\devkit\iphone-mcp\lib\`（PC の中だけ）
+- **地図**：goto で行けた道（アプリ・押した文字の並び・かかった秒数・回数）を `%USERPROFILE%\devkit\iphone-mcp\map\routes.json` に残す。台本の `routes()` で一覧。残るのは Claude が goto に書いた文字だけ（画面の中身は残さない）。2000 件で止める
+- 守り：スイッチが操作も可でなくなったら次の手で止まる。押す前に部品の文字を見て、送信・購入・ログインなどの最後の一押し（E）は押さない（確認の窓のボタンも）。1 回 100 秒まで。座標で押す `tap({x,y})` は文字を見ない（iphone_do の tap と同じ）ので、最後の一押しの画面では使わない
+- 台本の中身は試しの道具 probe でも同じものが動く（`probe.exe -wda -script ファイル.js`。1 手ごとの秒数が出る）
+
 ### 返事の読み方
 
 - 「画面：変わった／変わらない（○秒で落ち着いた）」：押した結果、画面が変わったか。「3 秒たってもまだ動いている」は、地図の案内中など動き続ける画面
@@ -162,8 +179,9 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 - `iphone_button` unlock：外れない（パスコード・顔認証の端末）。ロックがかかっていれば「外すのはカオル」と返す
 - ロック中は画面が真っ黒に写り、`iphone_button` home は「ロックが外れていない」と断られる
 - 外す試しを続けると顔認証が止まる。くり返さない
-- **ロック待ち（mcp-40〜）**：画面を使う手（iphone_do・iphone_app・画面を撮る・部品を読むなど WDA を使うもの）の前に、道具がロックを見る。かかっていれば PC の LIVE の窓に赤で「iPhone がロック中（カオルが外すのを待っています）」を出し、45 秒まで外れるのを待つ。外れたらそのまま続ける（「iPhone のロックが外れた（続けます）」）
-- **45 秒で外れなかったら（返事に「iPhone がロックされています」）Claude がやること**：
+- **ロック待ち（mcp-40〜）**：画面を使う手（iphone_do・iphone_app・画面を撮る・部品を読むなど WDA を使うもの）の前に、道具がロックを見る。かかっていれば PC の LIVE の窓に赤で「iPhone がロック中（カオルが外すのを待っています）」を出し、**5 秒**まで外れるのを待つ（mcp-MCPVER〜。前は 45 秒。黙って待つ間はカオルに届く知らせが無く、気づかないまま止まっていた。2026-12-04 カオル）。外れたらそのまま続ける（「iPhone のロックが外れた（続けます）」）
+- **作業を始める前に**、画面を使う作業なら `iphone_info` の「ロック」を見て、かかっていれば下の 1 を先にやる（途中で止まって気づく、をなくす）
+- **5 秒で外れなかったら（返事に「iPhone がロックされています」）Claude がやること**：
   1. `PushNotification` で「iPhone のロックを外してください（○○の途中）」とカオルに知らせ、`SendUserMessage` でも同じことを書く（カオルが画面を見ていなくても気づけるように）
   2. 待つ間は、画面を使わない作業（コード・ログ・ファイル・ビルド）を進める
   3. `iphone_wait` の `unlock: true`（既定・最大とも 120 秒。PC とのやりとりが 140 秒ほどで切れるため）で外れるのを待ち、外れたら止まったところから続ける。外れなければ、ほかの作業のあとでもう一度
@@ -229,7 +247,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | iphone_info | 見るだけ〜 | 中の様子：summary（既定）/ processes / apps / crashes。WDA なし |
 | iphone_files（list / read / pull） | 見るだけ〜 | アプリの中のファイル（省略で LiveContainer）、`app=media` で写真などのフォルダ。pull は PC の `devkit\iphone-mcp\files` へ |
 | iphone_wait | 見るだけ〜 | 文字が出るまで（`gone` なら消えるまで）待つ |
-| iphone_do | 操作も可（alert の read・wait・sleep だけなら見るだけ〜） | 画面を動かす手を `steps` に 1 つ以上（2026-11-29 に前の 9 つの道具をまとめた。前の名前は台本・回した頼みで 1 版だけ読み替える）。手：tap・tap_text・swipe・type・button・pinch・alert・scroll_to・app・wait・sleep。1 手なら前と同じく画面が変わったときだけ画面を付ける。最後の一押し（送信など）を押す手は E で止まる。前の道具ごとの中身：`alert（read）`：ポップアップの文とボタンを読む／`tap`：(x, y) をタップ。`count=2` でダブルタップ、`hold` で長押し。WDA の単位（390x844）／`swipe`：スワイプ／`tap_text`：文字で部品を探して押す（例「実行」）。`partial` で一部一致／`type`：文字を打つ。`field` で欄を指定、`clear` で消してから、`enter` で改行／`button`：home / volumeup / volumedown / lock / unlock / hide_keyboard / notifications / control_center / back／`pinch`：拡大・縮小（`scale`）／`alert（accept / dismiss）`：ポップアップのボタンを押す（`button` で文字を選ぶ）／`scroll_to`：文字が出るまでスクロール。端で止まる。`tap` で押す／`steps`：上の操作を並べて 1 回で行う。失敗したらそこで止めてその時の画面を返す |
+| iphone_do | 操作も可（alert の read・wait・sleep・lib だけなら見るだけ〜） | **`script`：JavaScript の台本（上の「台本」。mcp-MCPVER〜）・`save`／`lib`：覚えた関数**。または画面を動かす手を `steps` に 1 つ以上（2026-11-29 に前の 9 つの道具をまとめた。前の名前は台本・回した頼みで 1 版だけ読み替える）。手：tap・tap_text・swipe・type・button・pinch・alert・scroll_to・app・wait・sleep。1 手なら前と同じく画面が変わったときだけ画面を付ける。最後の一押し（送信など）を押す手は E で止まる。前の道具ごとの中身：`alert（read）`：ポップアップの文とボタンを読む／`tap`：(x, y) をタップ。`count=2` でダブルタップ、`hold` で長押し。WDA の単位（390x844）／`swipe`：スワイプ／`tap_text`：文字で部品を探して押す（例「実行」）。`partial` で一部一致／`type`：文字を打つ。`field` で欄を指定、`clear` で消してから、`enter` で改行／`button`：home / volumeup / volumedown / lock / unlock / hide_keyboard / notifications / control_center / back／`pinch`：拡大・縮小（`scale`）／`alert（accept / dismiss）`：ポップアップのボタンを押す（`button` で文字を選ぶ）／`scroll_to`：文字が出るまでスクロール。端で止まる。`tap` で押す／`steps`：上の操作を並べて 1 回で行う。失敗したらそこで止めてその時の画面を返す |
 | iphone_app | 操作も可 | activate / launch / terminate / state / url。`bundle` はホーム画面の名前（標準アプリは日本語名）か bundle id。省略時 LiveContainer |
 | iphone_backup | 操作も可（local_status・local_shortcuts・local_files・local_cat は見るだけ〜） | iCloud バックアップ（上の「バックアップ」）。read：最後の時刻を読む／ensure：1 日より古いときだけ「今すぐバックアップを作成」を押して確かめる（mcp-26〜）。PC のバックアップ（上の「PC のバックアップ」）：local（取る）／local_status／local_shortcuts／local_files／local_cat |
 | iphone_files（write / push） | 操作も可 | アプリの中にファイルを書く・置く（テストのデータ・設定） |
