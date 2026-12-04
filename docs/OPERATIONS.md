@@ -226,6 +226,18 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - 注意：`pushdir` は上書きだけで、新しい版で無くなったファイルは消えずに残る
 - うまくいかないときは、1 の控え（pulled の中身）を `files` にして `pushdir` すれば元に戻せる
 
+### 3-5b. ほかの repo のアプリ（CoatPulse など）を LiveContainer に入れる（2026-12-05 確認済み）
+
+`iphone_lc_install` は claude-hands の Releases しか見ない。ほかの repo（非公開の coatpulse など）のアプリは:
+
+1. サンドボックスで Releases の IPA を取る（`gh api repos/<owner>/<repo>/releases/assets/<id> -H 'Accept: application/octet-stream'`。非公開でも取れる）
+2. `device_commit_files` で PC の接続済みフォルダ（今は `devkit\iphone-mcp\export`）に置く
+3. `iphone_files` の push で LiveContainer の `/Documents/<名前>.ipa` に置く
+4. LiveContainer の左上「+」→「IPA ファイルをインストール」→ LiveContainer のフォルダ → IPA を押す。2 回目からは「同じバンドル識別子…」の窓で `<bundle id>.app`（置き換え）を押す。データフォルダは別なので残る
+- のぞき窓：アプリが iPhone の中の 127.0.0.1:8765 で待てば、`iphone_devkit` で聞ける（DevKit と同時には動かないのでぶつからない。/state に app の名前を入れて見分ける）
+- ホーム画面のアイコン：LiveContainer の一覧でアプリを長押し →「ホーム画面に追加」→「アプリクリップを作成」→ スタイル → Safari の「構成プロファイルをダウンロード…許可」→ 設定アプリの「ダウンロード済みのプロファイル」→ インストール（パスコードが要るのでカオルが押す）
+- LiveContainer の中では SwiftUI の `fileImporter` でファイルを選べない（押しても選べず、「開く」でフォルダが返る）。`UIDocumentPickerViewController(forOpeningContentTypes:asCopy: true)` を使う
+
 ### 3-6. 守ること（PC）
 
 - 結果（last-result.txt・iPhone のログ）には、チーム ID 付きの bundle id や端末の名前が入る。LOG.md などに写すときは `<チームID>` のように伏せる

@@ -2,6 +2,15 @@
 
 新しいものが上。
 
+## 2026-12-05 朝：CoatPulse（Swift 版）を iPhone に入れて確かめた
+
+- ほかの repo（非公開 coatpulse）のアプリを LiveContainer に入れる手順ができた → OPERATIONS 3-5b。LiveContainer の「+」→ IPA ファイルから入れられた（人の手なし）
+- `iphone_devkit` は 8765 番に聞くだけで、どのアプリかは見ていない → CoatPulse ののぞき窓も 8765 にして、作り物の振動で検知 → 記録 → 推定 → 基準まで確かめられた（中身は coatpulse の docs/LOG.md）
+- LiveContainer の中では SwiftUI の fileImporter でファイルを選べない（LiveContainer の設定にも「ファイル選択を修正（旧式）」がある）。asCopy の UIDocumentPicker で直った
+- 台本の `find({id:…})` は WDA が `identifier` を知らないので 500 になる（文字で探す）。道具の直し候補
+- ホーム画面のアイコンは、カオルが「アプリクリップ（構成プロファイル）」を選んだ。プロファイルのインストールはカオル
+- iPhone の組み立ては arm64 の Mac が混んでいたので Intel の Mac に。2 回目は 3 分で通った
+
 ## 2026-12-05 夜中 2：Pythonista の中身の調べと、CoatPulse（Coating Assist）の Swift 版（途中・続きは明日）
 
 - カオル「Pythonista の中身を全部調べて、プログラムを 1 つ Swift 版に。候補を選んで」→ CoatPulse（Coating Assist V3）を勧めた → 「機能のアップグレードができれば何か実行して。最後にホーム画面にアイコン」
