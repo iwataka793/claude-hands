@@ -85,7 +85,10 @@ func main() {
 			if mode == ModeOperate {
 				restoreFails = 0
 			}
-			if mode != ModeOperate {
+			// 自動ロックを戻すのは、操作も可でなくなったとき、または 5 分使っていないとき（2026-12-04：12/2 10:29 に「なし」に
+			// したまま iPhone が外れ、12/4 まで 2 日戻らなかった。操作中だけ「なし」にして、使っていない間は元に戻しておく）
+			idleLong := mode == ModeOperate && a.sw.IdleFor() >= autoLockIdle
+			if mode != ModeOperate || idleLong {
 				resetAutoLockCheck()
 				// 道具が「なし」にした自動ロックを元に戻す（autolock.go）。ロック中なら、外れるまでつないだまま 15 秒ごとに試す
 				// つながっていなくても（道具を入れ直した・つながる前にスイッチを切った）、戻すものが残っていればつなぎに行く

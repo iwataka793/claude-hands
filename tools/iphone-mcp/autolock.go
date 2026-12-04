@@ -4,7 +4,8 @@ package main
 //
 // スイッチが「操作も可」で画面を動かす手を最初に使うとき、設定の「自動ロック」を「なし」にして、元の値を
 // %USERPROFILE%\devkit\iphone-mcp\autolock.json に控える。スイッチが「操作も可」でなくなったら
-// （カオルが切った・30 分使わずに自動でオフ・見るだけ）、控えの値に戻してから控えを消す。
+// （カオルが切った・30 分使わずに自動でオフ・見るだけ）か、操作も可のままでも 5 分使わなかったら（2026-12-04 から）、
+// 控えの値に戻してから控えを消す。次に画面を動かす手を使うと、また「なし」にする。
 // 戻すときに iPhone がロック中なら、つながっている間は 15 秒ごとに試し、外れたときに戻す。
 // 道具が止まるとき（Claude デスクトップを閉じた）も戻す。戻せずに残った控えは、次につないだときに戻す。
 // 道具は控えのある間だけ「自分が変えた」と扱い、カオルがはじめから「なし」にしていたものは触らない。
@@ -26,6 +27,9 @@ import (
 )
 
 const prefsBundle = "com.apple.Preferences"
+
+// autoLockIdle：操作も可のままでも、これだけ使わなければ自動ロックを元に戻す
+const autoLockIdle = 5 * time.Minute
 
 var autoLockOptions = []string{"30秒", "1分", "2分", "3分", "4分", "5分", "なし"}
 
@@ -54,7 +58,7 @@ func (a *app) alLoad() (autoLockState, bool) {
 // AutoLockNote は iphone_status に出す一行。
 func (a *app) AutoLockNote() string {
 	if st, ok := a.alLoad(); ok {
-		return fmt.Sprintf("道具が「なし」にしている（元は %s。%s から。スイッチが操作も可でなくなったら戻す）", st.Prev, st.At.Format("01/02 15:04"))
+		return fmt.Sprintf("道具が「なし」にしている（元は %s。%s から。スイッチが操作も可でなくなるか、5 分使わなければ戻す）", st.Prev, st.At.Format("01/02 15:04"))
 	}
 	return "道具は変えていない"
 }

@@ -114,4 +114,11 @@ func (s *Switch) IdleExpired() bool {
 	return false
 }
 
+// IdleFor は、最後に使われてからの時間（スイッチの切り替え・道具を使った時刻のうち新しい方。ほかのサーバーと共通）。
+func (s *Switch) IdleFor() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return time.Since(s.lastActivity())
+}
+
 func (s *Switch) Path() string { return s.path }

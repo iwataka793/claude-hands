@@ -85,6 +85,11 @@ jobs:
             -o pkg/server/iphone-mcp.exe .
           ls -la pkg/server
 
+      - name: 試しの道具（probe.exe。入れ直さずに PC で試す用。artifact だけ）
+        run: |
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o probe.exe ./probe
+          ls -la probe.exe
+
       - name: 拡張機能（.mcpb）にまとめる
         run: |
           python3 - <<'PY'
@@ -105,6 +110,7 @@ jobs:
           path: |
             tools/iphone-mcp/claude-hands-iphone.mcpb
             tools/iphone-mcp/iphone-switch.zip
+            tools/iphone-mcp/probe.exe
             tools/iphone-mcp/go.sum
             tools/iphone-mcp/go.mod
 
