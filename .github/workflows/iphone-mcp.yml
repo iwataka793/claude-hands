@@ -114,6 +114,19 @@ jobs:
             tools/iphone-mcp/go.sum
             tools/iphone-mcp/go.mod
 
+      # 試しの道具は stage でも Releases に置く（artifact は PC から認証なしで落とせないため）。
+      # probe-N は試し用で、入れ直し用（mcp-N）ではない。古い probe-N は消してよい
+      - name: 試しの道具を Releases に置く（stage のみ・試し用）
+        if: startsWith(github.ref, 'refs/heads/stage/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="probe-${{ github.run_number }}"
+          gh release create "$TAG" probe.exe \
+            --title "試しの道具 $TAG（入れ直し用ではない）" \
+            --notes "Claude が PC で試すための probe.exe。branch ${GITHUB_REF_NAME} commit ${GITHUB_SHA::7}" \
+            --prerelease --latest=false --target "$GITHUB_SHA"
+
       - name: Releases に置く（main のみ・最新版にはしない）
         if: github.ref == 'refs/heads/main'
         env:
