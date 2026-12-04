@@ -2,6 +2,11 @@
 
 新しいものが上。
 
+## 2026-12-04 夜：iPhone を外から API で呼ぶ設計を決めた
+
+- カオル「Claude が iPhone をいじるのを高速化したい」「PowerShell みたいに」「コマンドで動かせるなら何でもいい。一番最適・最速な方法で」→ iPhone の道具の中で JavaScript の台本（goja）を動かし、覚えた操作を関数（アプリの API）として PC に貯める形に決めた。設計は [IPHONE-API-DESIGN.md](IPHONE-API-DESIGN.md)。PowerShell から呼ぶ案は、乗り継ぎと箱の中から iPhone に届かない問題でやめた
+- そのほかに話して決め待ちのもの：知らせる方法（ntfy／有料の自前の通知）・最初に API にするアプリ・CI の順番の変更（今は DevKit の 1 周が 8〜11 分で、うちシミュレーターの試験が 5 分）・Swift の時期に xtool を試す
+
 ## 2026-12-04 朝：iPhone をケーブルなし（Wi-Fi）で・画面の動き・PC のバックアップから中を読む（試しの道具 probe で確かめてから道具に入れた）
 
 - カオル「ぜんぶやろう」（go-ios で読めるもの・pymobiledevice3・画面なしで読む・Wi-Fi・動画）。「差し替えはこちらで、最小限で済むよう、サンドボックスなどを使ってそちら側でループで回して」→ 道具を入れ直さずに試すため、**試しの道具 probe**（tools/iphone-mcp/probe）を作り、stage の CI で Releases の `probe-N` に置いて PC に落として動かした（OPERATIONS.md 2-0）
