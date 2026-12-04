@@ -536,7 +536,15 @@ func (r *runner) install() {
 		if len(c.Arguments) > 4 {
 			dur = c.Argument(4).ToFloat()
 		}
+		w3c := false
+		if o, ok := c.Argument(5).(*goja.Object); ok {
+			w3c = o.Get("w3c") != nil && o.Get("w3c").ToBoolean()
+		}
 		return r.step(fmt.Sprintf("なぞる (%.0f,%.0f)→(%.0f,%.0f)", fx, fy, tx, ty), func() (any, error) {
+			if w3c {
+				_, err := r.wda("POST", "/session/{s}/actions", w3cSwipe(fx, fy, tx, ty, dur))
+				return nil, err
+			}
 			_, err := r.wda("POST", "/session/{s}/wda/dragfromtoforduration", map[string]any{"fromX": fx, "fromY": fy, "toX": tx, "toY": ty, "duration": dur})
 			return nil, err
 		})
@@ -807,4 +815,17 @@ func ParseScreen(v string) ([]Item, error) {
 	var items []Item
 	err := json.Unmarshal([]byte(v), &items)
 	return items, err
+}
+
+// w3cSwipe：W3C の指の動き（WDA の dragfromtoforduration は、なぞったあと画面が落ち着くまで 3 秒ほど待つため。2026-12-05）
+func w3cSwipe(fx, fy, tx, ty, dur float64) map[string]any {
+	return map[string]any{"actions": []any{map[string]any{
+		"type": "pointer", "id": "finger1", "parameters": map[string]any{"pointerType": "touch"},
+		"actions": []any{
+			map[string]any{"type": "pointerMove", "duration": 0, "x": fx, "y": fy},
+			map[string]any{"type": "pointerDown", "button": 0},
+			map[string]any{"type": "pointerMove", "duration": int(dur * 1000), "x": tx, "y": ty},
+			map[string]any{"type": "pointerUp", "button": 0},
+		},
+	}}}
 }
