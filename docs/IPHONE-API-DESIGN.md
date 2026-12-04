@@ -53,7 +53,7 @@
 - [Fastbot iOS](https://github.com/bytedance/Fastbot_iOS)（独自のライセンス。考え方だけ）：画面の見分け方・画面の移り変わりの記録と使い回し
 - [mobile-mcp](https://github.com/mobile-next/mobile-mcp)：同じ土台（go-ios＋WDA）。速さと部品の探し方の答え合わせ
 
-## できたもの（2026-12-05・mcp-MCPVER）
+## できたもの（2026-12-05・mcp-63）
 
 - 1 ロックを先に知らせる：ロック待ちを 45 秒 → 5 秒にして、すぐ返す。返事に「すぐ PushNotification で知らせて iphone_wait unlock」（MCP.md「ロック」）
 - 2 測った（probe の -bench・-script。USB）：部品を丸ごと（XML 20 KB）0.53 秒・JSON 0.64〜0.69 秒、文字でねらう 0.08〜0.1 秒（無いとき）〜0.25〜0.45 秒（あるとき）、部品 1 個の文字・位置 0.08〜0.1 秒、WDA の画面 0.11〜0.14 秒、種類だけで見えるもの全部 8 秒（→ 種類だけのときは見えるかを調べない）
