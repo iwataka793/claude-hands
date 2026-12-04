@@ -346,13 +346,24 @@ func (r *runner) scrollIntoView(q query) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(ids) == 0 {
-		return "", fmt.Errorf("%s は画面の外にも無い", q)
+	if len(ids) > 0 {
+		if _, err := r.wda("POST", "/session/{s}/wda/element/"+ids[0]+"/scroll", map[string]any{"toVisible": true}); err != nil {
+			return "", err
+		}
+		return ids[0], nil
 	}
-	if _, err := r.wda("POST", "/session/{s}/wda/element/"+ids[0]+"/scroll", map[string]any{"toVisible": true}); err != nil {
-		return "", err
+	// 画面の外の行がまだ作られていない一覧（iOS 27 の設定など）：上になぞって見えるまで探す（8 回まで）。
+	// 画面の高さは WDA の単位で 844（iPhone 16e）。真ん中あたりを上へ 300 なぞる
+	for i := 0; i < 8; i++ {
+		if _, err := r.wda("POST", "/session/{s}/wda/dragfromtoforduration", map[string]any{"fromX": 195, "fromY": 620, "toX": 195, "toY": 320, "duration": 0.15}); err != nil {
+			return "", err
+		}
+		time.Sleep(250 * time.Millisecond)
+		if ids, err := r.findIDs(q); err == nil && len(ids) > 0 {
+			return ids[0], nil
+		}
 	}
-	return ids[0], nil
+	return "", fmt.Errorf("%s は下へ 8 回なぞっても見つからない", q)
 }
 
 // ---- 関数を入れる ----
