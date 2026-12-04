@@ -25,6 +25,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -59,6 +60,7 @@ func main() {
 	quality := flag.Int("quality", 50, "MJPEG の画質（%）")
 	pairDir := flag.String("pair", "", "（使わない。互換のため）")
 	wdaTest := flag.String("wdatest", "../WebDriverAgentRunner", "WDA のテスト本体の名前")
+	benchF := flag.Bool("bench", false, "-wda のとき、部品の取り出し・押す・待つの秒数を測る（設定アプリで）")
 	watch := flag.Int("watch", 0, "トンネルを張ったまま見張る秒数")
 	port := flag.Int("port", 60305, "トンネルの PC 側の口（道具の 60205 とぶつからないように）")
 	flag.Parse()
@@ -184,6 +186,7 @@ func main() {
 		say("おわり")
 		return
 	}
+	doBench = *benchF
 	probeWDA(dev, rd, *wdaTest, *mj, *fps, *scale, *quality)
 	say("おわり")
 }
@@ -313,6 +316,11 @@ func probeWDA(dev, rd ios.DeviceEntry, test string, mjSec, fps, scale, quality i
 	if sid == "" {
 		sid = ss.Value.SessionID
 	}
+	if doBench {
+		bench(call, sid)
+		_, _ = call("DELETE", "/session/"+sid, nil)
+		return
+	}
 	_, err = call("POST", "/session/"+sid+"/appium/settings", map[string]any{"settings": map[string]any{
 		"mjpegServerFramerate":         fps,
 		"mjpegScalingFactor":           scale,
@@ -370,4 +378,122 @@ func errText(err error) string {
 		return "OK"
 	}
 	return err.Error()
+}
+
+var doBench bool
+
+// bench：部品の取り出し方ごとの秒数（2026-12-05。台本を速くする作りを決めるため。とにかくログ）
+func bench(call func(method, path string, body any) ([]byte, error), sid string) {
+	S := "/session/" + sid
+	timeIt := func(name string, n int, f func() (string, error)) {
+		var ts []float64
+		note := ""
+		for i := 0; i < n; i++ {
+			t := time.Now()
+			r, err := f()
+			ts = append(ts, time.Since(t).Seconds())
+			if err != nil {
+				note = "エラー：" + err.Error()
+				break
+			}
+			note = r
+		}
+		sort.Float64s(ts)
+		say("%-28s 中央 %.3f 秒（%d 回・最小 %.3f 最大 %.3f） %s", name, ts[len(ts)/2], len(ts), ts[0], ts[len(ts)-1], note)
+	}
+	ids := func(b []byte) []string {
+		var v struct {
+			Value []map[string]string `json:"value"`
+		}
+		_ = json.Unmarshal(b, &v)
+		var out []string
+		for _, e := range v.Value {
+			id := e["ELEMENT"]
+			if id == "" {
+				id = e["element-6066-11e4-a52e-4f735466cecf"]
+			}
+			out = append(out, id)
+		}
+		return out
+	}
+	find := func(using, value string) ([]string, error) {
+		b, err := call("POST", S+"/elements", map[string]any{"using": using, "value": value})
+		if err != nil {
+			return nil, err
+		}
+		return ids(b), nil
+	}
+	timeIt("設定アプリを開く", 1, func() (string, error) {
+		_, err := call("POST", S+"/wda/apps/launch", map[string]any{"bundleId": "com.apple.Preferences"})
+		return "", err
+	})
+	time.Sleep(1500 * time.Millisecond)
+	timeIt("部品を丸ごと（XML）", 3, func() (string, error) {
+		b, err := call("GET", "/source", nil)
+		return fmt.Sprintf("%d KB", len(b)/1024), err
+	})
+	timeIt("部品を丸ごと（JSON）", 3, func() (string, error) {
+		b, err := call("GET", "/source?format=json", nil)
+		return fmt.Sprintf("%d KB", len(b)/1024), err
+	})
+	var cells []string
+	timeIt("ねらう：predicate（Cell 全部）", 3, func() (string, error) {
+		var err error
+		cells, err = find("predicate string", "type == 'XCUIElementTypeCell'")
+		return fmt.Sprintf("%d 個", len(cells)), err
+	})
+	timeIt("ねらう：predicate（文字 一般）", 3, func() (string, error) {
+		r, err := find("predicate string", "label == '一般'")
+		return fmt.Sprintf("%d 個", len(r)), err
+	})
+	timeIt("ねらう：class chain（一般）", 3, func() (string, error) {
+		r, err := find("class chain", "**/XCUIElementTypeCell[`label == '一般'`]")
+		return fmt.Sprintf("%d 個", len(r)), err
+	})
+	if len(cells) > 0 {
+		timeIt("1 個の位置（rect）", 5, func() (string, error) {
+			_, err := call("GET", S+"/element/"+cells[0]+"/rect", nil)
+			return "", err
+		})
+		timeIt("1 個の文字（attribute label）", 5, func() (string, error) {
+			_, err := call("GET", S+"/element/"+cells[0]+"/attribute/label", nil)
+			return "", err
+		})
+	}
+	timeIt("WDA の画面（screenshot）", 3, func() (string, error) {
+		b, err := call("GET", "/screenshot", nil)
+		return fmt.Sprintf("%d KB", len(b)/1024), err
+	})
+	// 押して移るまで：一般 → 「一般」の見出しが出るまで → 戻る
+	gen, _ := find("predicate string", "type == 'XCUIElementTypeCell' AND label == '一般'")
+	if len(gen) > 0 {
+		t := time.Now()
+		_, err := call("POST", S+"/element/"+gen[0]+"/click", nil)
+		tClick := time.Since(t).Seconds()
+		polls := 0
+		for time.Since(t) < 5*time.Second {
+			polls++
+			r, _ := find("predicate string", "type == 'XCUIElementTypeNavigationBar' AND identifier == '一般'")
+			if len(r) > 0 {
+				break
+			}
+		}
+		say("押して次の画面が出るまで %.2f 秒（押す %.2f 秒・確かめ %d 回） %v", time.Since(t).Seconds(), tClick, polls, errText(err))
+		back, _ := find("predicate string", "type == 'XCUIElementTypeButton' AND label == '設定'")
+		if len(back) > 0 {
+			t = time.Now()
+			_, err = call("POST", S+"/element/"+back[0]+"/click", nil)
+			say("戻る %.2f 秒 %v", time.Since(t).Seconds(), errText(err))
+		}
+	}
+	// WDA の設定でどれだけ縮むか（snapshotMaxDepth・reduceMotion）
+	_, err := call("POST", S+"/appium/settings", map[string]any{"settings": map[string]any{"snapshotMaxDepth": 30}})
+	say("snapshotMaxDepth=30：%v", errText(err))
+	timeIt("ねらう：predicate（Cell・深さ 30）", 3, func() (string, error) {
+		r, err := find("predicate string", "type == 'XCUIElementTypeCell'")
+		return fmt.Sprintf("%d 個", len(r)), err
+	})
+	_, _ = call("POST", S+"/appium/settings", map[string]any{"settings": map[string]any{"snapshotMaxDepth": 50}})
+	_, _ = call("POST", "/wda/homescreen", nil)
+	say("ホームに戻した")
 }
