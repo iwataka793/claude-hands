@@ -13,6 +13,8 @@
 //	swipe(x1,y1,x2,y2,秒=0.2)    scroll("up"|"down")        button("home"|"volumeup"|"volumedown"|"hide_keyboard")
 //	launch(bundle) / activate(bundle) / terminate(bundle)   app() → 前のアプリの bundle
 //	alert() → 確認の窓の文字か null    accept(ボタン?) / dismiss(ボタン?)
+//	goto("アプリ/文字/文字…", {fresh}) → アプリを開き（fresh なら閉じてから＝最初の画面から）、文字の部品を順に押して行く。行けた道は地図に残る
+//	routes() → 地図に残っている道の一覧
 //	screen() → 見えている部品の一覧（[{type,label,value,x,y,w,h}]。丸ごと取るので遅い。探すのは find を使う）
 //	log(…)   return 値
 //
@@ -48,6 +50,12 @@ type Options struct {
 	Final   func(string) string // 押す部品の文字が「最後の一押し」ならその語（E。押さない）
 	Check   func() error        // 1 手ごとに呼ぶ（スイッチが切れた・STOP など。エラーなら止める）
 	OnStep  func(Step)
+	// goto 用：アプリの名前（「設定」など）→ bundle。無ければ bundle をそのまま使う
+	ResolveApp func(string) string
+	// goto で行けた道（アプリ・押した文字の並び）を地図に残す
+	OnRoute func(app string, path []string, ms int64)
+	// routes() で返す、地図に残っている道
+	Routes func() []string
 }
 
 type Result struct {
@@ -578,6 +586,80 @@ func (r *runner) install() {
 	}
 	set("accept", alertBtn("accept"))
 	set("dismiss", alertBtn("dismiss"))
+	set("goto", func(c goja.FunctionCall) goja.Value {
+		path := c.Argument(0).String()
+		fresh := false
+		if o, ok := c.Argument(1).(*goja.Object); ok {
+			fresh = o.Get("fresh") != nil && o.Get("fresh").ToBoolean()
+		}
+		parts := strings.Split(path, "/")
+		var segs []string
+		for _, p := range parts {
+			if p = strings.TrimSpace(p); p != "" {
+				segs = append(segs, p)
+			}
+		}
+		if len(segs) == 0 {
+			panic(vm.NewTypeError("goto には「アプリ/文字/…」が要る"))
+		}
+		t0 := time.Now()
+		bundle := segs[0]
+		if r.opt.ResolveApp != nil {
+			if b := r.opt.ResolveApp(segs[0]); b != "" {
+				bundle = b
+			}
+		}
+		if fresh {
+			r.step("閉じる "+bundle, func() (any, error) {
+				_, err := r.wda("POST", "/session/{s}/wda/apps/terminate", map[string]any{"bundleId": bundle})
+				return nil, err
+			})
+		}
+		r.step("開く "+bundle, func() (any, error) {
+			_, err := r.wda("POST", "/session/{s}/wda/apps/launch", map[string]any{"bundleId": bundle})
+			return nil, err
+		})
+		for _, seg := range segs[1:] {
+			q := query{Text: seg}
+			var id string
+			r.step("待つ 「"+seg+"」", func() (any, error) {
+				deadline := time.Now().Add(5 * time.Second)
+				for {
+					ids, err := r.findIDs(q)
+					if err != nil {
+						return nil, err
+					}
+					if len(ids) > 0 {
+						id = ids[0]
+						return nil, nil
+					}
+					if time.Now().After(deadline) {
+						return nil, fmt.Errorf("5 秒待ったが「%s」が出てこない（goto %s）", seg, path)
+					}
+					select {
+					case <-r.ctx.Done():
+						return nil, r.ctx.Err()
+					case <-time.After(150 * time.Millisecond):
+					}
+				}
+			})
+			r.tapID(id, seg)
+		}
+		if r.opt.OnRoute != nil {
+			r.opt.OnRoute(bundle, segs[1:], time.Since(t0).Milliseconds())
+		}
+		return goja.Undefined()
+	})
+	set("routes", func() goja.Value {
+		if r.opt.Routes == nil {
+			return vm.NewArray()
+		}
+		var out []any
+		for _, x := range r.opt.Routes() {
+			out = append(out, x)
+		}
+		return vm.NewArray(out...)
+	})
 	set("screen", func() goja.Value {
 		return r.step("画面の部品（丸ごと）", func() (any, error) {
 			b, err := r.wda("GET", "/source?format=json", nil)

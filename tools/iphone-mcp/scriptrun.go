@@ -11,6 +11,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -134,6 +135,9 @@ func (a *app) runScript(ctx context.Context, in stepsIn) *mcp.CallToolResult {
 		OnStep: func(st script.Step) {
 			slog.Info("script step", "name", st.Name, "ms", st.Ms, "err", st.Err)
 		},
+		ResolveApp: a.resolveAppName,
+		OnRoute:    saveRoute,
+		Routes:     loadRoutes,
 	})
 	var lines []string
 	lines = append(lines, res.Out...)
@@ -208,4 +212,63 @@ func (a *app) screenDigest(ctx context.Context, maxLines int) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// ---- 地図（goto で行けた道）----
+// %USERPROFILE%\devkit\iphone-mcp\map\routes.json：{"bundle 文字/文字": {"ms": 最後にかかった秒, "n": 行けた回数, "last": 日時}}
+// 残るのは Claude が goto に書いた道の文字だけ（画面の中身は残さない）。PC の中だけ。
+
+func routesPath() string { return filepath.Join(devkitDir(), "iphone-mcp", "map", "routes.json") }
+
+type route struct {
+	Ms   int64  `json:"ms"`
+	N    int    `json:"n"`
+	Last string `json:"last"`
+}
+
+func readRoutes() map[string]route {
+	m := map[string]route{}
+	if b, err := os.ReadFile(routesPath()); err == nil {
+		_ = json.Unmarshal(b, &m)
+	}
+	return m
+}
+
+func saveRoute(bundle string, path []string, ms int64) {
+	m := readRoutes()
+	k := bundle + " " + strings.Join(path, "/")
+	r := m[k]
+	r.Ms, r.N, r.Last = ms, r.N+1, time.Now().Format("2006-01-02 15:04")
+	m[k] = r
+	if len(m) > 2000 {
+		return // 増えすぎたら足さない（際限なくふくらませない）
+	}
+	_ = os.MkdirAll(filepath.Dir(routesPath()), 0o755)
+	if b, err := json.MarshalIndent(m, "", " "); err == nil {
+		_ = os.WriteFile(routesPath(), b, 0o644)
+	}
+}
+
+func loadRoutes() []string {
+	m := readRoutes()
+	var out []string
+	for k, r := range m {
+		out = append(out, fmt.Sprintf("%s（%d 回・%.1f 秒・%s）", k, r.N, float64(r.Ms)/1000, r.Last))
+	}
+	sort.Strings(out)
+	return out
+}
+
+// 標準のアプリの日本語の名前（入っているアプリの名前は英語のことがあるため）
+var jpApps = map[string]string{"設定": "com.apple.Preferences", "ショートカット": "com.apple.shortcuts", "写真": "com.apple.mobileslideshow",
+	"カメラ": "com.apple.camera", "メモ": "com.apple.mobilenotes", "カレンダー": "com.apple.mobilecal", "リマインダー": "com.apple.reminders",
+	"マップ": "com.apple.Maps", "メール": "com.apple.mobilemail", "メッセージ": "com.apple.MobileSMS", "電話": "com.apple.mobilephone",
+	"ファイル": "com.apple.DocumentsApp", "時計": "com.apple.mobiletimer", "天気": "com.apple.weather", "App Store": "com.apple.AppStore",
+	"ヘルスケア": "com.apple.Health", "ウォレット": "com.apple.Passbook", "計算機": "com.apple.calculator"}
+
+func (a *app) resolveAppName(name string) string {
+	if b, ok := jpApps[name]; ok {
+		return b
+	}
+	return a.phone.FindApp(name)
 }
