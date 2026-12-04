@@ -235,7 +235,8 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 3. `iphone_files` の push で LiveContainer の `/Documents/<名前>.ipa` に置く
 4. LiveContainer の左上「+」→「IPA ファイルをインストール」→ LiveContainer のフォルダ → IPA を押す。2 回目からは「同じバンドル識別子…」の窓で `<bundle id>.app`（置き換え）を押す。データフォルダは別なので残る
 - のぞき窓：アプリが iPhone の中の 127.0.0.1:8765 で待てば、`iphone_devkit` で聞ける（DevKit と同時には動かないのでぶつからない。/state に app の名前を入れて見分ける）
-- ホーム画面のアイコン：LiveContainer の一覧でアプリを長押し →「ホーム画面に追加」→「アプリクリップを作成」→ スタイル → Safari の「構成プロファイルをダウンロード…許可」→ 設定アプリの「ダウンロード済みのプロファイル」→ インストール（パスコードが要るのでカオルが押す）
+- **独立したアプリにする（CoatPulse はこちら。2026-12-05）**：LiveContainer の中の SideStore →「My Apps」→ 左上「+」→ LiveContainer のフォルダの IPA を押すと、署名して iPhone 本体に入る（数秒）。ホーム画面に本物のアイコン・切り替え画面も 1 枚・Files の「この iPhone 内」に書類が出る。無料 Apple ID のアプリの枠（3 つ）を 1 つ使う（今は WebDriverAgent・LiveContainer・CoatPulse で満杯）。7 日の更新は SideStore の Refresh All（6 日ごとのショートカット）に乗る。bundle id の後ろにチーム ID が付く（記録に書くときは伏せる）。中のファイルは `iphone_files` の app にその bundle id を書けば読める・置ける
+- ホーム画面のアイコン（LiveContainer の中のまま使うとき）：LiveContainer の一覧でアプリを長押し →「ホーム画面に追加」→「アプリクリップを作成」→ スタイル → Safari の「構成プロファイルをダウンロード…許可」→ 設定アプリの「ダウンロード済みのプロファイル」→ インストール（パスコードが要るのでカオルが押す）。ただしこのアイコンは `livecontainer://` を開く「踏み台」なので、アプリの切り替え画面に踏み台と LiveContainer の 2 枚が残る
 - LiveContainer の中では SwiftUI の `fileImporter` でファイルを選べない（押しても選べず、「開く」でフォルダが返る）。`UIDocumentPickerViewController(forOpeningContentTypes:asCopy: true)` を使う
 
 ### 3-6. 守ること（PC）
