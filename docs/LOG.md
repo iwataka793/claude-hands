@@ -20,6 +20,7 @@
   - `iphone_screenshot` seconds：動きを 8 枚（frames）並べた 1 枚の絵（probe で 784x840・123 KB を見て確かめた）。WDA がトンネルの口だけで待っているときだけ
   - `iphone_backup` local（PC にバックアップを取り始める）・local_status・local_shortcuts・local_files・local_cat。bkread.py は道具に埋め込んだ
   - 道具の数は 15 のまま
+- **mcp-55 を入れて確かめた（10:57〜）**：版 0.1.55+ea5a733。USB で seconds=3 → 27 枚読んで 8 枚並べた絵（784x840）、WDA は「トンネルの口だけ」。local_shortcuts で 09:55 のバックアップから DevKitRefresh6（21:00・有効）とシフト自動（時刻 5 つ・有効）を読めた。**USB を抜くと、次の呼び出しで道具が自分で Wi-Fi につなぎ直した**（「つなぎ方」Wi-Fi・充電中が消えた）。USB のトンネルで動いていた WDA は「lost connection to testmanagerd」で止まったが、次の seconds=2 で Wi-Fi のトンネルの中に起こし直して 18 枚読めた。5 分で自動ロックが戻るのは、次に操作も可で使ったときに見る
 - 片付け：go-ios の試しのトンネル（pid 12264）は止まっていた。`devkit\go-ios` の probe-*.png / .log、`devkit\downloads\probe` は試しの残り（画面が写っている）
 
 ## 2026-12-02 昼 2：勤務のアラームとスリープの 5 つを 1 つ（シフト自動）にまとめた
