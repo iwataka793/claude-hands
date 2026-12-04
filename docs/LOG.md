@@ -2,6 +2,18 @@
 
 新しいものが上。
 
+## 2026-12-05 夜中 2：Pythonista の中身の調べと、CoatPulse（Coating Assist）の Swift 版（途中・続きは明日）
+
+- カオル「Pythonista の中身を全部調べて、プログラムを 1 つ Swift 版に。候補を選んで」→ CoatPulse（Coating Assist V3）を勧めた → 「機能のアップグレードができれば何か実行して。最後にホーム画面にアイコン」
+- **元のファイルは PC のバックアップから取った**：Manifest.db で Pythonista の CoatPulse.py と CoatingAssist_data.json を探して `devkit\iphone-mcp\export\` に出した（x.py）。終わったらこのフォルダの写しはごみ箱へ（カオル了承済み）
+- **置き場所は新しい非公開 repo `coatpulse`**（カオルが選んだ。仕事のアプリの中身を公開しないため）。Claude のつなぎからは repo を作れない（決まった repo にしか触れない）ので、カオルが github.com/new で作った。中身は coatpulse の docs/LOG.md
+- 分かったこと（非公開 repo の組み立て）：
+  - Mac の無料枠は 1 分が 10 分ぶん（月 200 分 ≒ 組み立て 5〜6 回）。Linux の試験は 1 倍
+  - Claude のつなぎからは、ワークフローの手動実行（dispatch）とタグの push ができない（403）。枝の push はできる → `ios-build` の枝に push したときだけ Mac で組み立てる形にした
+  - arm64 の Mac（macos-latest）は混んでいて 15 分待っても取れず取り消された（枠は使わない）。Intel の Mac（macos-15-intel）はすぐ取れた
+  - 非公開 repo の Releases のファイルは、サンドボックスから `gh api …/releases/assets/<id>`（Accept: application/octet-stream）で取れる
+- iphone_lc_install は claude-hands の Releases しか見ないので、CoatPulse の最初の入れ方は、IPA を PC の export に置く → iphone_files で LiveContainer の Documents に置く → LiveContainer の「+」から選ぶ、の予定
+
 ## 2026-12-05 夜中：iPhone の台本（mcp-63）と、試しの道具を本物で動かす決まり（pc-86）
 
 - カオル「PC つなげたのでやりますか。サンドボックスなどを使いループで開発をやり切って」→ docs/IPHONE-API-DESIGN.md の作る順番どおりに進めた
