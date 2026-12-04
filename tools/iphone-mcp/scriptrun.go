@@ -90,7 +90,8 @@ func (a *app) libAction(in stepsIn) *mcp.CallToolResult {
 			return text("覚えた関数はまだ無い（" + libDir() + "）")
 		}
 		var lines []string
-		fnRe := regexp.MustCompile(`(?m)^\s*(?:async\s+)?function\s+([\p{L}\p{N}_$]+)\s*\(([^)]*)\)|^\s*(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*=`)
+		// 一番外（行の頭が空白でない）の関数と変数だけ（関数の中の const などは出さない）
+		fnRe := regexp.MustCompile(`(?m)^(?:async\s+)?function\s+([\p{L}\p{N}_$]+)\s*\(([^)]*)\)|^(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*=`)
 		for i, n := range names {
 			first := strings.TrimSpace(strings.SplitN(codes[i], "\n", 2)[0])
 			var fns []string

@@ -355,10 +355,11 @@ func (r *runner) scrollIntoView(q query) (string, error) {
 	// 画面の外の行がまだ作られていない一覧（iOS 27 の設定など）：上になぞって見えるまで探す（8 回まで）。
 	// 画面の高さは WDA の単位で 844（iPhone 16e）。真ん中あたりを上へ 300 なぞる
 	for i := 0; i < 8; i++ {
-		if _, err := r.wda("POST", "/session/{s}/wda/dragfromtoforduration", map[string]any{"fromX": 195, "fromY": 620, "toX": 195, "toY": 320, "duration": 0.15}); err != nil {
+		// 2026-12-05：300 ずつ・待ち 250 ミリ秒では「画面表示と明るさ」まで 5 秒かかった → 1 回で 450 なぞり、待ちを縮める
+		if _, err := r.wda("POST", "/session/{s}/wda/dragfromtoforduration", map[string]any{"fromX": 195, "fromY": 680, "toX": 195, "toY": 230, "duration": 0.12}); err != nil {
 			return "", err
 		}
-		time.Sleep(250 * time.Millisecond)
+		time.Sleep(150 * time.Millisecond)
 		if ids, err := r.findIDs(q); err == nil && len(ids) > 0 {
 			return ids[0], nil
 		}
