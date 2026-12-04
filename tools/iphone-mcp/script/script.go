@@ -15,6 +15,7 @@
 //	alert() → 確認の窓の文字か null    accept(ボタン?) / dismiss(ボタン?)
 //	goto("アプリ/文字/文字…", {fresh}) → アプリを開き（fresh なら閉じてから＝最初の画面から）、文字の部品を順に押して行く。行けた道は地図に残る
 //	routes() → 地図に残っている道の一覧
+//	scrollTo(q) → 画面の外の部品を見えるところまでスクロールして返す（goto は 1 秒見えなければ自分でする）
 //	screen() → 見えている部品の一覧（[{type,label,value,x,y,w,h}]。丸ごと取るので遅い。探すのは find を使う）
 //	log(…)   return 値
 //
@@ -336,6 +337,24 @@ func (r *runner) tapID(id, known string) goja.Value {
 	})
 }
 
+// scrollIntoView：見えていない部品を探して、見えるところまでスクロールする
+func (r *runner) scrollIntoView(q query) (string, error) {
+	f := false
+	q2 := q
+	q2.Visible = &f
+	ids, err := r.findIDs(q2)
+	if err != nil {
+		return "", err
+	}
+	if len(ids) == 0 {
+		return "", fmt.Errorf("%s は画面の外にも無い", q)
+	}
+	if _, err := r.wda("POST", "/session/{s}/wda/element/"+ids[0]+"/scroll", map[string]any{"toVisible": true}); err != nil {
+		return "", err
+	}
+	return ids[0], nil
+}
+
 // ---- 関数を入れる ----
 
 func (r *runner) install() {
@@ -623,7 +642,9 @@ func (r *runner) install() {
 			q := query{Text: seg}
 			var id string
 			r.step("待つ 「"+seg+"」", func() (any, error) {
-				deadline := time.Now().Add(5 * time.Second)
+				start := time.Now()
+				deadline := start.Add(5 * time.Second)
+				scrolled := false
 				for {
 					ids, err := r.findIDs(q)
 					if err != nil {
@@ -632,6 +653,14 @@ func (r *runner) install() {
 					if len(ids) > 0 {
 						id = ids[0]
 						return nil, nil
+					}
+					// 1 秒たっても見えなければ、画面の外にあるかを見て、あれば見えるところまでスクロールする（1 回だけ）
+					if !scrolled && time.Since(start) > time.Second {
+						scrolled = true
+						if sid, err := r.scrollIntoView(q); err == nil {
+							id = sid
+							return nil, nil
+						}
 					}
 					if time.Now().After(deadline) {
 						return nil, fmt.Errorf("5 秒待ったが「%s」が出てこない（goto %s）", seg, path)
@@ -649,6 +678,19 @@ func (r *runner) install() {
 			r.opt.OnRoute(bundle, segs[1:], time.Since(t0).Milliseconds())
 		}
 		return goja.Undefined()
+	})
+	set("scrollTo", func(c goja.FunctionCall) goja.Value {
+		q := r.toQuery(c.Argument(0))
+		return r.step("見えるまでスクロール "+q.String(), func() (any, error) {
+			if ids, err := r.findIDs(q); err == nil && len(ids) > 0 {
+				return r.element(ids[0]), nil
+			}
+			id, err := r.scrollIntoView(q)
+			if err != nil {
+				return nil, err
+			}
+			return r.element(id), nil
+		})
 	})
 	set("routes", func() goja.Value {
 		if r.opt.Routes == nil {

@@ -264,7 +264,7 @@ var jpApps = map[string]string{"設定": "com.apple.Preferences", "ショート�
 	"カメラ": "com.apple.camera", "メモ": "com.apple.mobilenotes", "カレンダー": "com.apple.mobilecal", "リマインダー": "com.apple.reminders",
 	"マップ": "com.apple.Maps", "メール": "com.apple.mobilemail", "メッセージ": "com.apple.MobileSMS", "電話": "com.apple.mobilephone",
 	"ファイル": "com.apple.DocumentsApp", "時計": "com.apple.mobiletimer", "天気": "com.apple.weather", "App Store": "com.apple.AppStore",
-	"ヘルスケア": "com.apple.Health", "ウォレット": "com.apple.Passbook", "計算機": "com.apple.calculator"}
+	"ヘルスケア": "com.apple.Health", "計算機": "com.apple.calculator"}
 
 func (a *app) resolveAppName(name string) string {
 	if b, ok := jpApps[name]; ok {

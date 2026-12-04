@@ -318,7 +318,7 @@ type stepsIn struct {
 	Pause  float64          `json:"pause,omitempty" jsonschema:"操作と操作のあいだに待つ秒数（既定 0.3）"`
 	Show   string           `json:"show,omitempty" jsonschema:"最後の画面を付けるか：1 手なら changed（既定。変わったときだけ）、2 手以上なら always（既定）／never"`
 	Log    string           `json:"log,omitempty" jsonschema:"始めてから出たログのうち、この正規表現に合う行も返す"`
-	Script string           `json:"script,omitempty" jsonschema:"JavaScript の台本（steps の代わり。1 回の呼び出しで最後まで動かし、文字で返す。画像は失敗したときだけ）。関数：find(q)・first(q)・exists(q)・tap(q|部品|{x,y})・type(文字)・type(q,文字,{clear})・read(q)・wait(q,秒)・gone(q,秒)・sleep(秒)・swipe(x1,y1,x2,y2,秒)・scroll(up|down)・button(home|volumeup|volumedown|hide_keyboard)・launch(bundle)・activate(bundle)・terminate(bundle)・app()・alert()・accept(ボタン)・dismiss(ボタン)・screen()（丸ごと・遅い）・log(…)・return 値。q は文字か {text,partial,type,id,visible}。部品は {id,tap(),label(),value(),type(),rect()}。iOS 27 の設定の行は Button。覚えた関数（lib）も使える"`
+	Script string           `json:"script,omitempty" jsonschema:"JavaScript の台本（steps の代わり。1 回の呼び出しで最後まで動かし、文字で返す。画像は失敗したときだけ）。関数：find(q)・first(q)・exists(q)・tap(q|部品|{x,y})・type(文字)・type(q,文字,{clear})・read(q)・wait(q,秒)・gone(q,秒)・sleep(秒)・swipe(x1,y1,x2,y2,秒)・scroll(up|down)・button(home|volumeup|volumedown|hide_keyboard)・launch(bundle)・activate(bundle)・terminate(bundle)・app()・alert()・accept(ボタン)・dismiss(ボタン)・scrollTo(q)・goto(\"アプリ/文字/文字…\",{fresh})・routes()・screen()（丸ごと・遅い）・log(…)・return 値。q は文字か {text,partial,type,id,visible}。部品は {id,tap(),label(),value(),type(),rect()}。iOS 27 の設定の行は Button。覚えた関数（lib）も使える"`
 	Save   string           `json:"save,omitempty" jsonschema:"script を覚えた関数のファイルとしてこの名前で置く（動かさない。PC の中だけ）"`
 	Lib    string           `json:"lib,omitempty" jsonschema:"覚えた関数：list で一覧、名前でその中身（見るだけ）"`
 }
