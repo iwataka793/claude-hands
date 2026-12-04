@@ -25,6 +25,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -35,6 +36,7 @@ import (
 	"github.com/danielpaulus/go-ios/ios/testmanagerd"
 	"github.com/danielpaulus/go-ios/ios/tunnel"
 	"github.com/iwataka793/claude-hands/tools/iphone-mcp/mjpeg"
+	"github.com/iwataka793/claude-hands/tools/iphone-mcp/script"
 )
 
 var t0 = time.Now()
@@ -60,6 +62,7 @@ func main() {
 	quality := flag.Int("quality", 50, "MJPEG の画質（%）")
 	pairDir := flag.String("pair", "", "（使わない。互換のため）")
 	wdaTest := flag.String("wdatest", "../WebDriverAgentRunner", "WDA のテスト本体の名前")
+	scriptF := flag.String("script", "", "-wda のとき、この JavaScript のファイルを台本として動かす（道具と同じ script パッケージ）")
 	benchF := flag.Bool("bench", false, "-wda のとき、部品の取り出し・押す・待つの秒数を測る（設定アプリで）")
 	watch := flag.Int("watch", 0, "トンネルを張ったまま見張る秒数")
 	port := flag.Int("port", 60305, "トンネルの PC 側の口（道具の 60205 とぶつからないように）")
@@ -187,6 +190,7 @@ func main() {
 		return
 	}
 	doBench = *benchF
+	scriptFile = *scriptF
 	probeWDA(dev, rd, *wdaTest, *mj, *fps, *scale, *quality)
 	say("おわり")
 }
@@ -316,6 +320,11 @@ func probeWDA(dev, rd ios.DeviceEntry, test string, mjSec, fps, scale, quality i
 	if sid == "" {
 		sid = ss.Value.SessionID
 	}
+	if scriptFile != "" {
+		runScript(call, sid)
+		_, _ = call("DELETE", "/session/"+sid, nil)
+		return
+	}
 	if doBench {
 		bench(call, sid)
 		_, _ = call("DELETE", "/session/"+sid, nil)
@@ -381,6 +390,35 @@ func errText(err error) string {
 }
 
 var doBench bool
+var scriptFile string
+
+type probeDriver struct {
+	call func(method, path string, body any) ([]byte, error)
+	sid  string
+}
+
+func (d probeDriver) WDA(ctx context.Context, method, path string, body any) ([]byte, error) {
+	return d.call(method, strings.ReplaceAll(path, "{s}", d.sid), body)
+}
+
+// runScript：道具と同じ script パッケージで台本を動かし、1 手ごとの秒数を出す
+func runScript(call func(method, path string, body any) ([]byte, error), sid string) {
+	code, err := os.ReadFile(scriptFile)
+	if err != nil {
+		say("台本を読めない：%v", err)
+		return
+	}
+	r := script.Run(context.Background(), probeDriver{call, sid}, string(code), script.Options{
+		Timeout: 90 * time.Second,
+		OnStep: func(st script.Step) {
+			say("  手 %-30s %5d ミリ秒 %s", st.Name, st.Ms, st.Err)
+		},
+	})
+	for _, o := range r.Out {
+		say("log：%s", o)
+	}
+	say("台本 合わせて %d ミリ秒・%d 手・値 %s・エラー %v", r.Ms, len(r.Steps), r.Value, r.Err)
+}
 
 // bench：部品の取り出し方ごとの秒数（2026-12-05。台本を速くする作りを決めるため。とにかくログ）
 func bench(call func(method, path string, body any) ([]byte, error), sid string) {
@@ -437,17 +475,41 @@ func bench(call func(method, path string, body any) ([]byte, error), sid string)
 		return fmt.Sprintf("%d KB", len(b)/1024), err
 	})
 	var cells []string
+	src, _ := call("GET", "/source", nil)
+	m := regexp.MustCompile(`<XCUIElementTypeCell [^>]*?label="([^"]+)"`).FindAllSubmatch(src, -1)
+	target := ""
+	if len(m) > 0 {
+		target = string(m[len(m)/2][1])
+	}
+	say("いまの画面の Cell %d 個・ねらう文字の長さ %d", len(m), len([]rune(target)))
+	tq := predQuote(target)
 	timeIt("ねらう：predicate（Cell 全部）", 3, func() (string, error) {
 		var err error
 		cells, err = find("predicate string", "type == 'XCUIElementTypeCell'")
 		return fmt.Sprintf("%d 個", len(cells)), err
 	})
-	timeIt("ねらう：predicate（文字 一般）", 3, func() (string, error) {
-		r, err := find("predicate string", "label == '一般'")
+	timeIt("ねらう：predicate（文字・全部）", 3, func() (string, error) {
+		r, err := find("predicate string", "label == '"+tq+"'")
 		return fmt.Sprintf("%d 個", len(r)), err
 	})
-	timeIt("ねらう：class chain（一般）", 3, func() (string, error) {
-		r, err := find("class chain", "**/XCUIElementTypeCell[`label == '一般'`]")
+	timeIt("ねらう：predicate（文字・見える）", 3, func() (string, error) {
+		r, err := find("predicate string", "label == '"+tq+"' AND visible == 1")
+		return fmt.Sprintf("%d 個", len(r)), err
+	})
+	timeIt("ねらう：1 個だけ（/element）", 3, func() (string, error) {
+		_, err := call("POST", S+"/element", map[string]any{"using": "predicate string", "value": "label == '" + tq + "'"})
+		return "", err
+	})
+	timeIt("ねらう：class chain（Cell 文字）", 3, func() (string, error) {
+		r, err := find("class chain", "**/XCUIElementTypeCell[`label == '"+tq+"'`]")
+		return fmt.Sprintf("%d 個", len(r)), err
+	})
+	timeIt("ねらう：accessibility id", 3, func() (string, error) {
+		r, err := find("accessibility id", target)
+		return fmt.Sprintf("%d 個", len(r)), err
+	})
+	timeIt("ねらう：無い文字", 3, func() (string, error) {
+		r, err := find("predicate string", "label == 'zzzz-無い'")
 		return fmt.Sprintf("%d 個", len(r)), err
 	})
 	if len(cells) > 0 {
@@ -464,26 +526,27 @@ func bench(call func(method, path string, body any) ([]byte, error), sid string)
 		b, err := call("GET", "/screenshot", nil)
 		return fmt.Sprintf("%d KB", len(b)/1024), err
 	})
-	// 押して移るまで：一般 → 「一般」の見出しが出るまで → 戻る
-	gen, _ := find("predicate string", "type == 'XCUIElementTypeCell' AND label == '一般'")
-	if len(gen) > 0 {
-		t := time.Now()
-		_, err := call("POST", S+"/element/"+gen[0]+"/click", nil)
-		tClick := time.Since(t).Seconds()
-		polls := 0
-		for time.Since(t) < 5*time.Second {
-			polls++
-			r, _ := find("predicate string", "type == 'XCUIElementTypeNavigationBar' AND identifier == '一般'")
-			if len(r) > 0 {
-				break
+	// 押して移るまで：ねらった Cell → 画面が変わる（その文字の Cell が消える）まで → 戻る
+	if target != "" {
+		gen, _ := find("predicate string", "type == 'XCUIElementTypeCell' AND label == '"+tq+"' AND visible == 1")
+		if len(gen) > 0 {
+			t := time.Now()
+			_, err := call("POST", S+"/element/"+gen[0]+"/click", nil)
+			tClick := time.Since(t).Seconds()
+			polls := 0
+			for time.Since(t) < 5*time.Second {
+				polls++
+				r, _ := find("predicate string", "type == 'XCUIElementTypeCell' AND label == '"+tq+"' AND visible == 1")
+				if len(r) == 0 {
+					break
+				}
 			}
-		}
-		say("押して次の画面が出るまで %.2f 秒（押す %.2f 秒・確かめ %d 回） %v", time.Since(t).Seconds(), tClick, polls, errText(err))
-		back, _ := find("predicate string", "type == 'XCUIElementTypeButton' AND label == '設定'")
-		if len(back) > 0 {
-			t = time.Now()
-			_, err = call("POST", S+"/element/"+back[0]+"/click", nil)
-			say("戻る %.2f 秒 %v", time.Since(t).Seconds(), errText(err))
+			say("押して前の画面が消えるまで %.2f 秒（押す %.2f 秒・確かめ %d 回） %v", time.Since(t).Seconds(), tClick, polls, errText(err))
+			timeIt("移った先で丸ごと（XML）", 1, func() (string, error) {
+				b, err := call("GET", "/source", nil)
+				return fmt.Sprintf("%d KB", len(b)/1024), err
+			})
+			_, _ = call("POST", S+"/wda/dragfromtoforduration", map[string]any{"fromX": 1, "fromY": 422, "toX": 300, "toY": 422, "duration": 0.3})
 		}
 	}
 	// WDA の設定でどれだけ縮むか（snapshotMaxDepth・reduceMotion）
@@ -496,4 +559,9 @@ func bench(call func(method, path string, body any) ([]byte, error), sid string)
 	_, _ = call("POST", S+"/appium/settings", map[string]any{"settings": map[string]any{"snapshotMaxDepth": 50}})
 	_, _ = call("POST", "/wda/homescreen", nil)
 	say("ホームに戻した")
+}
+
+func predQuote(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	return strings.ReplaceAll(s, `'`, `\'`)
 }
