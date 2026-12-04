@@ -1,15 +1,15 @@
 // probe は、iphone-mcp に入れる前に PC で試すための小さな道具（2026-12-04〜）。
 // 道具（MCP）を入れ直さずに、Claude が PC で何度でも動かして確かめる（結果はログで見る）。
 //
-//	probe.exe -conn auto|usb|network [-shots N] [-wda] [-mjpeg 秒] [-fps 数] [-scale 数] [-pair 場所]
+//		probe.exe -conn auto|usb|network [-shots N] [-wda] [-mjpeg 秒] [-fps 数] [-scale 数] [-pair 場所]
 //
-//  1. usbmux の一覧（USB / Network）
-//  2. 選んだ口で、トンネル（CoreDeviceProxy を使う userspace トンネル）を直接張る
-//     go-ios の TunnelManager は Network の端末を飛ばす（「張れない」とある）が、pymobiledevice3 は
-//     同じ CoreDeviceProxy で Wi-Fi でも張れた（2026-12-04）ので、TunnelManager を通さずに張る
-//  3. RSD の握手 → 画面を N 回撮って時間を測る
-//  4. -wda なら WDA を起こし、/status・/screenshot の時間、MJPEG（9100 番）の 1 秒あたりの枚数を測る。
-//     WDA は USE_IP をトンネルの住所にして起こし、家の Wi-Fi からは 8100・9100 番に届かないことも確かめる
+//	 1. usbmux の一覧（USB / Network）
+//	 2. 選んだ口で、トンネル（CoreDeviceProxy を使う userspace トンネル）を直接張る
+//	    go-ios の TunnelManager は Network の端末を飛ばす（「張れない」とある）が、pymobiledevice3 は
+//	    同じ CoreDeviceProxy で Wi-Fi でも張れた（2026-12-04）ので、TunnelManager を通さずに張る
+//	 3. RSD の握手 → 画面を N 回撮って時間を測る
+//	 4. -wda なら WDA を起こし、/status・/screenshot の時間、MJPEG（9100 番）の 1 秒あたりの枚数を測る。
+//	    WDA は USE_IP をトンネルの住所にして起こし、家の Wi-Fi からは 8100・9100 番に届かないことも確かめる
 //
 // 端末の識別番号は出さない（公開 repo に入れないもの）。
 package main
@@ -58,6 +58,7 @@ func main() {
 	quality := flag.Int("quality", 50, "MJPEG の画質（%）")
 	pairDir := flag.String("pair", "", "（使わない。互換のため）")
 	wdaTest := flag.String("wdatest", "../WebDriverAgentRunner", "WDA のテスト本体の名前")
+	watch := flag.Int("watch", 0, "トンネルを張ったまま見張る秒数")
 	port := flag.Int("port", 60305, "トンネルの PC 側の口（道具の 60205 とぶつからないように）")
 	flag.Parse()
 	_ = pairDir
@@ -141,6 +142,40 @@ func main() {
 		say("画面 %d：%d KB・%.2f 秒", i+1, len(png)/1024, time.Since(ts).Seconds())
 		if i == 0 {
 			_ = os.WriteFile("probe-shot.png", png, 0o644)
+		}
+	}
+
+	// -watch：トンネルを張ったまま、一覧に見えるか・画面が撮れるかを 5 秒ごとに記録する
+	// （Wi-Fi だけのとき、画面が消えると一覧から消えたり戻ったりした。そのときトンネルも切れるのかを見る）
+	if *watch > 0 {
+		end := time.Now().Add(time.Duration(*watch) * time.Second)
+		for time.Now().Before(end) {
+			seen := "なし"
+			if l, err := ios.ListDevices(); err == nil {
+				for _, d := range l.DeviceList {
+					if d.DeviceID == pick.DeviceID {
+						seen = "見える"
+					}
+				}
+			}
+			ts := time.Now()
+			res := ""
+			if svc, err := instruments.NewScreenshotService(rd); err != nil {
+				res = "開けない：" + err.Error()
+			} else {
+				png, err := svc.TakeScreenshot()
+				svc.Close()
+				if err != nil {
+					res = "撮れない：" + err.Error()
+				} else {
+					res = fmt.Sprintf("%d KB", len(png)/1024)
+				}
+			}
+			if len(res) > 120 {
+				res = res[:120]
+			}
+			say("見張り：一覧 %s・画面 %s（%.1f 秒）", seen, res, time.Since(ts).Seconds())
+			time.Sleep(5 * time.Second)
 		}
 	}
 
