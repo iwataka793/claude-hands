@@ -704,6 +704,24 @@ func (r *runner) install() {
 			return r.element(id), nil
 		})
 	})
+	set("wdaSettings", func(c goja.FunctionCall) goja.Value {
+		var m map[string]any
+		if len(c.Arguments) > 0 {
+			m, _ = c.Argument(0).Export().(map[string]any)
+		}
+		return r.step("WDA の設定", func() (any, error) {
+			if m != nil {
+				if _, err := r.wda("POST", "/session/{s}/appium/settings", map[string]any{"settings": m}); err != nil {
+					return nil, err
+				}
+			}
+			b, err := r.wda("GET", "/session/{s}/appium/settings", nil)
+			if err != nil {
+				return nil, err
+			}
+			return wdaValue(b), nil
+		})
+	})
 	set("routes", func() goja.Value {
 		if r.opt.Routes == nil {
 			return vm.NewArray()
