@@ -66,6 +66,9 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 | `OneDrive\デスクトップ` ほか | 2026-06-10 に OneDrive のフォルダのバックアップが止まったときに残った前のデスクトップなど（クラウドだけ） | カオルが決める |
 | `C:\Program Files\Sandboxie-Plus\`・`C:\Windows\Sandboxie.ini`・`C:\Sandbox\` | 箱（Sandboxie-Plus 1.18.6。2026-11-28 カオルが入れた）。Claude 用の箱 ClaudeBox の設定は pc-setup.bat が入れる（変えるには Sandboxie の設定のパスワードが要る。カオルだけが知る）。C:\Sandbox は箱の中身 | 本体と設定は触らない。箱の中身は Claude が Sandboxie の機能で空にする（PC.md の「箱」） |
 | `devkit\go-ios\` | ios.exe・wintun.dll・鍵 selfIdentity.plist（iPhone の信頼はこれと結びついている。消すと iPhone で「信頼」をやり直す） | 消さない |
+| `devkit\pymd3\` | pymobiledevice3 11.69.1（GPL-3.0）の Python の venv（2026-12-04。Python 3.14 から）。iPhone の道具の iphone_backup の local_*（PC のバックアップを取る）が使う。入れ直しは `scripts/pc/pymd3-setup.ps1`。tools\bkread.py は試しの写し（道具は自分の中の写しを devkit\iphone-mcp\py に書き出して使う） | 消してよい（入れ直せる） |
+| `devkit\iphone-backup\` | iPhone の PC バックアップ（暗号化なし・約 4 GB・個人の情報。2026-12-04 にカオルが「置いたまま」に決めた）。中を読むため（MCP.md の「PC のバックアップ」）。横の iphone-backup.out.log・.pid は最後に取った回の記録 | 消さない（repo・クラウド・チャットに中身を出さない） |
+| `devkit\downloads\probe\` | 試しの道具 probe.exe（Releases の probe-N）と、その結果の絵（probe-shot.png・probe-sheet.jpg。iPhone の画面が写る） | 試しが済んだら Claude が片付ける |
 | `devkit\setup\` | go.bat / go.ps1（道具が無いときの古いやり方）・config.ps1（ID など。公開しない）・files\・記録 | 消さない |
 | `devkit\installers\` | 入れ直し用：claude-hands-iphone.mcpb（mcp-48）・claude-hands-pc.mcpb（pc-71）と pc-switch.zip（pc-71。常駐役・スイッチと許可の窓・LIVE と DONE の窓・予備の PowerShell の窓・守りの場所と箱の台本）・iloader の .msi・Apple Devices のインストーラー・WebDriverAgentRunner-ss.ipa（wda-6。テスト本体が PlugIns の外の形。古い形は SideStore の更新が通らないので使わない）・Microsoft.Services.Store.winmd | 新しい版が来たら古い版は消してよい（取り置きへ） |
 | Claude の拡張機能 | `AppData\Local\Claude-Data\…\Claude Extensions\local.mcpb.iwataka793.iphone-dev-kit`・`…pc-dev-kit`（.mcpb を入れるとできる）。2026-11-26 に名前を claude-hands に変えたが、拡張機能の中の名前（iphone-dev-kit・pc-dev-kit）はそのまま（変えると別の拡張機能として二重に入るため）。見える名前は「iPhone（claude-hands）」「PC（claude-hands）」 | 触らない（入れ直しは設定の画面から） |
@@ -107,6 +110,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 - カオルの PC・iPhone がつながっていない間に作れるもの（確かめが CI でできるもの）は、`stage/…` のブランチで作って push する。CI（pc-mcp build）は stage のブランチでも組み立てと Windows の通しの試験をするが、入れ直し用（pc-N）は作らない（release は main だけ）
 - PC がつながったら、明日の確かめ（今の main の版）が済んでから stage を main に入れる → 入れ直し用が 1 つできる → カオルの入れ替えは 1 回 → Claude が箱と実機で確かめる（LOG にその回の「PC で確かめること」の一覧を書いておく）
 - 作る前に PC・iPhone で確かめる決まりのもの（LINK-DESIGN・ASK-DESIGN の「PC で確かめること」）は、stage でも作らない（とにかくログ）
+- **iPhone の道具の新しいやり方は、入れ直す前に試しの道具 probe で確かめる（2026-12-04〜）**：tools/iphone-mcp/probe に試す手を書き、stage に push → CI が Releases に `probe-N`（試し用・入れ直し用ではない）を置く → pc_powershell（real・ALLOW）で `devkit\downloads\probe` に落として動かし、出力（ログ）で確かめる。道具に入れる部分は probe と同じコード（パッケージ）にしておく。カオルの入れ直しは、全部確かめたあとの 1 回だけ。このセッションからは Actions の artifact を落とせない（保存先のサイトが許可されていない）ので Releases を使う
 
 ### 2-1. Claude が作った PC の台本・道具は、まず箱で試してから渡す（2026-11-28〜。pc-57）
 

@@ -44,7 +44,7 @@
     },
     {
       "name": "iphone_screenshot",
-      "description": "画面を撮る"
+      "description": "画面を撮る（seconds で動きを並べて）"
     },
     {
       "name": "iphone_elements",
@@ -64,7 +64,7 @@
     },
     {
       "name": "iphone_backup",
-      "description": "iCloud バックアップの時刻を読む・1 日より古ければ今すぐ作る"
+      "description": "iCloud バックアップの時刻を読む・1 日より古ければ今すぐ作る／PC のバックアップを取って中（ショートカットなど）を読む"
     },
     {
       "name": "iphone_lc_install",

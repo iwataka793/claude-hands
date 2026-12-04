@@ -409,7 +409,7 @@ func (a *app) register(s *mcp.Server) {
 			return text(strings.Join(lines, "\n")), nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_screenshot", Description: "iPhone の画面を撮って画像で返す（既定は 1/3 に縮めた JPEG。座標は WDA の単位とほぼ同じ 390x844）"},
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_screenshot", Description: "iPhone の画面を撮って画像で返す（既定は 1/3 に縮めた JPEG。座標は WDA の単位とほぼ同じ 390x844）。seconds を付けると、その秒数の動き（アニメーション・すぐ消える表示）から何枚かを選んで 1 枚に並べて返す"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in screenshotIn) (*mcp.CallToolResult, any, error) {
 			if r := a.gate(ModeView); r != nil {
 				return r, nil, nil
@@ -500,7 +500,7 @@ func (a *app) register(s *mcp.Server) {
 			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opApp(ctx, in.Action, in.Bundle, in.URL) }), nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_backup", Description: "iPhone の iCloud バックアップ（バックアップは iCloud に任せる。docs/MCP.md）：read で「最後に作成されたバックアップ」を読む。ensure は大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替える）の前に使う：1 日より古いときだけ「今すぐバックアップを作成」を押し、取れたかを読み直す（押すかは道具の決まりで決まる）。取れなければ CHECK の窓で知らせるので、大きめの操作には進まずカオルに聞く。入れるもの・自動のバックアップ・消す・容量はカオルが決める。設定の画面を押して進むので操作も可のときだけ"},
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_backup", Description: "iPhone のバックアップ。PC のバックアップ（action=local_*）は画面を使わずに中を読むため：local で取り始め（iPhone でカオルがパスコードを入れる。約 6 分）、local_status で様子、local_shortcuts・local_files・local_cat で読む（見るだけで使える）。iCloud バックアップ（守る用は iCloud に任せる。docs/MCP.md）：read で「最後に作成されたバックアップ」を読む。ensure は大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替える）の前に使う：1 日より古いときだけ「今すぐバックアップを作成」を押し、取れたかを読み直す（押すかは道具の決まりで決まる）。取れなければ CHECK の窓で知らせるので、大きめの操作には進まずカオルに聞く。入れるもの・自動のバックアップ・消す・容量はカオルが決める。設定の画面を押して進むので操作も可のときだけ"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in backupIn) (*mcp.CallToolResult, any, error) {
 			if strings.HasPrefix(in.Action, "local") {
 				return a.localBackup(in), nil, nil

@@ -2,6 +2,26 @@
 
 新しいものが上。
 
+## 2026-12-04 朝：iPhone をケーブルなし（Wi-Fi）で・画面の動き・PC のバックアップから中を読む（試しの道具 probe で確かめてから道具に入れた）
+
+- カオル「ぜんぶやろう」（go-ios で読めるもの・pymobiledevice3・画面なしで読む・Wi-Fi・動画）。「差し替えはこちらで、最小限で済むよう、サンドボックスなどを使ってそちら側でループで回して」→ 道具を入れ直さずに試すため、**試しの道具 probe**（tools/iphone-mcp/probe）を作り、stage の CI で Releases の `probe-N` に置いて PC に落として動かした（OPERATIONS.md 2-0）
+- 自動ロック：12/2 10:29 に「なし」にしたまま iPhone が外れ、12/4 09:43（さし直したとき）まで戻らなかった → カオル OK で「操作中だけなし・5 分使わなければ戻す」に変えた（autolock.go）
+- **go-ios で読めるもの**（ios.exe 1.3.2・usbmux のまま。トンネルなし）：電池（残り・充電の回数）・容量・落ちた記録・lockdown の値。トンネルが要るもの：動いているもの・画面・instruments。道具の iphone_info がもう持っている分がほとんど
+- **pymobiledevice3 11.69.1**（GPL-3.0）を `devkit\pymd3` の venv に入れた（Python 3.14）。iOS 27.2.1 につながる。`backup2 backup --full` で PC にバックアップ（暗号化なし・4 GB・5 分 37 秒。始めると iPhone に「パスコードを入力」が出て、カオルが入れた）
+  - 中を読む bkread.py：ショートカットは HomeDomain `Library/Shortcuts/Shortcuts.sqlite`（ZSHORTCUT・ZSHORTCUTACTIONS の手・ZUNIFIEDTRIGGER の引き金・ZSHORTCUTRUNEVENT の動いた記録）。シフト自動の 5 つの時刻が 12/2 20:00〜12/4 08:30 で全部うまく動いた記録、DevKitRefresh6 の 12/03 21:00 の記録を確かめた。Pythonista は `AppDomainGroup-group.pythonista`
+  - カオルが決めた：PC のバックアップは**置いたまま**（2 回目から変わった分だけで速い）。repo・クラウドには出さない
+- **Wi-Fi だけ（USB を抜いた）**：
+  - usbmux に Network として出る（Wi-Fi 同期）。go-ios の lockdown（電池など）は Wi-Fi でも動く。go-ios の `tunnel start` は Wi-Fi ではトンネルを張らない（`tunnel ls` が空・instruments が使えない）。中を読むと、TunnelManager が Network の端末を飛ばしていた（「張れない」とある）
+  - pymobiledevice3 は Wi-Fi でも同じ CoreDeviceProxy で root なしのトンネルを張れた（動いているもの 5 秒・画面 5 秒）→ go-ios の `ConnectUserSpaceTunnelLockdown` を TunnelManager を通さずに呼ぶと **go-ios でも張れた**（probe-51：トンネル 0.6 秒・画面 1.0 秒・WDA の起動 3.1 秒・WDA の画面 0.65 秒）
+  - **画面が消えると切れる**：画面が消えている間は一覧に見えたり見えなかったり（100 秒で 2 回）、そのうち全く見えなくなる。画面をつけていれば見え続ける。トンネルを張ったまま画面を消すと、その場で一覧から消え、画面も撮れなくなった（10:34）
+- **画面の動き**：WDA の MJPEG（9100 番）をトンネルの中で読んだ。Wi-Fi・30 枚/秒・大きさ 50% の設定で **29.2 枚/秒**（5 MB/秒）。USB・10 枚/秒・33% で 9.6 枚/秒（1 枚 92 KB）。WDA は USE_IP（トンネルの住所）で 8100 も 9100 もトンネルの口だけで待ち、PC から iPhone の Wi-Fi の住所へつなぐと 8100・9100 とも届かなかった（よい）。go-ios の `screenshot --stream` は 6 枚/秒で 0.0.0.0 で開くので使わない
+- 道具に入れたもの（次の版）：
+  - USB が無ければ Wi-Fi でつなぐ（USB を先に）。Wi-Fi で画面が消えて見えないときは、ロック中と同じに 45 秒まで待つ（LIVE に赤）。Wi-Fi の間に USB がさされたら USB でつなぎ直す。`iphone_status` に「つなぎ方」
+  - `iphone_screenshot` seconds：動きを 8 枚（frames）並べた 1 枚の絵（probe で 784x840・123 KB を見て確かめた）。WDA がトンネルの口だけで待っているときだけ
+  - `iphone_backup` local（PC にバックアップを取り始める）・local_status・local_shortcuts・local_files・local_cat。bkread.py は道具に埋め込んだ
+  - 道具の数は 15 のまま
+- 片付け：go-ios の試しのトンネル（pid 12264）は止まっていた。`devkit\go-ios` の probe-*.png / .log、`devkit\downloads\probe` は試しの残り（画面が写っている）
+
 ## 2026-12-02 昼 2：勤務のアラームとスリープの 5 つを 1 つ（シフト自動）にまとめた
 
 - カオル「出勤する時間・退勤後の睡眠時の邪魔が入らないようにする機能を損なわなければ一つにまとめて」。12 月のカレンダー（2直 12/2〜4・休 5〜6・1直 7〜9・3直 10〜12・明け 13）と計算（基準日 2025-2-15・何日目＝日数 %12+1。12/2 が 8 日目）が合うのを確かめてから
