@@ -259,6 +259,7 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - OneDrive のいちばん上は 2 つに分ける（2026-12-05 夜に今の形にした）：`1_バックアップ（PC の控え）`（PC にあるものの控え。中に `PC-Backup`。PC に出すのはこれだけ）と `2_移したデータ（本体はクラウドだけ）`（PC から移したもの・クラウドにしか無いもの。`01_仕事`〜`05_電子書籍`・`Videos`・`ドキュメント`・`claude-hands`）。claude-hands の分は `2_移したデータ（本体はクラウドだけ）/claude-hands/`（datasets・installers・sim・downloads-auto）。ほかに一番上に残るのは Microsoft のアプリが使う決まった場所（個人用 Vault・アプリ・Attachments・Microsoft File Share・Microsoft Copilot Chat ファイル。動かさない）と「OneDrive をクラウドで開く.url」
 - 見るとき：PC の OneDrive のフォルダ（%USERPROFILE%\OneDrive）の「OneDrive 移したデータを開く.url」（カオルの頼みでデスクトップではなくここ。ブラウザの OneDrive で `2_移したデータ（本体はクラウドだけ）` が開く。URL は `https://onedrive.live.com/?id=<フォルダの id>&cid=<ドライブの id>`。id は `rclone lsjson --dirs-only onedrive:` の ID 欄の「#」の右と左。id は記録に書かない）。中身の大きさは `rclone size "onedrive:<フォルダ>"`
 - 移す手順：`rclone copy <PC の元> onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/<先>` → `rclone check <元> <先> --one-way` で「0 differences」を確かめる → カオルに聞いてから PC の元を消す（大きいものは取り置きに入らないので、取り置きを通さずに消す。控えは OneDrive と OneDrive のごみ箱 30 日）
+- pc_powershell から呼ぶとき：**`real: true` で、名前だけ `rclone …` と書く**（PATH に入っている。`& $変数` で呼ぶと「中身が決まっていない呼び出し」で ALLOW が要る・real を付けないと箱で動いて鍵が見えず失敗する・`WinGet\Links\rclone.exe` は無い）。2026-12-05 夜にこの 3 つで 3 回やり直した
 - クラウドの中だけで動かす：`rclone move onedrive:A onedrive:B`（PC には落ちない）。大きさは `rclone size`、一覧は `rclone lsd`
 - 同期のフォルダ（%USERPROFILE%\OneDrive）は通さないので、PC とクラウドの二重にはならない
 
