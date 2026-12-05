@@ -22,8 +22,10 @@
 [Windows PC]（カオルの PC。Claude はデスクトップアプリ経由でつなぐ）。置き場所の全部と、それぞれ何かは 1-1
    ├─ %USERPROFILE%\devkit\go-ios\ios.exe   … iPhone とやりとりする道具（go-ios v1.3.2）
    ├─ %USERPROFILE%\devkit\switch-app\     … 予備のスイッチの窓（PowerShell。今の窓は devkit\hands\claude-hands-switch.exe）
-   ├─ %USERPROFILE%\devkit\installers\     … 入れ物（.mcpb・.msi・.ipa など）
-   └─ %USERPROFILE%\devkit\setup\          … 台本（go.bat / go.ps1 / plan.json）、ID などの設定 config.ps1（公開 repo に入れない）、記録（runs\）
+   ├─ %USERPROFILE%\devkit\pc-agent\ ・hands\ ・iphone-mcp\ … 道具の常駐役・窓・記録
+   ├─ %USERPROFILE%\devkit\setup\          … ID などの設定 config.ps1（公開 repo に入れない）と古いやり方の go.bat（GOBAT.md）
+   ├─ WSL の Ubuntu-24.04                  … iPhone のシミュレーター（x86sim）と xtool（3-5c）
+   └─ OneDrive（rclone の onedrive:）      … 控え（1_バックアップ）と、PC から移したもの（2_移したデータ。入れ直し用・研究の材料など）（3-5d）
 
 [iPhone 16e / iOS 27.2.1]（USB で PC につなぐ）
    ├─ LiveContainer … 自作アプリ（DevKit など）はこの中で動かす。SideStore も中に同梱
@@ -46,12 +48,11 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 
 ### 1-1. PC のどこに何があるか（2026-11-25 に整理した）
 
-カオルに「これは何？」と聞かれたら、この表で答える。ここに無いものは、開発とは関係のないカオルのもの（勝手に動かさない）。
+カオルに「これは何？」と聞かれたら、この表で答える。前にあって今は無いもの（Docker・古い .bat など）は LOG.md の 2026-11-25。ここに無いものは、開発とは関係のないカオルのもの（勝手に動かさない）。
 
 | 場所 | 中身 | 消してよいか |
 | --- | --- | --- |
 | デスクトップ「Claude 操作スイッチ」 | スイッチの窓を開くショートカット（アイコンは緑と灰色のスイッチ 2 つ） | 消してもよい（pc-setup.bat を動かすとまた作る） |
-| デスクトップ `selfIdentity.plist` | 鍵の写し（go-ios を別のフォルダで動かしたときにできたもの）。2026-11-25 にカオルが消した。本物は `devkit\go-ios`。またできたら、カオルに聞いてから消す | — |
 | `devkit\switch-app\` | 予備のスイッチの窓（devkit-switch.ps1 / .vbs / .ico。`/old` で開く）。アイコンはデスクトップのショートカットも使う | 消さない |
 | `devkit\requests\` | Claude の道具がスイッチ不足のときに置く「頼み」と、窓の返事（*.answer.json） | 消さない |
 | `devkit\iphone-mcp\` | iPhone の道具の状態：mode.txt（スイッチ）・last-used.txt・server.log・logs\（iPhone のログ。100 MB ずつ回して 2 つまで。mcp-25 から）・backup\（LiveContainer に入れ替える前の DevKit の控え）・files\ | 消さない（backup の古いものは消してよい） |
@@ -69,21 +70,16 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 | `devkit\pymd3\` | pymobiledevice3 11.69.1（GPL-3.0）の Python の venv（2026-12-04。Python 3.14 から）。iPhone の道具の iphone_backup の local_*（PC のバックアップを取る）が使う。入れ直しは `scripts/pc/pymd3-setup.ps1`。読む台本 bkread.py は道具が自分の中の写しを devkit\iphone-mcp\py に書き出して使う | 消してよい（入れ直せる） |
 | `devkit\iphone-backup\` | iPhone の PC バックアップ（暗号化なし・約 4 GB・個人の情報。2026-12-04 にカオルが「置いたまま」に決めた）。中を読むため（MCP.md の「PC のバックアップ」）。横の iphone-backup.out.log・.pid は最後に取った回の記録 | 消さない（repo・クラウド・チャットに中身を出さない） |
 | `devkit\downloads\probe\` | 試しの道具 probe.exe（Releases の probe-N）と、その結果の絵（probe-shot.png・probe-sheet.jpg。iPhone の画面が写る）。試すときだけできる | 試しが済んだら Claude が片付ける（2026-12-04 の分は取り置きへ送った） |
-| `devkit\setup\` | go.bat / go.ps1（道具が無いときの古いやり方）・config.ps1（ID など。公開しない）・files\・記録 | 消さない |
+| `devkit\setup\` | go.bat / go.ps1（道具が無いときの古いやり方。[GOBAT.md](GOBAT.md)）・config.ps1（ID など。公開しない）・files\・記録 | 消さない |
 | `devkit\installers\` | **2026-12-05 から空（README.txt だけ）**。入れ直し用（.mcpb・pc-switch.zip・iloader の .msi・Apple Devices・WDA の .ipa など）は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/installers/` に移した。使うときだけ `rclone copy onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/installers/<名前> %USERPROFILE%\devkit\installers\` で落とし、使い終わったら消す | 新しい版は OneDrive に上げ、古い版は OneDrive から消す |
 | Claude の拡張機能 | `AppData\Local\Claude-Data\…\Claude Extensions\local.mcpb.iwataka793.iphone-dev-kit`・`…pc-dev-kit`（.mcpb を入れるとできる）。2026-11-26 に名前を claude-hands に変えたが、拡張機能の中の名前（iphone-dev-kit・pc-dev-kit）はそのまま（変えると別の拡張機能として二重に入るため）。見える名前は「iPhone（claude-hands）」「PC（claude-hands）」 | 触らない（入れ直しは設定の画面から） |
 | `ドキュメント\pwtest-docker-code.zip` | Docker に残っていた pwtest（2026-02 の PC 版。CityRank の前身）のイメージ 3 つ（cloudv2:run・cloudv2:test・pwtest-core）から取り出した Python のコード。ほかに写しが無かったので残した | カオルが決める |
-| Docker Desktop | 2026-11-25 にアンインストールした。どの開発でも PC の Docker は使っていない（CityRank の観測の箱は GitHub の上で作る）。Git（`C:\Program Files\Git`）は残した（今は使っていないが軽い） | — |
-| 開発の道具でアンインストールしたもの（2026-11-25） | Swift Developer Toolkit 6.4.3・Visual Studio Build Tools 2022・Windows SDK・VS Installer（11/24 に Windows で swift test を試すために入れた。今は GitHub の CI で試す）。また要るときは winget で入れ直す | — |
 | `AppData\Local\ms-playwright` | Playwright のブラウザ（701 MB・2026-08）。今は使っていないが、カオルが「あとで使うかも」で残した | 消さない |
 | `.cache\codex-runtimes` | OpenAI の ChatGPT（Codex）アプリの部品（2.4 GB）。アプリはストア版で入っていて、いつも動いている（サービス「ChatGPT」） | 消さない（アプリを使うなら要る） |
 | スタートアップ「新しい Outlook（最小化で起動）」 | Windows の起動時に新しい Outlook（olk）を最小化で開く。新しい Outlook は閉じると通知が来ないので、開いたままにするため（2026-11-25） | 消さない |
 | `devkit\setup\outlook-new-check.ps1` | 新しい Outlook の設定の点検（そのまま実行）と戻し（-Fix）。repo の `tools/pc-settings/` が元。手で確かめる一覧も出す | 消さない |
 | `devkit\setup\backup\Outlook（最小化で起動）.lnk` | 昔の Outlook（classic）の自動起動のショートカット。新しい Outlook に替えたので外した（両方動くと通知が二重） | classic に戻すときはスタートアップへ戻す |
-| `AppData\Local\Microsoft\Olk_old_20261125` | 新しい Outlook の古いデータ（534 MB。7 月の古いアカウントが残っていてサインインできなかったので、リセットの前に名前を変えた）。2026-11-25 にカオルの許可でごみ箱へ | — |
-| ダウンロード・デスクトップの .bat | もう無い。スイッチは窓に替えた（2026-11-25 にごみ箱へ）。.bat は Releases の zip の中に予備として残っている | — |
 
-- 2026-11-25 にごみ箱へ送ったもの：ダウンロードの iphone-mcp・pc-mcp（古い .bat と pc-agent.exe）、デスクトップの .bat 7 つ、`devkit\iphone-dev-kit`（11/24 に Windows で swift test を試したときの repo の写しとビルドの残り 174 MB。今は CI で試す。要るときは clone し直す）、古い .mcpb、作業の残り。ごみ箱から戻せる
 - 版の確かめ方：iPhone は iphone_status の「版」、PC の道具は拡張機能の server\pc-mcp.exe の日付、常駐役は pc_status の「版」
 
 ## 2. 開発の 1 周
@@ -97,12 +93,12 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
    - Releases の `build-N` に DevKit.ipa・simulator-check.zip（シミュレーターの画面）・simulator-test.log が置かれる
    - このセッションからは Releases を作れない（403）。作るのは Actions に任せる
 3. **シミュレーターで確かめる**：`curl -sL https://github.com/iwataka793/claude-hands/releases/download/build-N/simulator-check.zip` などで取って見る
-4. **iPhone に入れる**（人の手なし。2026-11-24 確認済み）：3-5 の手順で PC から LiveContainer に直接置く
+4. **iPhone に入れる**（人の手なし）：`iphone_lc_install`（Releases の DevKit.ipa を LiveContainer に入れ替える。[MCP.md](MCP.md)）。ほかの repo のアプリは 3-5b
    - 予備：カオルに Safari で `https://github.com/iwataka793/claude-hands/releases/latest/download/DevKit.ipa` を開いて LiveContainer で入れてもらう
    - 入ったかどうかは DEVKIT のログの `commit=` か、画面下の `build:` がコミット番号と同じかで確かめる
    - 比べる相手は「入れた build-N のタグのコミット」。ios.yml は App/・Core/・ios.yml・scripts/*.sh が変わったときだけ動くので、ほかのファイル（docs など）だけのコミットでは新しい build-N はできない
    - Actions が実行中なら、終わるまで待ってから比べる
-5. **実機で動かして見る**：PC の go.bat（3 章）。ログ・画面・操作が一度にできる
+5. **実機で動かして見る**：iPhone の道具（`iphone_app`・`iphone_do`・`iphone_devkit`・`iphone_logs`）。道具が無いときだけ go.bat（[GOBAT.md](GOBAT.md)）
 6. **記録**：分かったことは LOG.md の一番上に書く
 
 ### 2-0. PC・iPhone が無いときは stage のブランチで用意しておく（2026-11-29〜）
@@ -132,99 +128,17 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 
 **ブラウザ（Chrome）を動かすとき**は、道具に `browser_read` があればそれを使う（[PC.md](PC.md) の「ブラウザ」）。読む順は：部品の一覧（browser_read）→ 文字（mode=text）→ ページの中のデータ（browser_js。見えているものだけ）→ 画像（browser_screenshot）は最後。次の手が読めるときは browser_do に何手もまとめる（1 回の往復で済む）。人のまねをしなくてよい（2026-11-26 カオル）
 
-**iPhone のときは、まず MCP（[MCP.md](MCP.md)）が使えるか確かめる**：道具に `iphone_status` があれば、iPhone の確認・操作・DevKit の入れ替えはそれで行う（速い）。スイッチがオフなら、カオルに「見るだけ」か「操作も可」にしてもらう。MCP が無いときだけ、以下の go.bat のやり方を使う。
+**iPhone のときは、まず MCP（[MCP.md](MCP.md)）が使えるか確かめる**：道具に `iphone_status` があれば、iPhone の確認・操作・DevKit の入れ替えはそれで行う（速い）。スイッチがオフなら、カオルに「見るだけ」か「操作も可」にしてもらう。MCP が無いときだけ、古い go.bat のやり方（[GOBAT.md](GOBAT.md)）を使う。
 
 ### 3-1. つながっているか
 
-- `get_device_info` → `connectedFolders` に `%USERPROFILE%\Downloads`（ユーザーフォルダの Downloads） があれば OK
-- つながらないとき：PC が寝ている／Claude デスクトップアプリが閉じている。カオルに頼む
+- `pc_status`（常駐役・スイッチ・版）と `iphone_status`（USB / Wi-Fi・ロック・版）を見る。スイッチが足りないときは、道具を why 付きで呼べばカオルの PC に「許可しますか？」の窓が出る
+- 道具が見えない・答えないとき：PC が寝ている／Claude デスクトップアプリが閉じている／常駐役が止まっている。何が足りないかをカオルに言う
 - iPhone は USB でつなぎ、ロックを外してもらう（ロック中はつながらないことがある）
 
-### 3-2. 台本を置く（初回・更新時）
+### 3-2〜3-5. 古いやり方（go.bat・plan.json）
 
-最初に、PC の go.ps1 / go.bat が repo と同じかを確かめる（`device_stage_files` で取って `cmp`）。違えば置き直す。
-
-repo の `scripts/pc/` を PC の `%USERPROFILE%\devkit\setup\` に置く（2026-11-25 に Downloads\devkit-setup から移した）。このフォルダが get_device_info の connectedFolders に無ければ、先に `device_request_folder_access` で `~\devkit\setup` をつないでもらう。
-
-1. `SendUserFile` で go.ps1 / go.bat を送る（file_uuid が返る）
-2. `device_commit_files` で `<ユーザーフォルダ>\devkit\setup\go.ps1`（get_device_info の connectedFolders の下） などに書く（既にあるなら `force: true`）
-3. 初回だけ：`config.example.ps1` を元に `setup\config.ps1` を作って置く（Claude が作れる。LiveContainer の bundle id は `ios apps --list` の LiveContainer の行だけを絞って調べる）
-   - 値は PC の中だけに置く。公開 repo に書かない
-
-.ps1 は「UTF-8（BOM 付き）＋ CRLF」でないと、Windows PowerShell 5.1 で日本語が壊れる。repo では `.gitattributes` で CRLF にし、BOM はファイルに入れてある。新しく作るときも同じにする。
-
-### 3-3. 実行する（go.bat）
-
-1. `plan.json`（3-4）を作り、`SendUserFile` → `device_commit_files` で `setup\plan.json` に置く
-2. computer use でエクスプローラーを開き、`devkit\setup` の `go.bat` をダブルクリックする
-   - 開き方：`computer_open_application("エクスプローラー")`（またはタスクバーのフォルダのアイコン）→ ホームが開くので、アドレス欄の上の一覧から「devkit」→「setup」と開く
-   - 許可していないアプリ（通知の窓など）が一番前にあるとクリックが断られる。エクスプローラーの窓を一度押して前に出してからやり直す
-   - 初回は `computer_resolve_access(["File Explorer"])` → `computer_request_access`
-   - エクスプローラーは click 権限だけ（打鍵・右クリック不可）。ダブルクリックで .bat を動かすのは可
-   - 一覧の並びはファイルを置くたびに変わる（新しい順）。**ファイルを置いたら 2 秒待ち、押す直前に `computer_zoom` で名前を確かめてから、別の呼び出しで押す**（zoom と押すのを同じ batch に入れると確かめた意味がない。2026-11-24 に config.ps1 を開いてしまった）
-   - 待ちは 1 回 50 秒まで。長いときは分けて待つ
-3. 結果を読む：`device_stage_files` で `setup\last-result.txt` を取る。画面は `runs\<日時>-<name>\*.png`
-   - かかる時間：WDA ありで 40〜90 秒（トンネル 15 秒＋WDA の起動 5 秒＋操作）。最後の行が `== 完了` なら終わっている。1 行目の時刻が今回のものかも確かめる（前の結果を読まない）
-   - iPhone のログの時刻は PC の記録より 2 秒ほど早く出ることがある（時計のずれ）
-4. 終わったら `computer_release_lock`
-
-### 3-4. plan.json の書き方
-
-```json
-{
-  "name": "swipe",
-  "match": "DEVKIT",
-  "wda": true,
-  "target": "livecontainer",
-  "actions": [
-    {"do": "activate"},
-    {"do": "screenshot", "name": "before"},
-    {"do": "drag", "from": [195, 250], "to": [195, 550], "duration": 0.2},
-    {"do": "tap", "at": [195, 400]},
-    {"do": "wait", "sec": 2},
-    {"do": "source"},
-    {"do": "screenshot", "name": "after"}
-  ]
-}
-```
-
-- よく使う形（DevKit を前に出して上下にスワイプ）：`{"name":"check","match":"DEVKIT","wda":true,"target":"livecontainer","actions":[{"do":"activate"},{"do":"wait","sec":2},{"do":"drag","from":[195,250],"to":[195,550]},{"do":"wait","sec":2},{"do":"drag","from":[195,550],"to":[195,250]},{"do":"screenshot","name":"after"}]}`
-  - `activate` で LiveContainer の一覧（マイアプリ）が出たときは、DevKit は動いていない。`{"do":"tapText","text":"実行"}` と `wait` 8 秒を足す。どちらが出るかは、その前の状態しだい
-- `match`：iPhone のログから抜き出す文字（正規表現）。結果に最後の 60 行が出る。全部は `runs\...\syslog-match.txt`
-- `wda: false`：操作せず、`seconds` 秒ログを取って前後の画面を撮るだけ
-- 座標は WebDriverAgent の単位（iPhone 16e は 390×844）。結果の「画面の大きさ」に出る
-- `source`：画面の部品一覧（XML）。ボタンの位置や文字を調べるのに使う
-- `target`：`livecontainer` は config.ps1 の LiveContainer。ほかのアプリは bundle id を書く
-- ほかの操作：`terminate`（アプリを終わらせる）、`tapText`（`"text":"実行"` のように文字で部品を探して押す。`index` で何番目か）、`tree` / `pull` / `push` / `pushdir`（開発者署名のアプリの中のファイル。書き方は go.ps1 の先頭）
-- WDA の失敗は理由（返ってきた本文）も結果に出る
-
-### 3-5. DevKit を LiveContainer に直接入れる（確認済み）
-
-LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て、古ければ実行ファイルにパッチを当てて自分の証明書で署名し直す。これを使う。
-
-1. 今の `LCAppInfo.plist` を取る（plan）：
-   `{"name":"lc-pull","wda":false,"actions":[{"do":"pull","app":"livecontainer","path":"/Documents/Applications/io.github.iwataka793.devkit.app"}]}`
-   → `device_stage_files` で `runs\<日時>-lc-pull\pulled\io.github.iwataka793.devkit.app\LCAppInfo.plist` を取る（これが控えにもなる）
-2. クラウドで作る：Releases `build-N` の DevKit.ipa を取り、
-   `python3 -I tools/lc-install/prepare.py DevKit.ipa LCAppInfo.plist out/`
-   （.app の中身 ＋ `LCPatchRevision` を消した LCAppInfo.plist ができる）
-3. `out/` の各ファイルを `SendUserFile` → `device_commit_files` で `setup\files\` に置く（`force: true`）
-4. plan で入れて起動：
-   ```json
-   {"name":"lc-install","match":"DEVKIT","wda":true,"target":"livecontainer","actions":[
-     {"do":"terminate"},
-     {"do":"pushdir","app":"livecontainer","local":"files","remote":"/Documents/Applications/io.github.iwataka793.devkit.app"},
-     {"do":"activate"},{"do":"wait","sec":2},
-     {"do":"tapText","text":"実行"},{"do":"wait","sec":8},
-     {"do":"screenshot","name":"after-run"}
-   ]}
-   ```
-   - 先に `terminate` で LiveContainer を止める（動いている実行ファイルを上書きしない）
-   - LiveContainer の画面は日本語（ボタンは「実行」）。`tapText` で押せる
-   - LiveContainer を起動し直したとき、前に動かしていたアプリがそのまま立ち上がることがある（`tapText` が 0 個でも、DEVKIT のログが出ていれば起動している）
-5. 確かめる：DEVKIT のログの `commit=` が新しい番号か、`after-run.png` の画面下 `build:`
-- 注意：`pushdir` は上書きだけで、新しい版で無くなったファイルは消えずに残る
-- うまくいかないときは、1 の控え（pulled の中身）を `files` にして `pushdir` すれば元に戻せる
+道具（iphone_・pc_）が無いときだけ使う。手順は [GOBAT.md](GOBAT.md) に移した（2026-12-05）。DevKit の入れ替えは今は `iphone_lc_install`
 
 ### 3-5b. ほかの repo のアプリ（CoatPulse など）を LiveContainer に入れる（2026-12-05 確認済み）
 
@@ -265,10 +179,10 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 
 ### 3-6. 守ること（PC）
 
-- 結果（last-result.txt・iPhone のログ）には、チーム ID 付きの bundle id や端末の名前が入る。LOG.md などに写すときは `<チームID>` のように伏せる
+- 結果（道具の返事・iPhone のログ・古いやり方の last-result.txt）には、チーム ID 付きの bundle id や端末の名前が入る。LOG.md などに写すときは `<チームID>` のように伏せる
 - iPhone の出力は**必要な行だけに絞ってから読む**。`ios apps --list` などはアプリ一覧が全部出る（個人情報）
 - SideStore の記録（ConsoleLogs）には Apple ID のメールアドレスやログイン用の一時データが入る。チャットに出さない・repo に入れない
-- PC のファイルを消すときは、先にカオルに確認する。消すときは完全削除ではなく「ごみ箱へ」（`Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(..., 'SendToRecycleBin')`）
+- PC のファイルを消すときは、先にカオルに確認する。消すのは `pc_trash`（取り置きに 30 日。戻すのはカオル）。取り置きに入らない大きいものは、カオルに聞いてから `recycle: true`（ごみ箱）
 - iloader のパスワード（資格情報マネージャー "iloader"）には触らない
 
 ---
@@ -331,48 +245,18 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 
 ---
 
-## 8. 未検証・これから
+## 8. 残りの作業（2026-12-05 に見直した。済んだものは LOG.md にある）
 
-- 新しいセッションでの試験は 2026-11-24 に済み（LOG 参照）。手順が大きく変わったらもう一度やる
+番号は前の一覧のまま（CHECK-ALL.md などから指しているため）。始める前にカオルと順番を決める。
 
-### 次に PC がつながったらやること（2026-11-25 カオルに頼まれた）
-
-PC の道具（[PC.md](PC.md)）を入れて確かめる：
-1. （済 2026-11-25。2〜5 も済。残りは DPI と画面・部品の操作）Releases の最新の `pc-N`（いまは pc-4）の `claude-hands-pc.mcpb` と `pc-switch.zip` を PC のダウンロードに置く
-2. カオルに `pc-switch.zip` の中の `pc-setup.bat` を 1 回実行してもらい、`claude-hands-pc.mcpb` を拡張機能に入れてもらう
-3. カオルに PC-VIEW を押してもらい、`pc_status` → `pc_disk`（引数なし）→ `pc_problems` で、カオルの PC で実際に動くか確かめる
-4. PC-ALLOW の流れ（UAC の「はい」→ 10 分の許可 → 切り替えで取り消し）を 1 回試す
-5. PC.md の最後の「まだ確かめていないこと」（ストア版 Claude からの 127.0.0.1 と token.txt・UAC と %ProgramData% の書き込みの制限・.bat の日本語・画面の拡大率）を 1 つずつ確かめて、PC.md と LOG.md を直す
-
-iPhone の道具（[MCP.md](MCP.md)）の残り：
-6. （済 0.1.7）文字で押す（iphone_tap_text）：同じ文字が複数あるとき、見えていて押せる方を選ぶ（マップの「出発」で外れた）
-7. （済 0.1.7。かかっている・外れているの両方を実機で確かめた）ロックの判定：画面（真っ黒）ではなく iOS の状態で見て、外れていなければ「カオルに外してもらう」と返す
-8. （済 0.1.7）ログを PC のファイルにも残す（3 万行からあふれて、前のことを確かめられなかった）
-9. （済 2026-11-25）設定アプリの操作（名前で開く → 検索欄に打つ → スクロールして探す。見るだけで何も変えない）と、ショートカットを 1 つ作って URL で実行するところまで確かめる
-10. （済 2026-12-02。更新が効かなかった本当の理由は WebDriverAgent の PlugIns の形だった。直した形で入れ直し、Refresh All とショートカットの両方で WDA・LiveContainer とも 7 日に戻った。自動更新は毎日 21:00 のオートメーションから DevKitRefresh6（Wi-Fi・6 日・VPN 接続を見てから更新。LOG 2026-12-02 朝 2）。画面ロック中の本番は 12/8 21:00 に記録で確かめる）SideStore に、ショートカットから入れ直し（Refresh All）を呼ぶ機能があるか見る（次の入れ直しの期限は 12 月 1 日ごろ）
-
-安全の見直し（2026-11-25）：
-
-11. （済 2026-11-25）PC に残っていた SideStore のログの写しは消した
-
-遠隔で PC の電源を入れる（Wake-on-LAN）の下調べ（2026-11-25 カオルの頼み）：
-
-12. （終わり 2026-11-25：今の PC では合図で起こせないと分かり、カオルが打ち切った。試しのものは片付けた。LOG 参照）PC の道具で、見るだけで調べる（何も変えない）：スリープの方式（`powercfg /a`。モダン スタンバイか S3 か）、LAN アダプター（USB-C の変換）の種類と起こす機能（`Get-NetAdapter`・`Get-NetAdapterPowerManagement`・`Get-NetAdapterAdvancedProperty` のマジックパケット）、起こせる機器（`powercfg /devicequery wake_armed`）、最近の起きた理由（イベントログの Power-Troubleshooter）。見込み：USB の LAN アダプターは電源を切った状態からは起こせない。スリープからなら見込みあり。結果と、変えるなら要る設定をまとめてカオルに出し、変えるのは決めてから
-
-iPhone の中身を調べる道具（PC の道具の iPhone 版。2026-11-25 カオルの頼み）：
-
-13. （済 2026-11-25。仮の位置・Safari のページ・DevKit ののぞき窓まで）今の iPhone の道具は画面の操作が中心。PC の道具のように、iPhone の中身を見る道具にする。先に、各窓口が iOS 27 で答えるかを見るだけで 1 つずつ試す（go-ios v1.3.2 に部品あり）：端末の情報と空き容量（lockdown・disk_usage）、アプリごとの大きさ（installationproxy）、クラッシュの記録（crashreport。ほかのアプリの分も）、プログラムごとの CPU・メモリ（instruments の sysmontap）、電池の状態（diagnostics の IORegistry）、構成プロファイル（mcinstall）。答えたものだけを道具にする（5〜7 個に抑える。見るだけで使える）。アプリの一覧・クラッシュの記録は個人の情報なので repo に写さない
-    さらに、画面を毎回操作するのではなく、中から動かす分も同じ形で試す（カオルの頼み：PC の道具のように効率よく内部で動く）：アプリの起動・終了（instruments の processcontrol。WDA なし）、自分のアプリ・LiveContainer のファイルの読み書き（house_arrest。テストのデータ・設定）、写真などのフォルダ（afc）、クリップボードへの書き込み（pasteboard。打つ代わりに貼る）、URL・ショートカットの直接実行、開発用の仮の位置（simlocation）、言語・時刻の形式・タイムゾーンなどの一部の設定（lockdown。変える前にカオルに確かめる）、WDA なしの画面（instruments の screenshot）、Safari の中のページ（webinspector。設定でオンが要る）。ほかのアプリの細かい操作だけは画面（WDA。部品の名前で押す）が残る。自分のアプリには PC から呼べる受け口（のぞき窓）を入れる
-
-残り（2026-11-25 時点）：
-
-14. 「消してから打つ」：設定の検索欄は 0.1.16 で確かめた（2026-11-25。「Wi-Fi」→「一般」に入れ替わった）。残り：Flutter のアプリで「消してから打った」と返したのに実際は消えていなかった件（Wolow で見つけた。Wolow は消したので、次に Flutter のアプリを触るときに、打ったあとに欄の値を読んで確かめるよう直す）
-15. PC の道具：画面の拡大率（DPI）が 100% でないときの座標と、画面・部品の操作（pc_ui_do・pc_keys）を、カオルの PC で確かめる
-16. （済 2026-11-26）ブラウザの道具をカオルの PC で確かめた（pc-13：chrome://inspect のリモートデバッグ・Chrome の許可・ブラウザのスイッチ・速さ。PC.md の「ブラウザ」）。残り：ふつうのサイト（買い物・設定の画面）で、読む量（トークン）と往復の数を見る
-17. 守りと窓の作り直し（2026-11-26〜27 に設計だけ。[ASK-DESIGN.md](ASK-DESIGN.md)）：作る前に、PC で確かめること 12 こ（ASK-DESIGN.md の最後。古い道 go.bat の転送を PC の中だけに直すことも含む）を記録を取って確かめる。作るのはカオルが「作って」と言ってから
-18. 3 つの手の連動（[LINK-DESIGN.md](LINK-DESIGN.md)）：2026-11-29 に 17 を待たずに作った（台本の iPhone・iCloud の手・COMPARE・見張り AUTO・外からの入口。LINK-DESIGN.md の「作ったもの」）。作る前の確かめ 5 つは LOG.md の 11-29 朝 5
-19. iPhone を中から扱う（2026-11-27 に方針だけ。[LINK-DESIGN.md](LINK-DESIGN.md) の「iPhone を中から扱う」）：内部の窓口の棚卸し → 読むだけの窓口を試す → 読み方を比べる（Claude の分かり方を第一に）→ 中から動かす道を調べる → 地図を書いて道具に入れる
-22. iPhone を外から API で呼ぶ（2026-12-04 に設計だけ。[IPHONE-API-DESIGN.md](IPHONE-API-DESIGN.md)）：iPhone の道具の中で JavaScript の台本を動かし、覚えた操作を関数として貯める。次に PC がつながったら、作る順番の 1（ロックを先に知らせる）と 2（部品の取り出しの秒数を測る）から
-21. 全体の点検：まだ試していない所の一覧は [CHECK-ALL.md](CHECK-ALL.md)（2026-11-29 にまとめた。済んだら印を付ける）
-20. 操作研究（2026-11-28〜29 に構想だけ。[RESEARCH-DESIGN.md](RESEARCH-DESIGN.md)）：考えるのは AI・手を動かすのはプログラム。**2026-11-29 夕からこれを始める（カオル「web 操作の高速化の研究に移行」。まずブラウザ。引き継ぎは LOG の 11-29 夕の区切り）**。8 番の RECIPE（台本）が第 1 歩。最後の目標はブラウザ版のストリートファイター II でベガを倒す。**2026-11-29 夜に第 1 歩を始めた**：選手はページの中で動かす（`tools/research/` の player-*.js を GitHub の raw から LOAD で入れる）。測った数字・ストII のキーと目・次にやることは LOG の 11-29 夕〜夜
-
+14. 「消してから打つ」：Flutter のアプリで「消した」と返したのに消えていなかった件。次に Flutter のアプリを触るときに、打ったあとに欄の値を読んで確かめるよう直す
+15. PC の道具：画面の拡大率（DPI）が 100% でないときの座標と、画面・部品の操作（pc_ui・pc_do）をカオルの PC で確かめる
+16. ブラウザの道具：ふつうのサイト（買い物・設定の画面）で、読む量（トークン）と往復の数を見る
+17. 守りと窓の作り直し（[ASK-DESIGN.md](ASK-DESIGN.md)）：作る前に、PC で確かめること（ASK-DESIGN.md の最後）を記録で確かめる。作るのはカオルが「作って」と言ってから
+19. iPhone を中から扱う（[LINK-DESIGN.md](LINK-DESIGN.md) の「iPhone を中から扱う」）：読むだけの窓口・中から動かす道の残り
+20. 操作研究（[RESEARCH-DESIGN.md](RESEARCH-DESIGN.md)）：最後の目標はブラウザ版のストリートファイター II でベガを倒す。**作業はブランチ `stage/research-1`**（main に入れていない。経過はそのブランチの LOG.md の 11-29 夕〜12-01 夜 2）。次は「誰か」まで答える目（actor7id）を Modal で学ぶ → 名前の試し場で比べる → ブラウザで速さを測る。材料は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/datasets/`（3-5d）
+21. 全体の点検：まだ試していない所の一覧は [CHECK-ALL.md](CHECK-ALL.md)（済んだら印を付ける）
+22. iPhone を外から API で呼ぶ（[IPHONE-API-DESIGN.md](IPHONE-API-DESIGN.md)）：台本（goja）・ねらって探す関数・覚えた関数（lib）・ロックを先に知らせる、までは作った（mcp-63〜68）。残りは決めること（知らせ方・最初に API にするアプリ）
+23. CI の順番の見直し：xtool で PC で作るのと CI で作るのを比べる（3-5c）
+24. CoatPulse：実際のラインの数字と比べる（カオル）
+25. 自作アプリの中をのぞく窓：アプリを Swift にするときに作る（3-5b の「のぞき窓」）
