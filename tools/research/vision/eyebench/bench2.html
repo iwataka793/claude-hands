@@ -23,7 +23,7 @@ function prep(im){
   for(let i=0;i<N;i++){f[i]=d[i*4]/255;f[N+i]=d[i*4+1]/255;f[2*N+i]=d[i*4+2]/255;}
   return {t:new ort.Tensor('float32',f,[1,3,S,S]),s,px,py};
 }
-function top1(o,s,px,py){const n=o.dims[2],a=o.data;let bi=0,bs=-1;for(let i=0;i<n;i++){if(a[4*n+i]>bs){bs=a[4*n+i];bi=i;}}
+function top1(o,s,px,py){const n=o.dims[2],a=o.data,nc=o.dims[1]-4;let bi=0,bs=-1;for(let c=0;c<nc;c++)for(let i=0;i<n;i++){if(a[(4+c)*n+i]>bs){bs=a[(4+c)*n+i];bi=i;}} // 種類が 2 つ以上の目（actor7id）は全部の種類の中でいちばん確かな枠
   return [Math.round((a[bi]-px)/s),Math.round((a[n+bi]-py)/s),Math.round(bs*100)];}
 const med=a=>{const b=[...a].sort((x,y)=>x-y);return b[b.length>>1];};
 async function bench(name,opts,imgs){
@@ -41,7 +41,7 @@ async function bench(name,opts,imgs){
       const out=await sess.run({images:p.t});const o=out[sess.outputNames[0]];
       const c=performance.now();
       preT.push(b-a);times.push(c-b);
-      if(k<imgs.length){const f=FKEYS[k],got=top1(o,p.s,p.px,p.py),ref=REF[f][0];
+      if(k<imgs.length){const f=FKEYS[k],got=top1(o,p.s,p.px,p.py),ref=(REF[MNAME]||REF)[f][0];
         diffs.push({f,got,ref,ok:Math.abs(got[0]-ref[0])<=8&&Math.abs(got[1]-ref[1])<=8});}
     }
     r.inferMs=+med(times).toFixed(1);r.p90=+[...times].sort((x,y)=>x-y)[Math.floor(times.length*0.9)].toFixed(1);r.preMs=+med(preT).toFixed(1);r.minMs=+Math.min(...times).toFixed(1);
@@ -50,7 +50,7 @@ async function bench(name,opts,imgs){
   }catch(e){r.error=String(e&&e.message||e).slice(0,300);}
   RESULT.runs.push(r);L(JSON.stringify(r));
 }
-let MODEL,FKEYS;
+let MODEL,FKEYS,MNAME;
 (async()=>{
   try{
     ort.env.wasm.wasmPaths=CDN;ort.env.wasm.numThreads=1;
@@ -68,7 +68,7 @@ let MODEL,FKEYS;
       'webnn-cpu':{executionProviders:[{name:'webnn',deviceType:'cpu'}]},
     };
     const ms=(new URLSearchParams(location.search).get('m')||'eye416').split(',');
-    for(const m of ms){MODEL=b64u8(MODELS[m]);for(const n of want) if(OPT[n]) await bench(m+'/'+n,OPT[n],imgs);}
+    for(const m of ms){MNAME=m;MODEL=b64u8(MODELS[m]);for(const n of want) if(OPT[n]) await bench(m+'/'+n,OPT[n],imgs);}
     RESULT.status='done';L('done');
   }catch(e){RESULT.status='error';RESULT.error=String(e&&e.message||e);L('ERR '+RESULT.error);}
 })();

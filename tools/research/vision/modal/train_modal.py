@@ -3,8 +3,12 @@
 #  base は Volume の中の重み（前の目から続きで学ぶ）。ds.zip も Volume に置く
 #  「誰か」まで答える目：--names 'RYU,E.HONDA,BLANKA,GUILE,KEN,CHUN LI,ZANGIEF,DHALSIM'（種類が変わると最後の出口だけ作り直して学ぶ）
 #  --ds：Volume の中の材料の場所（既定 ds.zip）。できたものは Volume の runs/<out>/ にも残す（2026-12-05）
-#   → PC を切っても学習が続くように `python -m modal run --detach train_modal.py …` で始め、あとで
-#     `python -m modal volume get hands-data runs/<out> .` で取り出す
+#  PC を切っても学習が続くようにするとき（2026-12-05 夜に直した）：`modal run --detach` は PC が眠ると 2 分で学習が取り消された
+#   （Modal の記録「Received a cancellation signal」。待っている側が消えると取り消される）。そこで、置いておく形（deploy）にして、
+#   呼びっぱなし（spawn）で始める：
+#     python -m modal deploy train_modal.py
+#     python train_modal.py --epochs 40 --base actor6.pt --out actor7id --ds ds7id/ds.zip --names "RYU,…"   → 呼び出しの番号が出る
+#   終わったら `python -m modal volume get hands-data runs/<out> .` で取り出す（Volume の runs/<out>/done.txt ができていれば終わり）
 import modal
 app = modal.App("hands-eye-train")
 image = (modal.Image.debian_slim(python_version="3.11")
@@ -36,3 +40,10 @@ def main(epochs: int = 40, base: str = 'actor2.pt', out: str = 'actor4', names: 
     r = train.remote(epochs, base, out, names, ds)
     open(out + '.onnx', 'wb').write(r['onnx']); open(out + '.pt', 'wb').write(r['pt']); open(out + '.csv', 'w').write(r['csv'])
     print('学習', r['min'], '分')
+
+if __name__ == '__main__':  # 置いておいた学習を呼びっぱなしで始める（PC を切ってもよい）
+    import argparse
+    a = argparse.ArgumentParser(); a.add_argument('--epochs', type=int, default=40); a.add_argument('--base', default='actor2.pt'); a.add_argument('--out', default='actor4')
+    a.add_argument('--names', default='actor'); a.add_argument('--ds', default='ds.zip'); o = a.parse_args()
+    c = modal.Function.from_name('hands-eye-train', 'train').spawn(o.epochs, o.base, o.out, o.names, o.ds)
+    print('始めた：呼び出しの番号', c.object_id)

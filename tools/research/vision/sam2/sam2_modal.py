@@ -4,6 +4,9 @@
 #   python -m modal volume put hands-data prompts.json /sam2/prompts.json --force
 #   python -m modal run sam2_modal.py --recs rec11,recv04,recv14,recv12 [--model large]
 #   → ここに sam2_<録画>.json（コマごとの 1P・2P の枠と、切り抜きの面積・確からしさ）と sam2_time.json（1 本ごとの秒数）ができる
+#  PC を切ってもよい形（2026-12-05 夜）：python -m modal deploy sam2_modal.py → python sam2_modal.py rec11,recv04,…（呼びっぱなし）
+#   → 結果は Volume の sam2/out/sam2_<録画>.json にもできる。`python -m modal volume get hands-data sam2/out .` で取り出す
+#  GPU は L4（T4 は bfloat16 を GPU で計算できない世代なので、SAM 2 の公式の動かし方の bfloat16 に合わせた）
 # 決まり：録画のコマ・切り抜きは Modal の自分だけの置き場と PC の中だけ（公開 repo に入れない）。SAM 2.1（Apache 2.0）の公式の重みを使う
 import modal, json, time
 app = modal.App("hands-sam2")
@@ -13,7 +16,7 @@ image = (modal.Image.debian_slim(python_version="3.11").apt_install("git", "libg
 vol = modal.Volume.from_name("hands-data")
 CK = {'tiny': 'facebook/sam2.1-hiera-tiny', 'small': 'facebook/sam2.1-hiera-small', 'base': 'facebook/sam2.1-hiera-base-plus', 'large': 'facebook/sam2.1-hiera-large'}
 
-@app.function(gpu="T4", timeout=3600, image=image, volumes={"/data": vol})
+@app.function(gpu="L4", timeout=3600, image=image, volumes={"/data": vol})
 def track(rec: str, model: str = 'large'):
     import os, tarfile, shutil, numpy as np, torch
     from PIL import Image
@@ -48,6 +51,7 @@ def track(rec: str, model: str = 'large'):
                                 'sec': round(time.time() - t1, 1), 'n': sg['to'] - sg['from'] + 1})
         shutil.rmtree(jd, ignore_errors=True)
     out['sec_total'] = round(time.time() - t0, 1); out['sec_load'] = round(t_load, 1)
+    os.makedirs('/data/sam2/out', exist_ok=True); json.dump(out, open(f'/data/sam2/out/sam2_{rec}.json', 'w')); vol.commit()
     return out
 
 @app.local_entrypoint()
@@ -58,3 +62,8 @@ def main(recs: str, model: str = 'large'):
         times[rec] = {'sec_total': r['sec_total'], 'frames': sum(s.get('n', 0) for s in r['segments'])}
         print(rec, times[rec])
     json.dump(times, open('sam2_time.json', 'w'), indent=1)
+
+if __name__ == '__main__':  # 置いておいた SAM 2 を録画ごとに呼びっぱなしで始める（PC を切ってもよい）
+    import sys
+    f = modal.Function.from_name('hands-sam2', 'track')
+    for rec in sys.argv[1].split(','): print(rec, '始めた：呼び出しの番号', f.spawn(rec, sys.argv[2] if len(sys.argv) > 2 else 'large').object_id)

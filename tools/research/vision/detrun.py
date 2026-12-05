@@ -1,0 +1,38 @@
+# 目（ONNX）を録画にかけて答えを det_<目>.json にとっておく（2026-12-05）。selflabel.py の答え作りと同じ決まり：
+#  3 コマに 1 回・体力の帯が見えるコマだけ・416 に縮めて灰色で埋める・確信 0.05 以上・重なり 0.5 で 1 つに・高さ 40 以上
+#  種類が 2 つ以上の目（「誰か」まで答える actor7id など）は、枠ごとに [x, y, w, h, 確信, 種類の番号] にする（種類をまたいで 1 つにまとめる）
+#  使い方（作業場で）：python detrun.py <目.onnx> sf2/rec2 sf2/recv12 …   （もう答えがある録画は飛ばす。--force で作り直す）
+import json, os, sys, time, numpy as np, onnxruntime as ort
+from PIL import Image
+args = [a for a in sys.argv[1:] if not a.startswith('--')]; force = '--force' in sys.argv
+so = ort.SessionOptions(); so.intra_op_num_threads = os.cpu_count() or 2
+S = ort.InferenceSession(args[0], so); NAME = os.path.basename(args[0])
+def prep(im):
+    w, h = im.size; s = min(416/w, 416/h); nw, nh = round(w*s), round(h*s); c = Image.new('RGB', (416, 416), (114, 114, 114)); px = (416-nw)//2; py = (416-nh)//2
+    c.paste(im.resize((nw, nh), Image.BILINEAR), (px, py)); return np.asarray(c, dtype=np.float32).transpose(2, 0, 1)[None]/255., s, px, py
+def iou(a, b):
+    ix = max(0, min(a[0]+a[2], b[0]+b[2]) - max(a[0], b[0])); iy = max(0, min(a[1]+a[3], b[1]+b[3]) - max(a[1], b[1])); i = ix*iy
+    return i / (a[2]*a[3] + b[2]*b[3] - i + 1e-9)
+def nms(c):
+    c = sorted(c, key=lambda x: -x[4]); k = []
+    for b in c:
+        if all(iou(b, q) < 0.5 for q in k): k.append(b)
+    return k
+def bars(a):
+    row = a[74]; L = row[70:230]; R = row[290:440]
+    ok = lambda r: (((r[:, 0] > 230) & (r[:, 1] > 200) & (r[:, 2] < 60)) | ((r[:, 0] > 230) & (r[:, 1] < 100) & (r[:, 2] < 40))).mean()
+    return ok(L) > 0.3 and ok(R) > 0.3
+for d in args[1:]:
+    cpath = f'{d}/det_{NAME}.json'
+    if os.path.exists(cpath) and not force: print(d, 'もうある'); continue
+    n = len([f for f in os.listdir(d) if f.endswith('.png')]); F = {}; t0 = time.time(); runs = 0
+    for k in range(0, n, 3):
+        im = Image.open(f'{d}/f{k:05d}.png').convert('RGB'); a = np.asarray(im)
+        if not bars(a.astype(int)): continue
+        x, s, px, py = prep(im); o = S.run(None, {'images': x})[0][0]; runs += 1
+        nc = o.shape[0] - 4; cl = o[4:].argmax(0) if nc > 1 else np.zeros(o.shape[1], int); cf = o[4:].max(0)
+        idx = np.where(cf > 0.05)[0]
+        bx = nms([[(o[0, i]-o[2, i]/2-px)/s, (o[1, i]-o[3, i]/2-py)/s, o[2, i]/s, o[3, i]/s, float(cf[i])] + ([int(cl[i])] if nc > 1 else []) for i in idx])
+        F[k] = [[round(float(v), 4) if j < 5 else int(v) for j, v in enumerate(b)] for b in bx if b[3] >= 40]
+    json.dump(F, open(cpath, 'w'))
+    print(d, f'コマ {n}・目にかけた {runs}・{round(time.time()-t0)} 秒', flush=True)
