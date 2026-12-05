@@ -1,4 +1,6 @@
-# 3 つの手の連動（設計。まだ作っていない）
+# 3 つの手の連動（設計。**2026-11-29 に作った**）
+
+> **今の状態（2026-12-05 に見直した）**：「やる順番」1〜5（土台・SEND／COMPARE／CALL・RECIPE・WATCH・外からの入口）は全部作った（下の「作ったもの」）。今の使い方は [PC.md](PC.md) の「台本（RECIPE）」・[MCP.md](MCP.md) の「連動の口」「見張り」。後半の「iPhone を中から扱う」は一部だけ（OPERATIONS.md 8 章の 19）。
 
 2026-11-26 にカオルと決めた設計。**2026-11-29 から RECIPE の連動の手を作り始めた**（下の「作ったもの」）。今日の窓と許可の設計（[ASK-DESIGN.md](ASK-DESIGN.md)）と合わせて、あとでまとめて作る。作る前に、下の「PC で確かめること」を記録を取って確かめる。
 
@@ -166,7 +168,7 @@ PC・WEB（Chrome）・iPhone を「3 つの手」と呼ぶ。PC と WEB は同�
 
 ## 作ったもの（2026-11-29〜。カオル「1 で行こう」）
 
-- 作る前の確かめ 5 つ（下の「PC で確かめること」）は LOG.md の 11-29 朝 5。iPhone の接続は拡張機能に置いたまま（起き直しは入れ替えのときだけで、困っていない）。Wi-Fi ではつながらないので、連動は USB のとき
+- 作る前の確かめ 5 つ（下の「PC で確かめること」）は log/2026-11.md の 11-29 朝 5。iPhone の接続は拡張機能に置いたまま（起き直しは入れ替えのときだけで、困っていない）。Wi-Fi ではつながらないので、連動は USB のとき
 - RECIPE に連動の手：`iphone`（iPhone の道具）・`icloud`（iCloud Drive の claude-hands フォルダに置く・読む）・`save`（前の手の結果を次の手へ）。iPhone の拡張機能は 127.0.0.1 の連動の口で受けて、ふつうの呼び出しと同じ道（スイッチ・TIMELINE）で動かす。使い方と守りは PC.md の「台本」
 - SEND：文字は save → iphone_clipboard、ファイルは icloud put → iPhone の台本。CALL：icloud put した Pythonista の台本を iphone_app url で動かし、結果を icloud get で受ける。ショートカットは iphone_app url（shortcuts://）
 - COMPARE：`hands action=compare url=…`（台本の手も）。左 PC の Chrome・右 iPhone の Safari を 1 枚に（pc-75〜）

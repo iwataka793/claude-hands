@@ -90,9 +90,9 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 
 ### 押す場所の決め方
 
-- 画面の画像の座標は、そのまま `iphone_tap` の座標に使える（縮めた画像 390x844 = WDA の単位）。画像を見て押すのがいちばん早い
+- 画面の画像の座標は、そのまま `iphone_do` の tap の座標に使える（縮めた画像 390x844 = WDA の単位）。画像を見て押すのがいちばん早い
 - 設定の検索欄は、押すと中身が消えた新しい欄に作り直される。`clear` は要らない（欄を押してそのまま打つ）。0.1.15 からは作り直されたらキーボードで消して打つ（未確認）
-- 文字がはっきりしているボタンは `iphone_tap_text`。見えている部品から先に探す（0.1.7 から。前はマップの「出発」で隠れた方を押した）。それでも画面が変わらなかったら、`index` を変えるか、画像の座標で `iphone_tap` する
+- 文字がはっきりしているボタンは `iphone_do` の tap_text。見えている部品から先に探す（0.1.7 から。前はマップの「出発」で隠れた方を押した）。それでも画面が変わらなかったら、`index` を変えるか、画像の座標で tap する
 - `iphone_elements` は確実だが遅い（ホーム画面で 10 秒ほど）。押す場所が画像で分からないときに使う
 
 ### 台本（iphone_do の script。mcp-63〜。設計は IPHONE-API-DESIGN.md）
@@ -127,9 +127,9 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | アプリを起動し直す・終わらせる | `iphone_app` action=launch / terminate（中から。WDA なし） |
 | 長い文を入れる | `iphone_clipboard` set で入れて、欄を長押しして「ペースト」 |
 | 設定の項目を探す | app activate「設定」→ tap_text「検索」→ type で項目名（見るだけなら、ここで止める） |
-| ホーム画面のページ送り | `iphone_swipe` (330,400)→(60,400)。戻るは逆。1 回 2.5 秒ほど |
-| 検索欄に打って検索 | `iphone_type` field=欄の薄い文字（`partial: true`）、`enter: true` |
-| 何回か続けて操作 | `iphone_steps`。途中で失敗したらそこで止まり、その時の画面が付く |
+| ホーム画面のページ送り | `iphone_do` の swipe (330,400)→(60,400)。戻るは逆。1 回 2.5 秒ほど |
+| 検索欄に打って検索 | `iphone_do` の type field=欄の薄い文字（`partial: true`）、`enter: true` |
+| 何回か続けて操作 | `iphone_do` の steps（決まった流れは script の台本の方が速い）。途中で失敗したらそこで止まり、その時の画面が付く |
 | 文字が出るまで待つ | `iphone_wait` |
 | ポップアップ | `iphone_alert` read で文とボタンを見てから、accept / dismiss（`button` で文字を選ぶ） |
 | ショートカットを動かす | `iphone_app` action=url、url=`shortcuts://run-shortcut?name=名前`（名前は英数字にしておくと楽）。ショートカットのアプリが前に出て動く |
@@ -261,7 +261,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 
 ## DevKit の開発の 1 周
 
-`iphone_lc_install` → `iphone_app` launch（LiveContainer）→ `iphone_tap_text`「実行」→ `iphone_devkit`（版と中の様子）→ 操作 → `iphone_logs` match=DEVKIT。全部で 30 秒ほど。
+`iphone_lc_install` → `iphone_app` launch（LiveContainer）→ `iphone_do` の tap_text「実行」→ `iphone_devkit`（版と中の様子）→ 操作 → `iphone_logs` match=DEVKIT。全部で 30 秒ほど。
 
 ### のぞき窓（iphone_devkit）
 

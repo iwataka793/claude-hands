@@ -32,7 +32,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - 使わない時間が 30 分続くとオフに戻り、常駐役が終わる
 - 置き場所：スイッチ `%USERPROFILE%\devkit\pc-agent\mode.txt`、許可 `%ProgramData%\pc-agent\allow.txt`
 - 許可のファイルは、管理者しか書けないフォルダにある。PC-ALLOW.bat が UAC を通ってから書く。Claude の PowerShell は普通の権限なので書けない（試験で確かめた）
-- Claude 側の決まり：.bat・窓のボタンを押さない・mode.txt / allow.txt を書かない。オフなら「オンにしてください」、許可が要るなら「PC-ALLOW.bat（窓の「10 分 許可」）を押してください」と頼む
+- Claude 側の決まり：.bat・窓のボタンを押さない・mode.txt / allow.txt を書かない。足りないときは .bat を頼まず、道具を why 付きで呼んでスイッチの窓の「〜にしますか？」「許可しますか？」を出す（カオルは押すだけ。2026-11-30 カオルが決めた）。表の PC-OFF〜PC-ALLOW は段の名前（前の .bat の名前。.bat は Releases の zip に予備で残っている）
 
 ## スイッチの窓と「許可しますか？」（2026-11-27 から新しい窓）
 
@@ -47,7 +47,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - **WHY（Claude の説明・pc-36・mcp-22 から）**：どの道具にも引数 `why` がある（pc_status・iphone_status を除く）。窓が出るとき（スイッチが足りない・ALLOW が要る）だけ要る。**無い・100 字を超える・2 行以上・URL・記号が 3 つ以上**なら、道具は窓を出さずに「why を書いて呼び直して」と Claude に返す。窓には why を紫で大きく、今の作業の名前（hands start の題名）を小さく出す。記録 asks.jsonl にも why と作業の名前が残る
 - Claude 側の決まり：窓が出そうな操作（スイッチがオフ・見るだけのときの操作・パスワードや外への通信など）には、はじめから why を付ける。why は「この許可で何をするか」を正直に書く（窓の WHAT と合っていなければ、カオルが断る目安になる）
 - **頼みの署名（pc-37 から）**：道具（PC・iPhone）は頼みに合言葉で署名する（HMAC-SHA256。合言葉は `%ProgramData%\claude-hands\keys\request.key`。pc-setup.bat の守りの場所づくりで、管理者が 1 回だけ作る。カオルの権限では読むだけ。文字の守りで Claude の台本からは読ませない）。窓は合言葉があれば、署名の合わない頼み・書き換えた頼み・2 分より古い頼み・名前と中身の種類が違う頼みを捨て、asks.jsonl に「捨てた」と残し、道具には「署名が確かめられず捨てた」と返す。合言葉がまだ無いときは受け付けて、窓に「署名なし」と出す。pc_status に「頼みの署名：あり／まだ無い」
-- **Claude の道具はカオルの窓を押さない（pc-37 から）**：pc_ui_do・pc_keys は、窓の名前が「claude-hands SWITCH／ASK／LIVE」「Claude 操作スイッチ」「Claude からの頼み」なら止める（許可があっても）。click_xy などの位置で押す操作は、その位置にある窓を調べて止める。computer use（Claude アプリの画面操作）は止められないので、Claude の決まりとして押さない
+- **Claude の道具はカオルの窓を押さない（pc-37 から）**：pc_do（click など・keys）は、窓の名前が「claude-hands SWITCH／ASK／LIVE」「Claude 操作スイッチ」「Claude からの頼み」なら止める（許可があっても）。click_xy などの位置で押す操作は、その位置にある窓を調べて止める。computer use（Claude アプリの画面操作）は止められないので、Claude の決まりとして押さない
 
 ### 前の窓（2026-11-25〜27。予備として残す）
 
@@ -56,7 +56,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - 道具は返事を待つ：60 秒（PC の許可は 90 秒）。許可されたらそのまま続ける。断られた・時間切れなら、今までどおり「スイッチが足りません」を返す
 - 窓は 55 秒（許可は 80 秒）で自動的に断る。2 分より古い頼みは捨てる。既定のボタンは「断る」（Enter・Esc で断る）
 - Claude 側の決まりは変わらない：mode.txt・allow.txt を書かない、窓のボタンを押さない。requests に置くのは道具だけ（Claude が手で置いてよいのは、カオルに見た目を見せる試しのときだけ）
-- 許可の窓は、許可が要る命令（Remove-Item・HKLM のレジストリ。読むだけでも）で自動で出る。カオルの手間になるので、ごみ箱（pc_trash）・アプリの一覧（pc_apps）など許可の要らない道具で済むならそちらを使う。どうしても要るときは、先にカオルに一言伝える
+- 許可の窓は、許可が要る命令（Remove-Item・HKLM のレジストリ。読むだけでも）で自動で出る。カオルの手間になるので、ごみ箱（pc_trash）・アプリの一覧（pc_check の what=apps）など許可の要らない道具で済むならそちらを使う。どうしても要るときは、先にカオルに一言伝える
 - `DEVKIT_NO_ASK` があるとき（CI の試験）や USERPROFILE が無いときは頼まない
 
 ### 許可が要るもの（道具が止める）
@@ -70,7 +70,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 | Windows 本体を変える | C:\Windows・Program Files・ProgramData・ドライブの直下・スタートアップ |
 
 - スイッチ・許可の置き場所は、許可があっても触らせない
-- **箱（Sandboxie）の設定も、許可があっても触らせない**（pc-52〜）：SbieIni・SandMan・SbieCtrl・Sandboxie.ini の名前と、Start.exe の設定の窓を開く使い方（run_sbie_ctrl・open_agent）を止める。pc_open で SandMan を開く・SandMan の窓を押すのも止める。Start.exe で箱の中で動かす・中身を空にする（delete_sandbox_silent）は通す。本当の守りは Sandboxie の「設定のパスワード」（EditPassword）：設定を書けるのは Sandboxie のサービスだけで、パスワードが無いと管理者でも断る。パスワードはカオルだけが知る（iCloud パスワードの「Sandboxie 設定（PC）」）。pc-setup.bat の最後の box-check.ps1 が、管理者なしで書けないことを毎回確かめる（下の「箱」）
+- **箱（Sandboxie）の設定も、許可があっても触らせない**（pc-52〜）：SbieIni・SandMan・SbieCtrl・Sandboxie.ini の名前と、Start.exe の設定の窓を開く使い方（run_sbie_ctrl・open_agent）を止める。pc_do の open で SandMan を開く・SandMan の窓を押すのも止める。Start.exe で箱の中で動かす・中身を空にする（delete_sandbox_silent）は通す。本当の守りは Sandboxie の「設定のパスワード」（EditPassword）：設定を書けるのは Sandboxie のサービスだけで、パスワードが無いと管理者でも断る。パスワードはカオルだけが知る（iCloud パスワードの「Sandboxie 設定（PC）」）。pc-setup.bat の最後の box-check.ps1 が、管理者なしで書けないことを毎回確かめる（下の「箱」）
 - 調べ方：PowerShell 自身に台本を読ませて（実行はしない）、呼ぶ命令・メソッド・書き出しを見る。別名（del・rm・iwr など）は元の名前に直して判断する
 - 限り：台本の書き方をわざと工夫すれば、文字で探す守りは抜けられる。止めているのは「うっかり」。抜けられないのは、UAC を通す許可のファイルだけ。だから Claude 側の決まり（CLAUDE.md）と記録（audit.log）を組み合わせる
 
@@ -179,8 +179,8 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 | D 小さな変更 | ごみ箱へ（取り置き）・開く・窓の部品を押す・打つ・ページの操作・タブ・iPhone の操作 | そのまま（記録と取り置き） |
 | E 止めた | 戻せない操作の最後の一押し | Claude は押さずに止まり、「E（戻せない操作の最後の一押し）」と返す。押すのはカオル |
 
-- E の見分け方：ボタンの名前（30 字まで）に「送信・送る・購入・注文する・支払う・決済・ログイン・サインイン・投稿・公開する・ツイート・send・submit・buy・purchase・place order・pay・checkout・log in・sign in・post・publish・tweet」がある（lane.go の finalRe）。pc_ui_do（名前で・位置で）、browser_do（番号・文字・位置で押す）、iphone_tap_text で見る
-- Enter：ブラウザ・チャット・メール・Claude の窓（chrome・edge・LINE・Slack・Teams・Discord・Outlook など）では、pc_keys で Enter（送信に当たるキー・改行入りの文字）を打たない。ブラウザの中では、チャット・文章の欄（textarea・contenteditable）か、「送信」などのボタンがある入力欄では Enter を押さない（検索の欄などは押す）
+- E の見分け方：ボタンの名前（30 字まで）に「送信・送る・購入・注文する・支払う・決済・ログイン・サインイン・投稿・公開する・ツイート・send・submit・buy・purchase・place order・pay・checkout・log in・sign in・post・publish・tweet」がある（lane.go の finalRe）。pc_do（名前で・位置で）、browser_do（番号・文字・位置で押す）、iphone_do の tap_text で見る
+- Enter：ブラウザ・チャット・メール・Claude の窓（chrome・edge・LINE・Slack・Teams・Discord・Outlook など）では、pc_do の keys で Enter（送信に当たるキー・改行入りの文字）を打たない。ブラウザの中では、チャット・文章の欄（textarea・contenteditable）か、「送信」などのボタンがある入力欄では Enter を押さない（検索の欄などは押す）
 - E で止まったら、Claude はチャットで「〜を押してください」とカオルに伝える。ALLOW があっても E は押さない
 
 ## LIVE の窓（2026-11-27 から。pc-26）
@@ -192,7 +192,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - ［STOP／止める］はカオルだけが押す（全部のスイッチをオフ）。Claude は LIVE の窓を押さない・閉じない
 - **STOP で、動いている処理も止まる**（pc-64〜。それまではスイッチがオフになっても、動いている台本は最大 10 分終わるまで動いた）：常駐役の見回り（2 秒ごと）が PC のオフを見つけると、動いている PC の道具を切る。PowerShell の台本は途中で止まり（常駐の PowerShell を起動し直す。台本の中で起動した別のプログラムは動いたままのことがある）、箱の中で動いているものも止める（箱の中身と試しの記録は残る）。ブラウザの道具はブラウザのスイッチで同じ
   - **止めないもの**（控え・戻しにかかわる短い処理。途中で切ると、元が消えたのに取り置きの記録が返らない・半分だけ入る、になる）：pc_trash・hands（まとめて戻す）・TRY の窓の［本物に入れる］［捨てる］。本物で変える台本（道 C）を止めたときも、後の確かめ（エラーなら決まったフォルダを控えに戻す）は最後までやる
-- **Claude が画面を撮る（pc_screenshot）・位置で押す（pc_ui_do の click_xy など）間は、LIVE の窓を一瞬隠す**（pc-68〜。前に出さず・フォーカスを取らずに戻す）。位置で押すときは、隠したあとの窓で「押してよい窓か」を確かめる（LIVE の下にあるものを押す。スイッチ・許可の窓は今までどおり押さない）
+- **Claude が画面を撮る（pc_screenshot）・位置で押す（pc_do の click_xy など）間は、LIVE の窓を一瞬隠す**（pc-68〜。前に出さず・フォーカスを取らずに戻す）。位置で押すときは、隠したあとの窓で「押してよい窓か」を確かめる（LIVE の下にあるものを押す。スイッチ・許可の窓は今までどおり押さない）
 - **DONE の報告に「箱で試したこと」も出る**（pc-68〜）：作業の間に動きのあった試し（ClaudeBox）ごとに、動かした回数・増えた／変わった／消えた数・どうなったか（まだ試している・TRY の窓で返事待ち・本物に入れた・捨てた）。試しの控えは `devkit\hands\try\history`（新しい 100 件）
 - **DONE の窓**：`hands action=done` のあと、右下に報告が出る（3 分か［閉じる］で消える）。［まとめて戻す］はカオルが 2 回押す（Claude は押さない）。押すと常駐役に `hands undo` が届く（PC が「操作も可」のときだけ）
 - LIVE の exe だけを新しくするとき：Releases の pc-switch.zip から claude-hands-live.exe を取り、動いている claude-hands-live を止めて `devkit\hands` に写し、起動し直す（pc-setup.bat は要らない）
@@ -264,8 +264,8 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
   4. 同じサイトが 2 回以上要ったら、一覧に足す案（サイトの名前・何に使うか・どの台本で要ったか）を Claude が出す。足すのはカオル（管理者のメモ帳で net-allow.txt）。Claude からは一覧を変えられない（今までどおり）
   5. 箱の中で中継が止めたサイトは pc_try の返事に出る（「止めたもの」）。それを見て 2〜4 のどれにするかを決める
 - **画面を持つ道具**（2026-11-28 に試しの HTA で確かめた）：pc_try の返事に「箱の中の窓」（題名に [#]）が出る。文書（.hta・.html・.xlsx など）は包みの台本が窓を開くだけにする（PowerShell は文書を中継の形で動かせない。.hta は mshta.exe、.txt・.log・.csv は notepad.exe を名指し）
-  - **pc_ui は箱の中の窓の中身が見えない**：外から読めたのは題名の帯と最小化・閉じるだけ（HTML の入力欄・ボタンは出ない）。→ **pc_screenshot で見て、pc_ui_do の click_xy（from_image）で押す**
-  - **打つのは pc_keys の text（キーを打つ）で届いた。paste（クリップボードから貼る）は箱の中に届かなかった**（日本語を打つときは要注意）
+  - **pc_ui は箱の中の窓の中身が見えない**：外から読めたのは題名の帯と最小化・閉じるだけ（HTML の入力欄・ボタンは出ない）。→ **pc_screenshot で見て、pc_do の click_xy（from_image）で押す**
+  - **打つのは pc_do の keys の text（キーを打つ）で届いた。paste（クリップボードから貼る）は箱の中に届かなかった**（日本語を打つときは要注意）
   - 確かめた流れ：入力欄を押す → kaoru と打つ →［作る］を押す → 画面に「できました：kaoru」・箱の中に gui-result.txt（名前：kaoru）。HTA のまちがい（ボタンの言葉の指定が無く「MakeIt は定義されていません」）も画面で見つけて直した
 - 包みの台本は、進み具合の表示を切る（$ProgressPreference。箱の中の見えない窓に書けず Invoke-WebRequest が「コンソール出力バッファー…アクセスが拒否」で失敗した）
 
@@ -296,7 +296,7 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 - **箱の中ではストアのアプリが動かない**（2026-11-28 の記録）：カオルの PC は .txt・.ps1 の既定のアプリがストアの新しいメモ帳。既定のアプリで開くと Start.exe が止まったまま残り、窓は出ない（カオルの［見る］［箱の中で開く］が開かなかった）。昔からの `C:\Windows\System32\notepad.exe` を名指しすると箱の中で開く（窓の題名に [#]）。→ 窓は既定のアプリに頼らず：文字のファイルは notepad.exe、.ps1 は powershell -NoExit、.bat／.cmd は cmd /k、.exe はそのまま、.msi は msiexec /i。既定がストアのアプリのものは「箱では開けない」と出す（pc-58）
 - TRY の窓：一覧の行ごとに［VIEW 見る］（そのファイルを箱の中で開く。箱の中では本物の場所が箱の中身に見える）・変わった行（+ 青緑・- 赤）・「Claude が箱で N 回試した（最後の回は成功）」。台本の試しのときは［箱の中で開く］を出さない
 
-- **devkit\downloads のもの（Claude が落としたもの。印が無くてもネットから来た扱い）の動くもの**（exe・msi・bat・ps1・vbs・js・lnk・マクロ入りの文書など）は、**箱の外では動かさない**。道具の守りが pc_powershell（Start-Process・Invoke-Item・msiexec・cmd などで動かす）と pc_open を止めて「pc_try を使って」と返す。Defender の検査（MpCmdRun）・zip を開く・印を読むのは通す。Start.exe /box:ClaudeBox で箱の中で動かすのも通す
+- **devkit\downloads のもの（Claude が落としたもの。印が無くてもネットから来た扱い）の動くもの**（exe・msi・bat・ps1・vbs・js・lnk・マクロ入りの文書など）は、**箱の外では動かさない**。道具の守りが pc_powershell（Start-Process・Invoke-Item・msiexec・cmd などで動かす）と pc_do の open を止めて「pc_try を使って」と返す。Defender の検査（MpCmdRun）・zip を開く・印を読むのは通す。Start.exe /box:ClaudeBox で箱の中で動かすのも通す
 - **pc_try**（Claude）：Defender で検査（見つかったら止める。検査できなければ動かさない）→ 箱が残っていれば空にしてから → ClaudeBox の中で動かして seconds 秒待つ（過ぎたら箱の中で動いたまま）→ 箱の中身をまとめて `devkit\hands\try\current.json` に書く → TRY の窓が出る（通知音 1 回）。返事待ちの間は次の pc_try はできない（discard で捨てれば次へ）
   - 箱の中身の読み方（2026-11-28 に記録で確かめた）：`drive\C\…`＝C:\…・`user\current\…`＝%USERPROFILE%\…・`user\all\…`＝%ProgramData%\…。本物を変えると写しが箱にでき、消すと大きさ 0・作成日時 1986-05-24 の印になる。根の直下の RegHive などはレジストリ（入れない）。CatRoot2・Recent・PowerShell の起動の記録・Temp などは Windows が勝手に作るもの（数えるだけ）。本物と同じ中身のもの（開いただけ）は数えない。Windows・Program Files・ProgramData の中は「管理者の場所」（入れない。本物でもう一度入れ直す）
 - **TRY の窓**（LIVE の窓の中。色は青緑）：ファイル名・Defender の結果・増えた／変わった／消えた・一覧（100 件まで。多いときは一覧だけ巻ける・ボタンはいつも下に出る。pc-70〜）・「ネットは許可したサイトだけ」。上の帯（TRY の行）をつかむと窓を動かせる（TRY の間はその場所のまま。消えると次は右下から）。ボタンはカオルだけ：
@@ -335,27 +335,27 @@ Claude が Windows の PC を、画面を撮って押す（computer use）ので
 
 | したいこと | やり方 |
 | --- | --- |
-| 容量が減った原因 | `pc_disk`（引数なし）でドライブと膨らみやすい場所 → 大きい所を `pc_disk path=... files=true` で掘る |
-| アプリの不具合 | `pc_problems app=アプリ名 hours=72` → 落ちた回数・エラーの中身・WER の控えの場所 → そのアプリのログを `pc_files find`（`*.log`・`sort: new`）→ `pc_files read tail=200` |
-| 重い | `pc_processes`（メモリ）と `pc_processes sort=cpu` |
-| アプリを操作 | `pc_open` → `pc_windows` → `pc_ui window=... filter=...` で名前を見る → `pc_ui_do` → 結果を `pc_ui` か `pc_screenshot window=...` で確かめる |
-| 画像を見て押す | `pc_screenshot` → 画像の座標を読む → `pc_ui_do action=click_xy from_image=true x=.. y=..` |
+| 容量が減った原因 | `pc_check what=disk`（path なし）でドライブと膨らみやすい場所 → 大きい所を `pc_check what=disk path=... files=true` で掘る |
+| アプリの不具合 | `pc_check what=problems app=アプリ名 hours=72` → 落ちた回数・エラーの中身・WER の控えの場所 → そのアプリのログを `pc_files find`（`*.log`・`sort: new`）→ `pc_files read tail=200` |
+| 重い | `pc_check what=processes`（メモリ）と `sort=cpu` |
+| アプリを操作 | `pc_do action=open` → `pc_ui what=windows` → `pc_ui window=... filter=...` で名前を見る → `pc_do`（click など） → 結果を `pc_ui` か `pc_screenshot window=...` で確かめる |
+| 画像を見て押す | `pc_screenshot` → 画像の座標を読む → `pc_do action=click_xy from_image=true x=.. y=..` |
 | ブラウザで作業 | `browser_tabs` → `browser_read`（部品の番号）→ `browser_do`（何手もまとめて。終わりに部品の一覧が返る）→ 足りなければ `browser_read mode=text filter=…` |
 
 ## 気をつけること（試験で分かったこと）
 
 - 窓を前に出すのに Alt キーを使ってはいけない。メニューが開いて、そのあと打った文字がメニューの操作になる（メモ帳が「閉じる」になった）。今は空のキーと UI オートメーションで前に出し、出せなければ打たない
 - メモ帳などの文書の欄は「値」ではなく「文書」の部品。`set_value` は、全部選んで貼る形で入れる
-- 最初の画面系の呼び出し（pc_windows など）は、部品の読み込みで 5 秒ほどかかる。2 回目からは 0.1 秒前後
+- 最初の画面系の呼び出し（pc_ui の what=windows など）は、部品の読み込みで 5 秒ほどかかる。2 回目からは 0.1 秒前後
 - 道具の返事には、アプリの一覧・ファイル名・窓の題名など個人の情報が出る。repo や記録に写すときは伏せる
 
 ## うまくいかないとき
 
 | 症状 | まずやること |
 | --- | --- |
-| 「スイッチがオフ」 | 道具が「許可しますか？」の窓を出して 60 秒待つ。それでもだめなら、カオルに PC-VIEW か PC-OPERATE を押してもらう |
+| 「スイッチがオフ」 | 道具が「許可しますか？」の窓を出して 60 秒待つ。断られた・時間切れなら、何をしたいかを言ってもう一度窓を出す（.bat は頼まない） |
 | 「カオルの許可が要ります」 | 道具が理由つきで「許可しますか？」の窓を出して 90 秒待つ。本当に要る操作のときだけ呼ぶ |
-| 「常駐役が断りました」 | 常駐役を起動し直す（カオルに PC-OFF → PC-VIEW） |
+| 「常駐役が断りました」 | 常駐役を起動し直す（カオルにスイッチの窓でオフ → 見るだけ） |
 | 道具がおかしい | `pc_status` の最近の記録。全部は `%USERPROFILE%\devkit\pc-agent\audit.log`・`agent.log` |
 
 ## 中の作り

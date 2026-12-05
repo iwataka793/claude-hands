@@ -9,6 +9,26 @@
 - 「未検証」と書いてある所は、まだ実機で確かめていない。使う前に記録を取って確かめる
 - 手順が変わったら、この文書も同じコミットで直す
 
+### md の地図（どれを・いつ読むか。2026-12-05 に整理した）
+
+| ファイル | 中身 | いつ読む |
+| --- | --- | --- |
+| `CLAUDE.md`（repo の一番上） | Claude の動き方の決まりだけ（変える前はカオルに聞く） | いつも（自動で読まれる） |
+| `docs/OPERATIONS.md`（これ） | 全体の形・PC の置き場所・開発の 1 周・x86sim・OneDrive・残りの作業 | 新しいセッションの最初に全部 |
+| `docs/LOG.md` | 経過の記録（**12 月から**。新しいものが上） | 最初に上の方（最近の数件）。11 月の分は `docs/log/2026-11.md` |
+| `docs/PC.md` | PC とブラウザの道具（pc_・browser_・hands）の使い方・スイッチと許可・箱・取り置き・容量の点検 | PC かブラウザを使う前に、要る章だけ |
+| `docs/MCP.md` | iPhone の道具（iphone_）の使い方・台本・ロック・Wi-Fi・バックアップ | iPhone を使う前に、要る章だけ |
+| `docs/CHECK-ALL.md` | まだ試していない所の一覧（日にちが決まっているものもある） | 点検をするとき・入れ替えのあと |
+| `docs/ASK-DESIGN.md` | 守りと窓の設計（作った）・**容量と置き場所の決まり** | 容量・置き場所・守りを変えるとき |
+| `docs/LINK-DESIGN.md` | 3 つの手の連動の設計（作った）・iPhone を中から扱う | 連動・iPhone の中を扱うとき |
+| `docs/IPHONE-API-DESIGN.md` | iPhone を外から API で呼ぶ設計（一部作った） | iPhone の台本・API の続きのとき |
+| `docs/RESEARCH-DESIGN.md` | 操作研究の設計（**新しい版はブランチ stage/research-1**） | 操作研究の続きのとき（そのブランチで） |
+| `docs/GOBAT.md` | 道具が無いときの古いやり方（go.bat・plan.json） | iPhone の道具が使えないときだけ |
+| `README.md` | repo の中身（フォルダの役割） | 人向け。Claude は読まなくてよい |
+
+- 設計の md（〜-DESIGN.md）は「なぜこう作ったか」の元。**今の使い方は PC.md・MCP.md が正**。食い違ったら PC.md・MCP.md と実機の記録に合わせ、設計の md の頭の「今の状態」を直す
+- 道具の名前は 2026-11-29 に 30 個にまとめた（PC 15・iPhone 15）。古い記録に出る pc_disk・pc_ui_do・iphone_tap などは、今の pc_check・pc_do・iphone_do の中の手（PC.md・MCP.md の道具の表）
+
 ---
 
 ## 1. 全体の形
@@ -48,7 +68,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 
 ### 1-1. PC のどこに何があるか（2026-11-25 に整理した）
 
-カオルに「これは何？」と聞かれたら、この表で答える。前にあって今は無いもの（Docker・古い .bat など）は LOG.md の 2026-11-25。ここに無いものは、開発とは関係のないカオルのもの（勝手に動かさない）。
+カオルに「これは何？」と聞かれたら、この表で答える。前にあって今は無いもの（Docker・古い .bat など）は log/2026-11.md の 2026-11-25。ここに無いものは、開発とは関係のないカオルのもの（勝手に動かさない）。
 
 | 場所 | 中身 | 消してよいか |
 | --- | --- | --- |
@@ -64,7 +84,9 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 | `%ProgramData%\claude-hands\` | 守りの場所（pc-15 から。pc-setup.bat が UAC で作る）：holding（取り置き。Claude は入れるだけ）・status（毎日の点検の結果）・bin（点検の台本） | 触らない（取り置きから戻すのはカオル） |
 | 予定のタスク `\claude-hands\` | RestorePoint（SYSTEM・毎日 12:00 に復元ポイント・30 日たった取り置きを消す・status\daily.txt に結果。pc-15 から台本は bin\hands-daily.ps1）・CopyToOneDrive（カオル・毎時とサインイン時に OneDrive へ写す） | 消さない |
 | `OneDrive\1_バックアップ（PC の控え）\PC-Backup\` | デスクトップ・ドキュメント・ピクチャ・ビデオ・ミュージックの写し（元の場所はそのまま）。「クラウドだけ」の印つき（PC には 0.1 MB だけ。ショートカットは OneDrive の決まりで PC に残る）。2026-11-28 に「常に保持」から変えた | 消さない（中身は毎時作り直す） |
-| `OneDrive\デスクトップ` ほか | 2026-06-10 に OneDrive のフォルダのバックアップが止まったときに残った前のデスクトップなど（クラウドだけ） | カオルが決める |
+| `devkit\sim\` | シミュレーター（WSL の Ubuntu）を PC の道具から呼ぶ台本（*.sh・LF）とその出力、x86sim の help の控え、スリープさせない台本 keepawake.ps1（awake.flag が on の間・最長 4 時間）（2026-12-05） | Claude が片付ける（台本は残してよい） |
+| WSL の Ubuntu-24.04（ext4.vhdx） | x86sim・xtool・Swift・iOS 27.2（中で約 36 GB。3-5c） | 消さない（詰め方は 3-5c） |
+| `OneDrive\` | 一番上は `1_バックアップ（PC の控え）`（PC に出ているのはこれだけ）・`2_移したデータ（本体はクラウドだけ）`（クラウドだけ）・「OneDrive 移したデータを開く.url」（3-5d） | 消さない（中身を消すのはカオルが決める） |
 | `C:\Program Files\Sandboxie-Plus\`・`C:\Windows\Sandboxie.ini`・`C:\Sandbox\` | 箱（Sandboxie-Plus 1.18.6。2026-11-28 カオルが入れた）。Claude 用の箱 ClaudeBox の設定は pc-setup.bat が入れる（変えるには Sandboxie の設定のパスワードが要る。カオルだけが知る）。C:\Sandbox は箱の中身 | 本体と設定は触らない。箱の中身は Claude が Sandboxie の機能で空にする（PC.md の「箱」） |
 | `devkit\go-ios\` | ios.exe・wintun.dll・鍵 selfIdentity.plist（iPhone の信頼はこれと結びついている。消すと iPhone で「信頼」をやり直す） | 消さない |
 | `devkit\pymd3\` | pymobiledevice3 11.69.1（GPL-3.0）の Python の venv（2026-12-04。Python 3.14 から）。iPhone の道具の iphone_backup の local_*（PC のバックアップを取る）が使う。入れ直しは `scripts/pc/pymd3-setup.ps1`。読む台本 bkread.py は道具が自分の中の写しを devkit\iphone-mcp\py に書き出して使う | 消してよい（入れ直せる） |
@@ -221,7 +243,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 ## 6. SideStore / LiveContainer の注意
 
 - SideStore は LiveContainer 同梱版（0.6.4-20260714、LiveContainer/SideStore の ddf08f58）
-- **本番ビルドでも DEBUG が有効**で、署名の準備のときに PlugIns の中の「.xctest」を含む名前のものを黙って消す（2026-11-24 の LOG）。テスト部品を含むアプリは名前から `.xctest` を外す（`tools/wda-sidestore/make_ss_ipa.py`）
+- **本番ビルドでも DEBUG が有効**で、署名の準備のときに PlugIns の中の「.xctest」を含む名前のものを黙って消す（log/2026-11.md の 11-24）。テスト部品を含むアプリは名前から `.xctest` を外す（`tools/wda-sidestore/make_ss_ipa.py`）
 - **PlugIns に「.appex」でないものを入れない**：入れるときは PlugIns の中の束を全部「拡張」として表に書くが、更新（Refresh）は .appex だけを数えて表と比べ、合わないとエラー 1408「App Extensions in DB and Disk are matching: false」で断る。同じ Refresh All の中のほかのアプリ（LiveContainer も）まで同じエラーで失敗する（LOG 2026-12-02）。WebDriverAgent はテスト本体を PlugIns の外に出した形で入れる
 - 更新は「新しいプロファイルを入れる」だけ（アプリは入れ直さない）。期限の前でもいつでも 7 日に戻せる（App ID の期限は関係ない。2026-11-25 の「期限前の Refresh は何もしない」は間違いだった）
 - 自動更新：ショートカット DevKitRefresh6 の先頭の時刻「21:00 に・毎日」（iOS 27 のオートメーション。ショートカットを消すと一緒に消える）。前の更新から 6 日たっていて Wi-Fi があるときだけ、LocalDevVPN に接続して Refresh All。前の更新の日は iCloud Drive のショートカットのフォルダの `devkit-refresh-last.txt`（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\`）
@@ -245,17 +267,17 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 
 ---
 
-## 8. 残りの作業（2026-12-05 に見直した。済んだものは LOG.md にある）
+## 8. 残りの作業（2026-12-05 に見直した。済んだものは LOG.md・log/2026-11.md にある）
 
 番号は前の一覧のまま（CHECK-ALL.md などから指しているため）。始める前にカオルと順番を決める。
 
 14. 「消してから打つ」：Flutter のアプリで「消した」と返したのに消えていなかった件。次に Flutter のアプリを触るときに、打ったあとに欄の値を読んで確かめるよう直す
 15. PC の道具：画面の拡大率（DPI）が 100% でないときの座標と、画面・部品の操作（pc_ui・pc_do）をカオルの PC で確かめる
 16. ブラウザの道具：ふつうのサイト（買い物・設定の画面）で、読む量（トークン）と往復の数を見る
-17. 守りと窓の作り直し（[ASK-DESIGN.md](ASK-DESIGN.md)）：作る前に、PC で確かめること（ASK-DESIGN.md の最後）を記録で確かめる。作るのはカオルが「作って」と言ってから
+17. 守りと窓の作り直し（[ASK-DESIGN.md](ASK-DESIGN.md)）：2026-11-27〜29 に全部作った。残りは試していない所だけ（[CHECK-ALL.md](CHECK-ALL.md) の B）
 19. iPhone を中から扱う（[LINK-DESIGN.md](LINK-DESIGN.md) の「iPhone を中から扱う」）：読むだけの窓口・中から動かす道の残り
-20. 操作研究（[RESEARCH-DESIGN.md](RESEARCH-DESIGN.md)）：最後の目標はブラウザ版のストリートファイター II でベガを倒す。**作業はブランチ `stage/research-1`**（main に入れていない。経過はそのブランチの LOG.md の 11-29 夕〜12-01 夜 2）。次は「誰か」まで答える目（actor7id）を Modal で学ぶ → 名前の試し場で比べる → ブラウザで速さを測る。材料は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/datasets/`（3-5d）
-21. 全体の点検：まだ試していない所の一覧は [CHECK-ALL.md](CHECK-ALL.md)（済んだら印を付ける）
+20. 操作研究（[RESEARCH-DESIGN.md](RESEARCH-DESIGN.md)）：最後の目標はブラウザ版のストリートファイター II でベガを倒す。**作業はブランチ `stage/research-1`**（main に入れていない。経過はそのブランチの docs/LOG.md の 11-29 夕〜12-01 夜 2。main に入れるときは、12-01 の分を LOG.md の 12-02 の下に、11-29〜30 の分は log/2026-11.md にあるものと比べて足りない分だけ入れる）。次は「誰か」まで答える目（actor7id）を Modal で学ぶ → 名前の試し場で比べる → ブラウザで速さを測る。材料は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/datasets/`（3-5d）
+21. 全体の点検：まだ試していない所の一覧は [CHECK-ALL.md](CHECK-ALL.md)（済んだら行を消して LOG.md に書く）
 22. iPhone を外から API で呼ぶ（[IPHONE-API-DESIGN.md](IPHONE-API-DESIGN.md)）：台本（goja）・ねらって探す関数・覚えた関数（lib）・ロックを先に知らせる、までは作った（mcp-63〜68）。残りは決めること（知らせ方・最初に API にするアプリ）
 23. CI の順番の見直し：xtool で PC で作るのと CI で作るのを比べる（3-5c）
 24. CoatPulse：実際のラインの数字と比べる（カオル）
