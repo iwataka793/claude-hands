@@ -106,7 +106,7 @@ func TestCapacityOneDrive(t *testing.T) {
 func TestMovedDest(t *testing.T) {
 	now := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
 	got := movedDest(now, "sf2-rec")
-	want := "onedrive:PC-移したデータ/claude-hands/downloads-auto/2026-12/sf2-rec"
+	want := "onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/downloads-auto/2026-12/sf2-rec"
 	if got != want {
 		t.Fatalf("movedDest = %q, want %q", got, want)
 	}

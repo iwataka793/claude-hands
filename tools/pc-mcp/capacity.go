@@ -348,11 +348,16 @@ func capBox(ctx context.Context, r *capResult) {
 
 // ---- Claude が落としたもの（devkit\downloads）：14 日たったら OneDrive へ（だめなら取り置きへ） ----
 // 2026-12-05 カオルが決めた置き場所の決まり：取り直せない自作のものは消さずに OneDrive の
-// 「PC-移したデータ/claude-hands」へ。作業の終わりに Claude が分け、分け忘れて 14 日残ったものはここで
+// 「2_移したデータ（本体はクラウドだけ）/claude-hands」へ（2026-12-05 夜に一番上を 2 つに分けて名前を変えた）。作業の終わりに Claude が分け、分け忘れて 14 日残ったものはここで
 // rclone で OneDrive へ送り、中身の一致（rclone check）を確かめてから PC の分を消す。
 // rclone が無い・つながっていない・一致しないときは、今までどおり取り置きへ。
 
-const oneDriveMovedRoot = "onedrive:PC-移したデータ/claude-hands/downloads-auto"
+// OneDrive の一番上は 2 つ（2026-12-05 カオルが決めた）：1_バックアップ（PC の控え）（PC にあるものの控え）と 2_移したデータ（本体はクラウドだけ）（PC から移したもの）
+const (
+	oneDriveBackupTop = "1_バックアップ（PC の控え）"
+	oneDriveMovedTop  = "2_移したデータ（本体はクラウドだけ）"
+	oneDriveMovedRoot = "onedrive:" + oneDriveMovedTop + "/claude-hands/downloads-auto"
+)
 
 // rcloneExe：winget で入れた rclone を探す（PATH → winget の Links）。無ければ ""。
 func rcloneExe() string {
@@ -453,7 +458,7 @@ func (a *Agent) capDownloads(ctx context.Context, r *capResult, now time.Time) {
 			rest = append(rest, p)
 		}
 		if sent > 0 {
-			r.did("Claude が落としたもの（%d 日より古い）を %d 件、OneDrive（PC-移したデータ/claude-hands/downloads-auto）へ移した", downloadDays, sent)
+			r.did("Claude が落としたもの（%d 日より古い）を %d 件、OneDrive（2_移したデータ（本体はクラウドだけ）/claude-hands/downloads-auto）へ移した", downloadDays, sent)
 		}
 	}
 	if len(rest) > 0 && a != nil && a.ps != nil {
@@ -551,7 +556,7 @@ func capOneDrive(r *capResult, now time.Time, od string) {
 	if len(v) == 0 {
 		return
 	}
-	backup := logicalSize(filepath.Join(od, "PC-Backup"))
+	backup := logicalSize(filepath.Join(od, oneDriveBackupTop, "PC-Backup"))
 	paid := regNum(v["LastKnownIsPaidUser"]) == 1
 	state := v["LastKnownSubscriptionState"]
 	exp := time.Time{}

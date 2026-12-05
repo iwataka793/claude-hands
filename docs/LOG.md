@@ -2,6 +2,15 @@
 
 新しいものが上。
 
+## 2026-12-05 夜：OneDrive の一番上を「バックアップ」と「移したデータ」の 2 つに分けた
+
+- カオル「一番上をバックアップと移したデータの 2 つにして、そこから枝分かれにしてほしい（見にくい）」→ 形をカオルが選んだ
+- 今の一番上：`1_バックアップ（PC の控え）`（中に `PC-Backup`）・`2_移したデータ（本体はクラウドだけ）`（`01_仕事`〜`05_電子書籍`・`Videos`・`ドキュメント`・`claude-hands`）。Microsoft のアプリが使う場所（個人用 Vault・アプリ・Attachments・Microsoft File Share・Microsoft Copilot Chat ファイル）は動かさずに一番上に残した
+- やり方：PC-Backup は **PC の OneDrive のフォルダの中で** `1_…` を作って移した（同期のフォルダの中の移動なので、上げ直しにならない）。ほかは PC に出ていないので rclone の `moveto` でクラウドの中だけで移した（どれも終わりのコード 0）。空になった `PC-移したデータ` は `rclone rmdir`
+- 毎時の写しの台本 `devkit\backup\copy-onedrive.ps1` の `$dst` を `OneDrive\1_バックアップ（PC の控え）\PC-Backup` に変えた。すぐ 1 回動かして確かめた：結果 0・新しく写したのは 2 件だけ（上げ直しにならない）・一番上に PC-Backup が作り直されない。クラウドの `1_バックアップ（PC の控え）` は 2676 件・134 MB
+- 見る入口：デスクトップに「OneDrive（バックアップと移したデータ）.url」（マイファイルが開く）。前に間違えて OneDrive の一番上にできていた .url は取り置きへ
+- 道具：容量の点検の行き先（`onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/downloads-auto/<年-月>/`）と PC-Backup の大きさを測る場所を新しい名前に直した（次の pc-N から）。devkit\installers\README.txt の行き先も直した
+
 ## 2026-12-05 夜：入れ替え（pc-88・mcp-68）の確認と、Ubuntu を詰めて C に戻した
 
 - カオルが pc-setup.bat と .mcpb 2 つを入れた。PC の道具 0.1.88+bae5773・iPhone の道具 0.1.68+7076b5f で動くのを確かめた
