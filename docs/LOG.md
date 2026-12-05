@@ -2,6 +2,13 @@
 
 新しいものが上。
 
+## 2026-12-06 朝：作業場から PC なしで Modal を使えるようにした（受付口 hands-gate）・PC の Modal が見えなくなった原因
+
+- カオル「実機が要るもの以外を PC なしで」→ 作業場（クラウド）から Modal へ直接。claude.ai の許可ウェブサイトに `api.modal.com` を足したら届いた（415 が返る）が、Modal の CLI は「接続できない」。作業場の出口は gRPC を通さない作り（~/.ccr/README.md）なので、Modal の道具は作業場では動かない（ここは変えられない）
+- → Modal に受付口（gate_modal.py・FastAPI・requires_proxy_auth）を置き、作業場はふつうの HTTPS で頼む（gate.py）。Proxy tokens の hands-gate を作った。最初は 401（invalid credentials）→ 合言葉の Environments が空だった → main をオンにして通った。62 MB の送り・受け取りが MD5 一致・それぞれ 6 秒。作業場用に作った API token（claude-workspace）は使わないので消してもらう
+- **PC の Modal が「No module named modal」**：AppData\Roaming\Python が無いように見えた。調べると、昨日までの modal・kaggle・rclone の設定は Claude のアプリ（ストア版）の振り分け先 `AppData\Local\Packages\Claude_…\LocalCache\Roaming` にあった。何も消えていない。今朝から PC の道具が振り分けの外で動いているので見えなくなった → modal 1.7.0・kaggle 2.2.5・six を本来の場所に入れ直し、rclone は --config で振り分け先の設定を指す（OPERATIONS 7-0）
+- 鍵のメモ（Modal の API token・受付口の合言葉）は、作業場へ移したあと PC から完全に消した。作業場の API token は gRPC が通らないので使わず、作業場からも消した
+
 ## 2026-12-05 夜 3：毎コマ用の小さい目（micro）と、SAM 2 と目を合わせた正解で学び直した目（micro8id）。完成の基準①に届いた
 
 - **③ 速さ（Claude 用の Chrome・内蔵 GPU Intel Arc・WebGPU）**：入力を小さくしても速くならない（416 で 35・320 で 30・256 で 22・192 で 21 ミリ秒）。答えを GPU に置いたままでも、重ねて動かしても、グラフの記録（enableGraphCapture）でも 17〜20 ミリ秒止まり＝絵の大きさではなく層の数で決まる。学ぶ前の作りで測った（export_modal.py の arch）：
