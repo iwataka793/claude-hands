@@ -2,6 +2,15 @@
 
 新しいものが上。
 
+## 2026-12-05 夜：入れ替え（pc-88・mcp-68）の確認と、Ubuntu を詰めて C に戻した
+
+- カオルが pc-setup.bat と .mcpb 2 つを入れた。PC の道具 0.1.88+bae5773・iPhone の道具 0.1.68+7076b5f で動くのを確かめた
+- 箱の中から rclone の鍵（%APPDATA%\rclone\rclone.conf）・Modal（.modal.toml）・Kaggle（.kaggle）が **見えない**（UnauthorizedAccess）のを pc_try で確かめた
+- iPhone：覚えた関数（設定のファイルの `iOSの版()`・`自動ロック()`）を台本から呼べた（ファイル名.関数 ではなく **関数の名前だけで呼ぶ**。`設定.iOSの版()` は ReferenceError）。ホーム画面の左右のなぞりも通った。18 手 20 秒（設定の画面を開く待ち 3.5 秒・なぞり 2 回で 4.5 秒）
+- シミュレーター：17 Pro の端末 `main` を消した（カオル了承）。overlay の作業フォルダ（root の持ち物）が残ったので `wsl -u root rm -rf --one-file-system …/a64prefix-main.workdir` で消した。端末は `iphone16e` だけ
+- Ubuntu を詰めた：fstrim（39.5 GiB）→ wsl --shutdown → diskpart（`attach vdisk readonly`・`compact vdisk`。ALLOW と Windows の確認はカオル）。**ext4.vhdx 55.7 GB → 38.3 GB、C の空き 289 → 305 GB**（今日の始め 273 GB から +32 GB）
+- 入れ替え用に落とした pc-88・mcp-68 は、GitHub から取り直せるので取り置きへ
+
 ## 2026-12-05 夕：容量の整理（OneDrive へ移す・rclone）と、シミュレーターを iPhone 16e に
 
 - カオル「インストールしたもの以外は OneDrive へ。よく使うものは PC、たまに使うものは OneDrive、終わったものは消す。OneDrive は 1 TB あるので使う」→ ASK-DESIGN の容量の決まりに「置き場所の決め方」を足した。OneDrive のいちばん上は **PC-Backup（控え）と PC-移したデータ（移したもの・本体はクラウドだけ）** の 2 つに大別（カオルの頼み）
