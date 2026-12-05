@@ -346,21 +346,123 @@ func capBox(ctx context.Context, r *capResult) {
 	r.did("箱（ClaudeBox）を空にした（%s）", mb(n))
 }
 
-// ---- Claude が落としたもの（devkit\downloads）：14 日たったら取り置きへ ----
+// ---- Claude が落としたもの（devkit\downloads）：14 日たったら OneDrive へ（だめなら取り置きへ） ----
+// 2026-12-05 カオルが決めた置き場所の決まり：取り直せない自作のものは消さずに OneDrive の
+// 「2_移したデータ（本体はクラウドだけ）/claude-hands」へ（2026-12-05 夜に一番上を 2 つに分けて名前を変えた）。作業の終わりに Claude が分け、分け忘れて 14 日残ったものはここで
+// rclone で OneDrive へ送り、中身の一致（rclone check）を確かめてから PC の分を消す。
+// rclone が無い・つながっていない・一致しないときは、今までどおり取り置きへ。
+
+// OneDrive の一番上は 2 つ（2026-12-05 カオルが決めた）：1_バックアップ（PC の控え）（PC にあるものの控え）と 2_移したデータ（本体はクラウドだけ）（PC から移したもの）
+const (
+	oneDriveBackupTop = "1_バックアップ（PC の控え）"
+	oneDriveMovedTop  = "2_移したデータ（本体はクラウドだけ）"
+	oneDriveMovedRoot = "onedrive:" + oneDriveMovedTop + "/claude-hands/downloads-auto"
+)
+
+// rcloneExe：winget で入れた rclone を探す（PATH → winget の Links）。無ければ ""。
+func rcloneExe() string {
+	if p, err := exec.LookPath("rclone"); err == nil {
+		return p
+	}
+	if la := os.Getenv("LOCALAPPDATA"); la != "" {
+		p := filepath.Join(la, "Microsoft", "WinGet", "Links", "rclone.exe")
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return ""
+}
+
+// rcloneHasOneDrive：rclone の設定に [onedrive] があるか（鍵の中身は読まない。行の頭だけ見る）。
+func rcloneHasOneDrive() bool {
+	ad := os.Getenv("APPDATA")
+	if ad == "" {
+		return false
+	}
+	f, err := os.Open(filepath.Join(ad, "rclone", "rclone.conf"))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), 1<<20)
+	for sc.Scan() {
+		if strings.TrimSpace(sc.Text()) == "[onedrive]" {
+			return true
+		}
+	}
+	return false
+}
+
+// movedDest：OneDrive の置き場所（月ごとのフォルダ＋元の名前）。
+func movedDest(now time.Time, name string) string {
+	return oneDriveMovedRoot + "/" + now.Format("2006-01") + "/" + name
+}
+
+// toOneDrive：1 つを送って一致を確かめる。成功なら PC の分を消して true。
+func toOneDrive(ctx context.Context, rc, src, dst string, isDir bool) (bool, string) {
+	run := func(args ...string) (string, error) {
+		c, cancel := context.WithTimeout(ctx, 2*time.Hour)
+		defer cancel()
+		cmd := exec.CommandContext(c, rc, args...)
+		hideWindow(cmd)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	if isDir {
+		if out, err := run("copy", src, dst); err != nil {
+			return false, oneLine(out, 120)
+		}
+		out, err := run("check", src, dst, "--one-way")
+		if err != nil || !strings.Contains(out, "0 differences found") {
+			return false, "一致しない：" + oneLine(out, 120)
+		}
+		return os.RemoveAll(src) == nil, ""
+	}
+	if out, err := run("copyto", src, dst); err != nil {
+		return false, oneLine(out, 120)
+	}
+	out, err := run("check", filepath.Dir(src), filepath.Dir(dst), "--one-way", "--include", "/"+filepath.Base(src))
+	if err != nil || !strings.Contains(out, "0 differences found") {
+		return false, "一致しない：" + oneLine(out, 120)
+	}
+	return os.Remove(src) == nil, ""
+}
 
 func (a *Agent) capDownloads(ctx context.Context, r *capResult, now time.Time) {
 	dir := downloadsDir()
 	_ = os.MkdirAll(dir, 0o755)
 	es, _ := os.ReadDir(dir)
-	var old []string
+	var old []os.DirEntry
 	for _, e := range es {
 		fi, err := e.Info()
 		if err == nil && now.Sub(fi.ModTime()) > downloadDays*24*time.Hour {
-			old = append(old, filepath.Join(dir, e.Name()))
+			old = append(old, e)
 		}
 	}
-	if len(old) > 0 && a != nil && a.ps != nil {
-		rep := a.trash(ctx, mustJSON(map[string]any{"paths": old}))
+	var rest []string
+	if len(old) > 0 {
+		rc := rcloneExe()
+		useOD := rc != "" && rcloneHasOneDrive()
+		sent := 0
+		for _, e := range old {
+			p := filepath.Join(dir, e.Name())
+			if useOD {
+				if ok, why := toOneDrive(ctx, rc, p, movedDest(now, e.Name()), e.IsDir()); ok {
+					sent++
+					continue
+				} else if why != "" {
+					r.note("OneDrive へ送れなかったので取り置きへ回した：%s（%s）", e.Name(), why)
+				}
+			}
+			rest = append(rest, p)
+		}
+		if sent > 0 {
+			r.did("Claude が落としたもの（%d 日より古い）を %d 件、OneDrive（2_移したデータ（本体はクラウドだけ）/claude-hands/downloads-auto）へ移した", downloadDays, sent)
+		}
+	}
+	if len(rest) > 0 && a != nil && a.ps != nil {
+		rep := a.trash(ctx, mustJSON(map[string]any{"paths": rest}))
 		ok := strings.Count(rep.Text, "消した（取り置き")
 		if ok > 0 {
 			r.did("Claude が落としたもの（%d 日より古い）を %d 件、取り置きへ送った", downloadDays, ok)
@@ -369,7 +471,7 @@ func (a *Agent) capDownloads(ctx context.Context, r *capResult, now time.Time) {
 			r.note("Claude が落としたもののうち、取り置きへ送れなかったものがある（%s）", oneLine(rep.Text, 120))
 		}
 	}
-	r.sizes = append(r.sizes, fmt.Sprintf("Claude が落としたもの（devkit\\downloads）：%s・%d 日", mb(sizeOf(dir)), downloadDays))
+	r.sizes = append(r.sizes, fmt.Sprintf("Claude が落としたもの（devkit\\downloads）：%s・%d 日（古いものは OneDrive へ）", mb(sizeOf(dir)), downloadDays))
 }
 
 // ---- Git の控え：週 1 回まとめる・500 MB ----
@@ -454,7 +556,7 @@ func capOneDrive(r *capResult, now time.Time, od string) {
 	if len(v) == 0 {
 		return
 	}
-	backup := logicalSize(filepath.Join(od, "PC-Backup"))
+	backup := logicalSize(filepath.Join(od, oneDriveBackupTop, "PC-Backup"))
 	paid := regNum(v["LastKnownIsPaidUser"]) == 1
 	state := v["LastKnownSubscriptionState"]
 	exp := time.Time{}

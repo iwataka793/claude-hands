@@ -18,6 +18,7 @@ function ClaudeBoxClosed([string]$uh, [string]$H) {
     @('GitHub CLI のトークン', "$ra\GitHub CLI"), @('gcloud の鍵', "$ra\gcloud"), @('AWS の鍵', "$uh\.aws"), @('Azure の鍵', "$uh\.azure"),
     @('Kubernetes の鍵', "$uh\.kube"), @('GnuPG の鍵', "$uh\.gnupg"), @('Docker の鍵', "$uh\.docker"),
     @('Git の資格情報', "$uh\.git-credentials"), @('netrc', "$uh\.netrc"), @('netrc（_netrc）', "$uh\_netrc"), @('npm のトークン', "$uh\.npmrc"), @('PyPI のトークン', "$uh\.pypirc"),
+    @('rclone の鍵（OneDrive）', "$ra\rclone"), @('Modal の鍵', "$uh\.modal.toml"), @('Kaggle の鍵', "$uh\.kaggle"),
     # ほかのブラウザ・パスワード管理
     @('Firefox のデータ', "$ra\Mozilla\Firefox\Profiles"), @('Brave のデータ', "$la\BraveSoftware\Brave-Browser\User Data"),
     @('Bitwarden', "$ra\Bitwarden"), @('1Password', "$la\1Password")

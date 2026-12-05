@@ -35,7 +35,7 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 1. この会話で道具が見えるか：道具の一覧に `iphone_status` があるか。無ければ、この会話が PC の Claude デスクトップとつながっていない（カオルがスマホのアプリだけで話しているときなど）。カオルに「PC の Claude デスクトップでこの会話を開いてほしい」と頼む
 2. `iphone_status` を呼ぶ（iPhone にはつながない・スイッチがオフでも使える）。見るところ：`スイッチ`、`つながっている`、`WebDriverAgent`、`版`
 3. スイッチがオフなら、カオルにオンにしてもらう
-4. ほかの道具を初めて呼んだとき、USB でつなぐ（1 秒かからない）。部品を使う操作（押す・打つ・部品の一覧など）が要るときだけ WDA を起動する（数秒〜10 秒）。画面を撮る・アプリの起動と終了・中の様子・ファイルは WDA なしで動く
+4. ほかの道具を初めて呼んだとき、USB でつなぐ（1 秒かからない）。USB が無ければ Wi-Fi でつなぐ（下の「ケーブルなし（Wi-Fi）」。mcp-55〜）。部品を使う操作（押す・打つ・部品の一覧など）が要るときだけ WDA を起動する（数秒〜10 秒）。画面を撮る・アプリの起動と終了・中の様子・ファイルは WDA なしで動く
    - WDA の守り（mcp-20 から）：WDA は使い終わったら止める（WDA 自身の `/wda/shutdown` を呼んでから切る。切るだけでは iPhone の中で動き続け、Wi-Fi から 8100 番に届いた。2026-11-27）。動いている間は Wi-Fi の口でも待つ（合言葉なし）。`USE_IP=127.0.0.1`（環境 `IPHONE_MCP_WDA_IP`）で iPhone の中だけで待たせると、USB の経路からも届かなくなったので、既定では使わない
    - WDA は 5 分使わなければ止める（スイッチが入っていても。`IPHONE_MCP_WDA_IDLE_MINUTES`）。次に要るときにまた起動する（数秒）
 5. Claude デスクトップは、道具ごとに初回だけ「許可」を聞いてくることがある。カオルが「常に許可」を選べば次から出ない（Claude からは変えられない）
@@ -48,6 +48,8 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | --- | --- |
 | 前に出ているアプリ（名前と bundle id） | 操作の道具の返事の「前のアプリ」、`iphone_app` action=state |
 | 画面の見た目 | `iphone_screenshot` |
+| 画面の動き（アニメーション・読み込み中・すぐ消える表示） | `iphone_screenshot` seconds（何枚かを 1 枚に並べる。mcp-55〜） |
+| ショートカットの中身・引き金・動いた記録、Pythonista のファイルなど（画面を使わずに） | `iphone_backup` local_*（PC のバックアップから。下の「PC のバックアップ」） |
 | 画面の部品（種類・文字・作った人が付けた名前・位置・大きさ） | `iphone_elements` |
 | アプリや iOS が出したログ | `iphone_logs` |
 | アプリの通信の相手のポート・量・時間（相手の IP は伏せ字） | `iphone_logs`（下のレシピ） |
@@ -93,6 +95,23 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 - 文字がはっきりしているボタンは `iphone_tap_text`。見えている部品から先に探す（0.1.7 から。前はマップの「出発」で隠れた方を押した）。それでも画面が変わらなかったら、`index` を変えるか、画像の座標で `iphone_tap` する
 - `iphone_elements` は確実だが遅い（ホーム画面で 10 秒ほど）。押す場所が画像で分からないときに使う
 
+### 台本（iphone_do の script。mcp-63〜。設計は IPHONE-API-DESIGN.md）
+
+- **画面を使う作業は、まず台本で書く**。Claude が 1 手ずつ見て考えると、1 手ごとに道具のやりとり（画面を撮って落ち着くまで待つので約 3 秒）と Claude の考える時間がかかる。台本は道具の中で最後まで動かし、文字で返す（画像は止まったときだけ。止まったときは最後の数手・エラー・見えている部品の要約が付く）
+- 実機で比べた（2026-12-05・USB・設定を閉じて開き 一般 → 情報 → iOS の版を読む）：1 手ずつの iphone_do（考える時間を入れずに続けて呼んで）31 秒 → 台本 4.9 秒。閉じる・開くが各 1 秒、探す 0.25〜0.45 秒、押す 0.45〜0.6 秒（押す前に部品の文字を見て最後の一押し E を止める分を含む）
+- 書き方：`iphone_do {script: "…"}`。q は文字（その文字の部品）か `{text, partial, type, id, visible}`。**iOS 27 の設定の行は Button**（Cell ではない）。Wi‑Fi の「‑」は特別なハイフン（U+2011）なので、`partial` で「Fi」などで探す
+  ```js
+  goto("設定/一般/情報", {fresh: true})        // 閉じてから開き、文字を順に押す。見えなければ自分でなぞって探す
+  log(read({text: "iOS", partial: true}))      // → iOSバージョン、27.2.1
+  return first({text: "自動ロック", partial: true})?.label()
+  ```
+- 関数：find・first・exists・tap・type・read・wait・gone・sleep・swipe・scroll・scrollTo・button・launch・activate・terminate・app・alert・accept・dismiss・goto・routes・screen・log（説明は道具の script の欄と script/script.go の頭）
+- 速さの決まり（実測）：文字で探すのは速い（0.25 秒前後）。**種類だけで全部探す（`find({type: "StaticText"})`）は、見えるかを調べると 8 秒かかったので、種類だけのときは見えるかを調べない**。`screen()`（丸ごと）は 1.6 秒。画面の外の行は、iOS 27 の設定では作られていないので、goto・scrollTo は上になぞりながら探す（8 回まで）
+- **覚えた関数**：うまくいった手順は関数にして `iphone_do {save: "名前", script: "function 名前(…){…}"}` で置く（書き方の誤りは置く前に止める。置き換えると前の中身は .prev に残る）。次の台本から全部読み込まれる。`lib: "list"` で一覧、`lib: "名前"` で中身。置き場所は `%USERPROFILE%\devkit\iphone-mcp\lib\`（PC の中だけ）
+- **地図**：goto で行けた道（アプリ・押した文字の並び・かかった秒数・回数）を `%USERPROFILE%\devkit\iphone-mcp\map\routes.json` に残す。台本の `routes()` で一覧。残るのは Claude が goto に書いた文字だけ（画面の中身は残さない）。2000 件で止める
+- 守り：スイッチが操作も可でなくなったら次の手で止まる。押す前に部品の文字を見て、送信・購入・ログインなどの最後の一押し（E）は押さない（確認の窓のボタンも）。1 回 100 秒まで。座標で押す `tap({x,y})` は文字を見ない（iphone_do の tap と同じ）ので、最後の一押しの画面では使わない
+- 台本の中身は試しの道具 probe でも同じものが動く（`probe.exe -wda -script ファイル.js`。1 手ごとの秒数が出る）
+
 ### 返事の読み方
 
 - 「画面：変わった／変わらない（○秒で落ち着いた）」：押した結果、画面が変わったか。「3 秒たってもまだ動いている」は、地図の案内中など動き続ける画面
@@ -114,18 +133,25 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | 文字が出るまで待つ | `iphone_wait` |
 | ポップアップ | `iphone_alert` read で文とボタンを見てから、accept / dismiss（`button` で文字を選ぶ） |
 | ショートカットを動かす | `iphone_app` action=url、url=`shortcuts://run-shortcut?name=名前`（名前は英数字にしておくと楽）。ショートカットのアプリが前に出て動く |
-| SideStore の入れ直し（7 日ごと） | 上のやり方で `DevKitRefresh`（LiveContainer の「Refresh All Apps」だけのショートカット。2026-11-25 に作った。オートメーションで毎週火曜 21:00 にも動く） |
+| SideStore の入れ直し（7 日ごと） | すぐ更新するなら LiveContainer の中の SideStore で Refresh All（前のショートカット `DevKitRefresh` は 12/2 に無くなっていた）。自動の 6 日ごとは `DevKitRefresh6`（先頭に「21:00 に・毎日」を付けたオートメーション。中身は LOG 2026-12-02 朝 2・昼）。iOS 27 ではオートメーションはショートカットの先頭の時刻なので、ショートカットを消すとオートメーションも消える |
 | 例：マップで目的地へ案内 | app activate「マップ」→ type field「Apple マップ」に目的地・enter → 経路のボタン（「○分」）→ 緑の「出発」を座標で押す |
 
 ### バックアップ（7 番。mcp-26〜。決めたこと：ASK-DESIGN.md「5. iPhone」の「バックアップ」）
 
-- バックアップは iCloud に任せる（iPhone 自身が毎日取る）。PC にも OneDrive にも置かない
+- 守るためのバックアップは iCloud に任せる（iPhone 自身が毎日取る）。PC にも OneDrive にも置かない（中を読むための PC のバックアップは別。下の「PC のバックアップ」）
 - **大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替えるなど）の前に `iphone_backup` action=ensure**。1 日より古いときだけ道具が「今すぐバックアップを作成」を押す（押すかは道具の決まり。Claude が決めない）。100 秒まで待って読み直し、取れたかを返す。まだ作っている最中なら、数分あとに action=read で確かめる
 - 取れない（お知らせが出た・押せない・画面が開けない）ときは、右下の CHECK の窓で知らせる（`devkit\hands\status\iphone-backup.txt`）。**取れないまま大きめの操作には進まず、チャットでカオルに聞く**
 - 画面の道（iOS 26 の実機で 2026-11-29 に確かめた）：設定（起動し直す）→ いちばん上の名前のボタン（「〇〇、Apple Account、iCloud+、およびその他」）→「iCloud」→ 下の方の「iCloudバックアップ」→「今すぐバックアップを作成」と「最後に作成されたバックアップ: 昨日 15:41」。設定の URL（App-prefs:CASTLE&path=BACKUP）は効かない（アプリの一覧が開く）。iOS の更新で画面が変わったら backup.go の道を直す
 - 時刻の書き方：今日・昨日・曜日・月日・年月日に H:MM。読めないときは古い扱い（押す）
 - 作っている間の画面（2026-11-29）：ボタンが「バックアップの作成をキャンセル」・「バックアップを作成中…」・「進行状況 / N%」・「残り時間…」。終わると「最後に作成されたバックアップ: 今日 H:MM」に戻る（この日は約 30 秒）
 - Claude がしないこと：入れるもの（アプリごと）を変える・自動のバックアップやモバイル通信経由を変える・バックアップを消す・容量の買い足し・サインイン（カオル）
+
+### PC のバックアップ（中を読む用。mcp-55〜。2026-12-04 カオルが決めた）
+
+- 上の iCloud のバックアップ（守る用）とは別。**画面を使わずに iPhone の中を読むため**に、PC に暗号化なしのバックアップを取って置いておく（`%USERPROFILE%\devkit\iphone-backup`・約 4 GB。カオルが「置いたまま」に決めた。2 回目からは変わった分だけ）。repo・クラウド・チャットには中身を出さない（必要な行だけ読む）
+- 取る：`iphone_backup` action=local（操作も可）。pymobiledevice3（`devkit\pymd3`。入れ方は `scripts/pc/pymd3-setup.ps1`）を別の動きとして始めるだけ。**iPhone に「パスコードを入力」が出るので、Claude は PushNotification と SendUserMessage でカオルに知らせる**（パスコードを入れるのはカオル）。初回は全部で 5 分 37 秒（2026-12-04）。終わったかは action=local_status
+- 読む（見るだけ〜）：local_shortcuts（一覧・引き金の有効／無効。`name` で絞り、`detail` で手と最近動いた記録）／local_files（`domain`・`path` の正規表現で探す。例 domain=`group.pythonista`）／local_cat（そのファイルの中身）。読むのは道具に埋め込んだ `py/bkread.py`（パスワード・鍵・Keychain などは読まない）
+- 分かったこと（2026-12-04）：ショートカットは HomeDomain の `Library/Shortcuts/Shortcuts.sqlite`（ZSHORTCUT・ZSHORTCUTACTIONS・ZUNIFIEDTRIGGER・ZSHORTCUTRUNEVENT。時刻は 2001-01-01 からの秒）。Pythonista は `AppDomainGroup-group.pythonista` の `Pythonista3/Documents/…`
 
 ### 連動の口（8 番。mcp-29〜）
 
@@ -153,11 +179,37 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 - `iphone_button` unlock：外れない（パスコード・顔認証の端末）。ロックがかかっていれば「外すのはカオル」と返す
 - ロック中は画面が真っ黒に写り、`iphone_button` home は「ロックが外れていない」と断られる
 - 外す試しを続けると顔認証が止まる。くり返さない
+- **ロック待ち（mcp-40〜）**：画面を使う手（iphone_do・iphone_app・画面を撮る・部品を読むなど WDA を使うもの）の前に、道具がロックを見る。かかっていれば PC の LIVE の窓に赤で「iPhone がロック中（カオルが外すのを待っています）」を出し、**5 秒**まで外れるのを待つ（mcp-63〜。前は 45 秒。黙って待つ間はカオルに届く知らせが無く、気づかないまま止まっていた。2026-12-04 カオル）。外れたらそのまま続ける（「iPhone のロックが外れた（続けます）」）
+- **作業を始める前に**、画面を使う作業なら `iphone_info` の「ロック」を見て、かかっていれば下の 1 を先にやる（途中で止まって気づく、をなくす）
+- **5 秒で外れなかったら（返事に「iPhone がロックされています」）Claude がやること**：
+  1. `PushNotification` で「iPhone のロックを外してください（○○の途中）」とカオルに知らせ、`SendUserMessage` でも同じことを書く（カオルが画面を見ていなくても気づけるように）
+  2. 待つ間は、画面を使わない作業（コード・ログ・ファイル・ビルド）を進める
+  3. `iphone_wait` の `unlock: true`（既定・最大とも 120 秒。PC とのやりとりが 140 秒ほどで切れるため）で外れるのを待ち、外れたら止まったところから続ける。外れなければ、ほかの作業のあとでもう一度
+- ロック・解除はログでもすぐ分かる：`ScreenLockChange: Screen lock state changed - unlocked: (yes|no)`・`Keybag state changed from \w+ to (Locked|Unlocked)`（2026-12-02。ロックは押した直後、keybag の Locked はその 10 秒後）
+
+### ケーブルなし（Wi-Fi。mcp-55〜）
+
+- USB の iPhone が無ければ、Wi-Fi（PC と同じ家の Wi-Fi。iTunes の Wi-Fi 同期の口）でつなぐ。USB と同じトンネル（CoreDeviceProxy）を張るので、画面・WDA・ログ・中の様子・動きは全部同じに使える（2026-12-04 に確かめた：トンネル 0.5 秒・画面 1 秒・WDA の起動 3 秒・動き 1 秒に 29 枚）。`iphone_status` の「つなぎ方」が Wi-Fi になる
+- go-ios の TunnelManager は Wi-Fi の端末を飛ばす（「張れない」と書いてある）が、iOS 27 では張れた。道具は TunnelManager を通さずに直接張る
+- **画面が消えると切れる**（PC から見えなくなり、トンネルも切れる。画面をつけると戻る。2026-12-04 10:34）。道具はこれをロック中と同じに扱う：画面を使う手の前に 45 秒まで画面がつくのを待ち（LIVE に赤で「iPhone の画面が消えている（Wi-Fi・ロック中…）」）、だめなら「iPhone がロックされています…（ケーブルなしの Wi-Fi でつないでいる…）」と返す。そのあとは上の「ロック」と同じ（カオルに知らせて iphone_wait の unlock）
+- 操作も可の間は自動ロックが「なし」になるので（下）、操作の途中では切れない。5 分使わなければ元に戻り、画面が消えると切れる
+- Wi-Fi でつないでいる間に USB をさすと、USB でつなぎ直す（速い・画面が消えても切れない）
+- WDA はトンネルの口だけで待つので、Wi-Fi でつないでも家のほかの機器から 8100・9100 番には届かない（2026-12-04 に PC から iPhone の Wi-Fi の住所へつないで、届かないことを確かめた）
+
+### 画面の動き（mcp-55〜）
+
+- `iphone_screenshot` seconds（0.5〜10 秒）：WDA の MJPEG（iPhone の中の 9100 番）を読み、時間で均等に選んだ frames 枚（既定 8・最大 16）を左上から右へ 4 列に並べた 1 枚の JPEG で返す。返事の文に、それぞれの枚が何秒目か
+- 読むのは 1 秒に 10 枚・大きさ 33%（並べるときにさらに半分）。WDA は 1 秒に 29 枚まで出せた（Wi-Fi・大きさ 50%）
+- WDA がトンネルの口だけで待っているときだけ撮る（全部の口で待っているとき＝戻り道では、9100 番が家の Wi-Fi から見えるので断る）。撮った絵は PC にも残さない
 
 ### 処理中にロックさせない
 
-- カオルに頼まれて長い処理をするときは、iPhone は設定の「自動ロック」を「なし」に（設定 → 検索「自動ロック」→ 1 つ目）、PC は pc_powershell で `SetThreadExecutionState`（ES_CONTINUOUS・ES_SYSTEM_REQUIRED・ES_DISPLAY_REQUIRED）。PC の常駐役の PowerShell は開きっぱなしなので、戻すまで効く
-- 終わったら必ず元に戻す。iPhone の自動ロックの元の値は 4 分（2026-11-25）。PC は ES_CONTINUOUS だけを渡して戻す
+- **iPhone は道具が自動でやる（mcp-40〜）**：スイッチが「操作も可」で画面を動かす手（iphone_do の操作・iphone_app）を最初に使うとき、道具が設定の「自動ロック」を「なし」にし、元の値を `devkit\iphone-mcp\autolock.json` に控える（そのあと前に出ていたアプリに戻す。10 秒ほど）。スイッチが「操作も可」でなくなったら（カオルが切った・30 分使わずに自動でオフ・見るだけ）、元の値に戻して控えを消す。戻すときにロック中なら、つないだまま 15 秒ごとに見て、カオルが外したときに戻す（外した直後に設定の画面が一瞬出る）。Claude デスクトップを閉じるときも戻す。道具を入れ直した・つながる前にスイッチが切れたなどで iPhone につながっていないときも、控えが残っていれば 2 分に 1 回つなぎに行って戻す（iPhone が外れていれば数えずに待つ）。画面の操作で 3 回うまくいかなかったらあきらめて LIVE に「戻せなかった」と出す（カオルが設定で戻す）
+- 今の様子は `iphone_status` の「自動ロック」。はじめから「なし」だったときは道具は触らない（戻しもしない）。止めたいときは環境 `IPHONE_MCP_KEEP_AWAKE=off`
+- 設定の場所（iOS 27.2.1）：設定 → 検索欄に「自動ロック」→「自動ロック、画面表示と明るさ」→ 30秒〜5分・なし。今の値は「checkmark」の部品と同じ高さの行。元の値は 4 分（2026-11-25・2026-12-02）
+- **設定アプリは、値を変えてすぐ終わらせると保存しない**（3 分にしてすぐ起動し直したら元の値だった。2026-12-02）。道具は変えたら一度ホームに戻して保存させ、開き直して確かめる（mcp-45〜）。手で変えるときも、変えたらホームに戻ってから設定を閉じる
+- Face ID が通った直後はロック画面が残っていて、その間のアプリを開く操作は無視される。道具は外れたのを見つけたら、ロック画面を WDA の unlock（上へのスワイプ）で閉じてから続ける（mcp-44〜）
+- PC は今までどおり、長い処理のときに pc_powershell で `SetThreadExecutionState`（ES_CONTINUOUS・ES_SYSTEM_REQUIRED・ES_DISPLAY_REQUIRED）。終わったら ES_CONTINUOUS だけを渡して戻す
 
 ### 仮の位置
 
@@ -178,9 +230,9 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | 道具が一覧に無い | 上の「使う前に」1 |
 | 「スイッチが足りません」 | 「許可しますか？」の窓に 60 秒返事が無かったか、断られた。カオルに聞く |
 | 「別の iPhone の道具が使っています」 | もう 1 つのサーバーがつないでいる。30 分待つか、カオルにスイッチをいったんオフ → オンにしてもらう |
-| 「iPhone が見つかりません」 | USB・ロック・「このコンピュータを信頼」をカオルに確かめてもらう |
+| 「iPhone が見つかりません」 | USB・ロック・「このコンピュータを信頼」をカオルに確かめてもらう。ケーブルなしなら、iPhone の画面をつけて PC と同じ Wi-Fi にいるか |
 | 画面が真っ黒 | ロック中か画面が消えている。ログで確かめる |
-| WDA のエラー | `iphone_status` の `WDA の最後のエラー`。7 日ごとの SideStore の更新が切れていないか |
+| WDA のエラー | `iphone_status` の `WDA の最後のエラー`。7 日ごとの SideStore の更新が切れていないか（更新が断られていないかは SideStore の記録で見る。OPERATIONS.md 6 章）。Error 104（テスト本体が作れない）なら、入っている WDA の形と道具のテスト本体の名前（既定 `../WebDriverAgentRunner`）が合っているか |
 | 道具が急に「つなげません」「トンネル」のエラーを返す | ロックや USB の抜き差しで切れた。0.1.8 からは次に呼んだとき自分でつなぎ直す。それでもだめならスイッチをオフ → 操作も可 |
 | 道具そのものがおかしい | `%USERPROFILE%\devkit\iphone-mcp\server.log` を読む（device_list_dir / device_stage_files で。このフォルダが会話につながっていなければ、カオルに許可をもらう。`AppData` の中は許可が出ない） |
 
@@ -190,14 +242,14 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 | --- | --- | --- |
 | iphone_status | いつでも | スイッチ・つながり・WDA の状態 |
 | iphone_logs | 見るだけ〜 | つないだ時から覚えているログを正規表現で絞る。`wait_seconds` で出るまで待つ |
-| iphone_screenshot | 見るだけ〜 | 画面（既定は 1/3 の JPEG、`full` で元の PNG） |
+| iphone_screenshot | 見るだけ〜 | 画面（既定は 1/3 の JPEG、`full` で元の PNG）。`seconds` で動き（何枚かを並べた 1 枚） |
 | iphone_elements | 見るだけ〜 | 画面の部品を「種類 「文字」 中心(x,y)」で |
 | iphone_info | 見るだけ〜 | 中の様子：summary（既定）/ processes / apps / crashes。WDA なし |
 | iphone_files（list / read / pull） | 見るだけ〜 | アプリの中のファイル（省略で LiveContainer）、`app=media` で写真などのフォルダ。pull は PC の `devkit\iphone-mcp\files` へ |
 | iphone_wait | 見るだけ〜 | 文字が出るまで（`gone` なら消えるまで）待つ |
-| iphone_do | 操作も可（alert の read・wait・sleep だけなら見るだけ〜） | 画面を動かす手を `steps` に 1 つ以上（2026-11-29 に前の 9 つの道具をまとめた。前の名前は台本・回した頼みで 1 版だけ読み替える）。手：tap・tap_text・swipe・type・button・pinch・alert・scroll_to・app・wait・sleep。1 手なら前と同じく画面が変わったときだけ画面を付ける。最後の一押し（送信など）を押す手は E で止まる。前の道具ごとの中身：`alert（read）`：ポップアップの文とボタンを読む／`tap`：(x, y) をタップ。`count=2` でダブルタップ、`hold` で長押し。WDA の単位（390x844）／`swipe`：スワイプ／`tap_text`：文字で部品を探して押す（例「実行」）。`partial` で一部一致／`type`：文字を打つ。`field` で欄を指定、`clear` で消してから、`enter` で改行／`button`：home / volumeup / volumedown / lock / unlock / hide_keyboard / notifications / control_center / back／`pinch`：拡大・縮小（`scale`）／`alert（accept / dismiss）`：ポップアップのボタンを押す（`button` で文字を選ぶ）／`scroll_to`：文字が出るまでスクロール。端で止まる。`tap` で押す／`steps`：上の操作を並べて 1 回で行う。失敗したらそこで止めてその時の画面を返す |
+| iphone_do | 操作も可（alert の read・wait・sleep・lib だけなら見るだけ〜） | **`script`：JavaScript の台本（上の「台本」。mcp-63〜）・`save`／`lib`：覚えた関数**。または画面を動かす手を `steps` に 1 つ以上（2026-11-29 に前の 9 つの道具をまとめた。前の名前は台本・回した頼みで 1 版だけ読み替える）。手：tap・tap_text・swipe・type・button・pinch・alert・scroll_to・app・wait・sleep。1 手なら前と同じく画面が変わったときだけ画面を付ける。最後の一押し（送信など）を押す手は E で止まる。前の道具ごとの中身：`alert（read）`：ポップアップの文とボタンを読む／`tap`：(x, y) をタップ。`count=2` でダブルタップ、`hold` で長押し。WDA の単位（390x844）／`swipe`：スワイプ／`tap_text`：文字で部品を探して押す（例「実行」）。`partial` で一部一致／`type`：文字を打つ。`field` で欄を指定、`clear` で消してから、`enter` で改行／`button`：home / volumeup / volumedown / lock / unlock / hide_keyboard / notifications / control_center / back／`pinch`：拡大・縮小（`scale`）／`alert（accept / dismiss）`：ポップアップのボタンを押す（`button` で文字を選ぶ）／`scroll_to`：文字が出るまでスクロール。端で止まる。`tap` で押す／`steps`：上の操作を並べて 1 回で行う。失敗したらそこで止めてその時の画面を返す |
 | iphone_app | 操作も可 | activate / launch / terminate / state / url。`bundle` はホーム画面の名前（標準アプリは日本語名）か bundle id。省略時 LiveContainer |
-| iphone_backup | 操作も可 | iCloud バックアップ（下の「バックアップ」）。read：最後の時刻を読む／ensure：1 日より古いときだけ「今すぐバックアップを作成」を押して確かめる（mcp-26〜） |
+| iphone_backup | 操作も可（local_status・local_shortcuts・local_files・local_cat は見るだけ〜） | iCloud バックアップ（上の「バックアップ」）。read：最後の時刻を読む／ensure：1 日より古いときだけ「今すぐバックアップを作成」を押して確かめる（mcp-26〜）。PC のバックアップ（上の「PC のバックアップ」）：local（取る）／local_status／local_shortcuts／local_files／local_cat |
 | iphone_files（write / push） | 操作も可 | アプリの中にファイルを書く・置く（テストのデータ・設定） |
 | iphone_clipboard | 操作も可 | クリップボードを読む・入れる（パスワードが入っていることがあるので、読むのは要るときだけ） |
 | iphone_location | 操作も可 | 仮の位置（set / reset） |
@@ -226,7 +278,8 @@ go.bat ＋ plan.json（OPERATIONS.md 3 章）より速い：トンネル・ロ�
 ## 中の作り
 
 - Go。go-ios v1.3.2 をライブラリとして組み込み（トンネルは userspace、鍵は `%USERPROFILE%\devkit\go-ios` の selfIdentity.plist を使い回す）
-- WDA への HTTP は USB の経路を直接つなぐ（PC にポートを開けない。`ios forward` は 0.0.0.0 で開くので使わない）
+- WDA への HTTP は、既定はトンネルの中を通す（WDA はトンネルの口だけで待つ）。戻り道は USB の経路を直接つなぐ（PC にポートを開けない。`ios forward` は 0.0.0.0 で開くので使わない）
+- 試しの道具 `probe`（tools/iphone-mcp/probe）：道具を入れ直さずに、Claude が PC で新しいつなぎ方などを試すためのもの。stage のブランチの CI が Releases に `probe-N`（試し用。入れ直し用ではない）として置く → `devkit\downloads\probe` に落として動かす（OPERATIONS.md 2-0）。MJPEG を読んで並べるところ（tools/iphone-mcp/mjpeg）は道具と probe で同じものを使う
 - ログは USB の経路で取り続け、3 万行まで覚え、PC のファイルにも書く
 - 画面は、WDA が動いていれば WDA、動いていなければ instruments（1 秒かからない）で撮る。前のアプリは WDA が動いているときだけ返す
 - 中の様子・アプリの起動と終了は instruments・lockdown・installation_proxy・coredevice の窓口に直接たのむ（WDA なし）

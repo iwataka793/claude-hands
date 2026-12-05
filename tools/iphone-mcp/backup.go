@@ -102,7 +102,12 @@ func backupOld(last time.Time, ok bool, now time.Time) bool {
 
 type backupIn struct {
 	whyArg
-	Action string `json:"action,omitempty" jsonschema:"read（最後のバックアップの時刻を読むだけ・既定）／ensure（1 日より古いときだけ「今すぐバックアップを作成」を押して、取れたかを確かめる。押すかは道具の決まりで決まる）"`
+	Action   string `json:"action,omitempty" jsonschema:"iCloud：read（最後のバックアップの時刻を読むだけ・既定）／ensure（1 日より古いときだけ「今すぐバックアップを作成」を押して、取れたかを確かめる。押すかは道具の決まりで決まる）。PC のバックアップ（画面を使わずに中を読む）：local（取る。iPhone でカオルがパスコードを入れる。約 6 分かかるので始めるだけ。操作も可のとき）／local_status（取っている最中か・最後に取れた時刻）／local_shortcuts（ショートカットの一覧と引き金。name で絞り、detail で手と動いた記録も）／local_files（domain と path の正規表現でファイルを探す）／local_cat（domain と path のファイルの中身）"`
+	Name     string `json:"name,omitempty" jsonschema:"local_shortcuts で、名前を絞る正規表現"`
+	Detail   int    `json:"detail,omitempty" jsonschema:"local_shortcuts で、手（アクション）と、最近動いた記録をこの回数まで出す（0 なら一覧だけ）"`
+	Domain   string `json:"domain,omitempty" jsonschema:"local_files は正規表現（例 group.pythonista）・local_cat はそのままの名前（例 AppDomainGroup-group.pythonista）"`
+	Path     string `json:"path,omitempty" jsonschema:"local_files は正規表現・local_cat はそのままのパス"`
+	MaxChars int    `json:"max_chars,omitempty" jsonschema:"返す文字数の上限（既定 12000）"`
 }
 
 type backupState struct {

@@ -42,7 +42,7 @@ jobs:
         run: GOOS=windows GOARCH=amd64 go vet ./...
 
       - name: Go の試験
-        run: go test -count=1 -v .
+        run: go test -count=1 -v ./...
 
       - name: 起動の試験（Linux 版で MCP の受け答えを確かめる。iPhone は無し）
         run: |
@@ -85,6 +85,11 @@ jobs:
             -o pkg/server/iphone-mcp.exe .
           ls -la pkg/server
 
+      - name: 試しの道具（probe.exe。入れ直さずに PC で試す用。artifact だけ）
+        run: |
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o probe.exe ./probe
+          ls -la probe.exe
+
       - name: 拡張機能（.mcpb）にまとめる
         run: |
           python3 - <<'PY'
@@ -105,8 +110,22 @@ jobs:
           path: |
             tools/iphone-mcp/claude-hands-iphone.mcpb
             tools/iphone-mcp/iphone-switch.zip
+            tools/iphone-mcp/probe.exe
             tools/iphone-mcp/go.sum
             tools/iphone-mcp/go.mod
+
+      # 試しの道具は stage でも Releases に置く（artifact は PC から認証なしで落とせないため）。
+      # probe-N は試し用で、入れ直し用（mcp-N）ではない。古い probe-N は消してよい
+      - name: 試しの道具を Releases に置く（stage のみ・試し用）
+        if: startsWith(github.ref, 'refs/heads/stage/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="probe-${{ github.run_number }}"
+          gh release create "$TAG" probe.exe \
+            --title "試しの道具 $TAG（入れ直し用ではない）" \
+            --notes "Claude が PC で試すための probe.exe。branch ${GITHUB_REF_NAME} commit ${GITHUB_SHA::7}" \
+            --prerelease --latest=false --target "$GITHUB_SHA"
 
       - name: Releases に置く（main のみ・最新版にはしない）
         if: github.ref == 'refs/heads/main'

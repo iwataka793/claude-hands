@@ -2,6 +2,109 @@
 
 新しいものが上。
 
+## 2026-12-05 夜：OneDrive の一番上を「バックアップ」と「移したデータ」の 2 つに分けた
+
+- カオル「一番上をバックアップと移したデータの 2 つにして、そこから枝分かれにしてほしい（見にくい）」→ 形をカオルが選んだ
+- 今の一番上：`1_バックアップ（PC の控え）`（中に `PC-Backup`）・`2_移したデータ（本体はクラウドだけ）`（`01_仕事`〜`05_電子書籍`・`Videos`・`ドキュメント`・`claude-hands`）。Microsoft のアプリが使う場所（個人用 Vault・アプリ・Attachments・Microsoft File Share・Microsoft Copilot Chat ファイル）は動かさずに一番上に残した
+- やり方：PC-Backup は **PC の OneDrive のフォルダの中で** `1_…` を作って移した（同期のフォルダの中の移動なので、上げ直しにならない）。ほかは PC に出ていないので rclone の `moveto` でクラウドの中だけで移した（どれも終わりのコード 0）。空になった `PC-移したデータ` は `rclone rmdir`
+- 毎時の写しの台本 `devkit\backup\copy-onedrive.ps1` の `$dst` を `OneDrive\1_バックアップ（PC の控え）\PC-Backup` に変えた。すぐ 1 回動かして確かめた：結果 0・新しく写したのは 2 件だけ（上げ直しにならない）・一番上に PC-Backup が作り直されない。クラウドの `1_バックアップ（PC の控え）` は 2676 件・134 MB
+- 見る入口：PC の OneDrive のフォルダの一番上に「OneDrive 移したデータを開く.url」（`2_移したデータ…` が直接開く。最初はデスクトップにマイファイルを開くものを置いたが、カオルの頼みで場所と開く先を変えた。前のものは取り置きへ）。前に間違えて OneDrive の一番上にできていた .url は取り置きへ
+- 道具：容量の点検の行き先（`onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/downloads-auto/<年-月>/`）と PC-Backup の大きさを測る場所を新しい名前に直した（pc-90。19:42 にカオルが入れ替え、常駐役・拡張機能とも 0.1.90+cfd8bb9 で動くのを確かめた。容量の点検は 20 時間おきなので、新しい行き先で動くのは次の点検（12/6 朝 4 時半ごろ）から。入れ替え用に落とした pc-90 は取り置きへ）。devkit\installers\README.txt の行き先も直した
+
+## 2026-12-05 夜：入れ替え（pc-88・mcp-68）の確認と、Ubuntu を詰めて C に戻した
+
+- カオルが pc-setup.bat と .mcpb 2 つを入れた。PC の道具 0.1.88+bae5773・iPhone の道具 0.1.68+7076b5f で動くのを確かめた
+- 箱の中から rclone の鍵（%APPDATA%\rclone\rclone.conf）・Modal（.modal.toml）・Kaggle（.kaggle）が **見えない**（UnauthorizedAccess）のを pc_try で確かめた
+- iPhone：覚えた関数（設定のファイルの `iOSの版()`・`自動ロック()`）を台本から呼べた（ファイル名.関数 ではなく **関数の名前だけで呼ぶ**。`設定.iOSの版()` は ReferenceError）。ホーム画面の左右のなぞりも通った。18 手 20 秒（設定の画面を開く待ち 3.5 秒・なぞり 2 回で 4.5 秒）
+- シミュレーター：17 Pro の端末 `main` を消した（カオル了承）。overlay の作業フォルダ（root の持ち物）が残ったので `wsl -u root rm -rf --one-file-system …/a64prefix-main.workdir` で消した。端末は `iphone16e` だけ
+- Ubuntu を詰めた：fstrim（39.5 GiB）→ wsl --shutdown → diskpart（`attach vdisk readonly`・`compact vdisk`。ALLOW と Windows の確認はカオル）。**ext4.vhdx 55.7 GB → 38.3 GB、C の空き 289 → 305 GB**（今日の始め 273 GB から +32 GB）
+- 入れ替え用に落とした pc-88・mcp-68 は、GitHub から取り直せるので取り置きへ
+
+## 2026-12-05 夕：容量の整理（OneDrive へ移す・rclone）と、シミュレーターを iPhone 16e に
+
+- カオル「インストールしたもの以外は OneDrive へ。よく使うものは PC、たまに使うものは OneDrive、終わったものは消す。OneDrive は 1 TB あるので使う」→ ASK-DESIGN の容量の決まりに「置き場所の決め方」を足した。OneDrive のいちばん上は **PC-Backup（控え）と PC-移したデータ（移したもの・本体はクラウドだけ）** の 2 つに大別（カオルの頼み）
+- **rclone v1.76.0**（winget）を入れて OneDrive につないだ（サインインはカオル）。この OneDrive には隠れた領域（driveId が b! で始まる）が 4 つあり、rclone が最初にそれを選んで「ObjectHandle is Invalid」で失敗 → Graph の /me/drive で本体の id を確かめて drive_id を設定し直して直った（OPERATIONS 3-5d）
+- 移したもの（`PC-移したデータ/claude-hands/`、9.7 GB）：datasets（sf2-rec 7.5 GB・modal の ds.zip と重み・eyebench・hands-train・kaggle-out・hands-kernel）・installers（devkit\installers 全部・Sandboxie）。modal の `ds.zip.part-*`（ds.zip を小分けにしただけの重複 1.6 GB）は送らなかった。rclone check で差 0 を確かめてから PC の元を消した（カオル了承）。古い版の道具の取り込み（fix-83・link-1/2・tools30・mcp-26/27）と空のログは取り置きへ。Xcode_27.2.xip（2 GB・取り直せる）は消した
+- Ubuntu の中：SDK の二重の控え（~/.cache/xtool の darwin…xtoolsdk 5.1 GB）・xtool を作った作業くず（~/.cache/omarchy-apple-dev 2.5 GB）・**iOS の元イメージ（runtimes/…/bundle の .dmg 7.8 GB。外しても起動できるのを確かめてから）** を消した。55 GB → 42 GB。fstrim で 28.9 GiB を返した
+- **C の空き 273 GB → 289 GB**（Ubuntu を詰める compact vdisk はまだ。管理者の確認が要るのでカオルが PC の前にいるとき）
+- 取れる iOS のシミュレーター用は 27.2（24B8117）まで。**27.2.1 は無い**（次は 27.3 ベータ）。カオルの実機（iPhone 16e・27.2.1）に合わせ、端末 `iphone16e`（iPhone 16e・27.2）を作った
+- **起動がりんごマークで止まった件**：16e も、昼に起動できた 17 Pro も、りんごマークのまま 20 分以上。中の部品（appstored・assetsd・homed など 15 個前後）が CPU を使い続けるのに、端末の記録は増えない（空回り）。CPU を 8 → 14 本・機能を軽く（下）しても同じ。**起動を速くする控え（~/.cache/x86sim/jc-24B8117・4.5 GB）をよけたら 2 分でホーム画面** → 控えが壊れていた（昼の起動を何度も途中で止め直した・見張りの再起動が重なったときに書きかけが残ったと見ている）。控えは消し、起動のたびに作り直される。また壊れたら同じく消す
+- **前もっての変換（AOT）**：`x86sim aot update` が「nothing to pre-translate yet」になるのは、`aot` が既定で `~/.cache/x86sim/jitcache` を見ていて、起動が控えを書く `jc-24B8117` を見ていなかったため（学習 0）。`aot --jc ~/.cache/x86sim/jc-24B8117 --device device-a64-iphone16e update` で 93 の記録から 1.7 GB の像ができた。**ところが像ができたあとの起動は、りんごマークのあと真っ黒で止まった**（入力の口 simhid.sock もできない）。AOT を切って（`~/.local/share/x86sim/x86sim.env` に `X86SIM_A64_AOT=0`・`X86SIM_AOT_AUTOUPDATE=0`・`X86SIM_NO_AUTO_AOT=1`）控えを空にし、3 回続けて起動：**1 回目 244 秒（控えを作る）・2 回目 35 秒・3 回目 35 秒**。この版（0.11.0）は AOT を使わない。起動の途中で止める（stop）と控えが壊れることがあるので、起動中は止めない
+- `x86sim wait home` はホーム画面が出ても返らないことがあった → 画面撮り（`X86SIM_DEVICE=device-a64-<名前> x86sim screenshot`）の大きさで見る（りんごマークは約 22 KB、ホーム画面は数百 KB〜）
+- 端末の機能（カオル了承）：preset lean に加え、ウォレット・地図・写真・ヘルス・位置を切った。残すのはキーボード・ファイル・試験（xctest）・Web Inspector。`x86sim.AppImage aot --device device-a64-<名前> features set <名前> on|off`（次の起動から）。"wallet" という文字が PC の道具のお金の守りに反応して ALLOW が要った
+- .wslconfig：processors=14（18 本のうち。固まったのは CPU のせいではなかった）
+- 道具：**pc-88**（14 日たった devkit\downloads は OneDrive の `PC-移したデータ/claude-hands/downloads-auto/<年-月>/` へ copy → check → 消す。だめなら取り置き。box-closed.ps1 に rclone・Modal・Kaggle の鍵）と **mcp-68**（台本のなぞり幅・覚えた関数の一覧・wdaSettings）を devkit\downloads に落とした。入れ替え（pc-setup.bat・.mcpb 2 つ）はカオル
+
+## 2026-12-05 昼：xtool＋シミュレーター（x86sim）を PC の WSL に入れて、iPhone の画面が出た
+
+- カオル「PC でやった方が効率がいい」→ PC の WSL に入れることに決めた（Modal・GCE・AWS・Codespaces などは比べたうえで見送り）
+- WSL の設定（%USERPROFILE%\.wslconfig）：memory=10GB・processors=8・swap=4GB・defaultVhdSize=80GB（容量の上限）・autoMemoryReclaim=dropCache。**sparseVhd（消した分を Windows に戻す）は WSL 2.6.3 では「データが壊れるおそれがあるので無効」と出て使えない**（--allow-unsafe でしか入らない。入れない）。消した分を戻すのは、作業の終わりに fstrim → wsl --shutdown → diskpart の compact vdisk（管理者・PC の許可の窓）で手でやる
+- Ubuntu-24.04 を `wsl --install -d Ubuntu-24.04 --no-launch`。利用者 iwata（パスワードなし・sudo なし。root の作業は `wsl -u root`）。/etc/wsl.conf に [user] default=iwata（反映は --terminate のあと）
+- 中で確かめたこと：カーネル 6.6.87.2・systemd・利用者の名前空間の中で overlayfs が使える（root 不要の userns モード）・/dev/fuse・/dev/dxg あり。Vulkan の GPU は見えず CPU で描く（lavapipe）
+- x86sim v0.11.0 の AppImage（sha256 OK）→ ~/x86sim。データは ~/.local/share/x86sim、キャッシュは ~/.cache/x86sim。コマンドは `x86sim.AppImage x86sim <cmd>`（check・runtime list/fetch・device create・start/stop・install・launch・tap・screenshot など。全部は devkit\sim\x86sim-help.txt）。`serve --bg` で 127.0.0.1:7380 に操作画面（Windows の Chrome から見られる。トークン付きの URL は記録しない）
+- iOS 27.2（24B8117・8.3 GB）は `runtime fetch` で 2 分 10 秒で取れ、広げて約 14 分。ピークで Ubuntu の中 40 GB、広げ終わって 33 GB
+- **x86sim の `account login` は不具合で必ず失敗する**（作業用フォルダ x86sim-account-<pid>-<秒> を同じ秒に 2 回 mkdir して EEXIST。ダミーの名前でも再現・strace で確認。パスワードの問題ではない）。代わりに、カオルの Chrome で developer.apple.com にサインイン → 開発者の規約（無料）に同意（カオルが押した）→ download/applications の「Xcode 27.2」の .xip（約 2 GB）。download/all は規約の同意後もお問い合わせのページに飛ばされる。`account verify-xip` で Apple の署名・中身 OK
+- xtool の作成で 2 回失敗：(1) lzma.h が無い → liblzma-dev (2) Ubuntu 24.04 の libimobiledevice 1.3.0 が古い（idevice_events_subscribe が無い）→ libplist 2.8.1・libimobiledevice-glue 1.3.3・libusbmuxd 2.1.1・libtatsu 1.1.1・libimobiledevice 1.4.0 を公式の tar から /usr/local に作って入れ、apt の -dev を外した
+- **PC が固まった件**：`wsl.exe` の呼び出しが返らなくなり、PC の道具の PowerShell（開きっぱなし）が詰まって、画面撮りも含めて全部止まった。カオルに Win+R で `wsl --shutdown` を頼んで戻った。それからは Ubuntu の呼び出しを Start-Process ＋ 時間切れ（WaitForExit）にして、出力は devkit\sim の txt に書かせて読む。また、wsl.exe の呼び出しが終わると Ubuntu ごと止まることがあり、`--bg` で裏に回した作業も一緒に止まった → 長い作業は隠した wsl.exe を開いたままにして前で動かす
+- **12:02 ホーム画面が出た**（iPhone 17 Pro・iOS 27.2。初回はアイコンの絵が作りかけで灰色）。画像は PC の devkit\sim\first-home.png。`x86sim check` は「ready」（警告：メモリ 10 GB・GPU なしで CPU 描画）。初回は前もっての変換（AOT）が無いので遅く、起動の見張りが 181 秒で 1 回やり直した。ホーム画面のあとで `aot update` をかけたが「nothing to pre-translate yet」（学習の記録が 0 件。JIT の控え jc-24B8117 は保存された）。前もっての変換の正しいかけ方（ハブの Pre-translate のページか、何回か起動して学習をためるか）は次に調べる。終わりの容量は Ubuntu の中 55 GB・C の空き 290 GB 前後。詰める操作（compact vdisk）は管理者が要るので、カオルがいるときにやる
+- 開発の道具：`dev setup toolchain --xip` で Swift 6.4.2・xtool・iOS／Simulator 27.2 SDK・pymobiledevice3・CocoaPods・Apple のシミュレーター部品（CoreSimulator 1174.21）がそろった。Ubuntu の中は 52 GB
+- カオルの Apple ID でのサインイン（xtool の実機への署名用）はしていない。実機に入れるときは SideStore の証明書とぶつからないかを先に確かめる
+
+## 2026-12-05 朝：xtool＋シミュレーター（x86sim）の置き場を調べた（いったん止め）
+
+- PC：C の空き 343 GB・メモリ 16 GB・Core Ultra 5 125H・GPU は内蔵の Intel Arc・Windows 11 Home・WSL 2.6.3 は入っていて使える（Linux はまだ無い）。x86sim の条件（Ubuntu 24.04・空き 45 GB・メモリ 8 GB 以上。GPU が無ければソフトで描画）は満たす。iOS 本体 8 GB＋Xcode 3 GB などで約 60 GB
+- カオル「容量がでかすぎる。クラウドに移せない？」→ Modal で試した（tools/sim/x86sim_check.py・GPU なし・数円）：x86sim v0.11.0 の本体（267 MB）は取れて起動・設定も読めたが、Modal の中は gVisor で、overlayfs をつなげない（名前空間の中でも root でも失敗）。x86sim は中で Darling を使い overlayfs が要るので、Modal では動かないと判断。iOS 本体は取らずに止めた。Modal の Volume「x86sim」に本体だけ残っている（1 TiB まで無料）
+- Google Cloud の仮想マシン（米国・スポット・e2-standard-4・60 GB）なら月 1,000 円前後の見込みと出したところで、カオルが「いったんやめ。PC の容量はまだいっぱいではないので、容量の増設を考える」。再開するときは、PC の WSL に入れるか、容量を増やしてからにする
+- 注意：PC の道具で `wsl.exe` を呼ぶと箱で動いて「アクセス拒否」になる。WSL の有無はレジストリ（HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss）と Get-AppxPackage で見る
+
+## 2026-12-05 朝：CoatPulse（Swift 版）を iPhone に入れて確かめた
+
+- ほかの repo（非公開 coatpulse）のアプリを LiveContainer に入れる手順ができた → OPERATIONS 3-5b。LiveContainer の「+」→ IPA ファイルから入れられた（人の手なし）
+- `iphone_devkit` は 8765 番に聞くだけで、どのアプリかは見ていない → CoatPulse ののぞき窓も 8765 にして、作り物の振動で検知 → 記録 → 推定 → 基準まで確かめられた（中身は coatpulse の docs/LOG.md）
+- LiveContainer の中では SwiftUI の fileImporter でファイルを選べない（LiveContainer の設定にも「ファイル選択を修正（旧式）」がある）。asCopy の UIDocumentPicker で直った
+- 台本の `find({id:…})` は WDA が `identifier` を知らないので 500 になる（文字で探す）。道具の直し候補
+- ホーム画面のアイコンは、カオルが「アプリクリップ（構成プロファイル）」を選んだ。プロファイルのインストールはカオル
+- iPhone の組み立ては arm64 の Mac が混んでいたので Intel の Mac に。2 回目は 3 分で通った
+- 独立したアプリだと無料の枠（3 つ）を使い切るので、カオルが「LiveContainer 版＋ショートカットのアイコン」に戻すと決めた → LiveContainer に入れ直し、データ（設定）を独立版から写し、ショートカット「CoatPulse Swift」（ホーム画面の名前 CoatPulse・同じ絵）を作った。押すと LiveContainer の CoatPulse がすぐ開き、切り替え画面は 1 枚。独立版は SideStore で Deactivate → Remove（カオル了承）。手順は OPERATIONS 3-5b
+- アプリクリップのアイコンは切り替え画面に 2 枚（踏み台＋LiveContainer）残って消すのが面倒 → カオルが「独立したアプリにする」を選んだ。SideStore の My Apps の「+」で入れて、1 枚になった。無料の枠 3 つが満杯になった（WDA・LiveContainer・CoatPulse）。データは LiveContainer 側の CoatPulse から iphone_files で写した
+
+## 2026-12-05 夜中 2：Pythonista の中身の調べと、CoatPulse（Coating Assist）の Swift 版（途中・続きは明日）
+
+- カオル「Pythonista の中身を全部調べて、プログラムを 1 つ Swift 版に。候補を選んで」→ CoatPulse（Coating Assist V3）を勧めた → 「機能のアップグレードができれば何か実行して。最後にホーム画面にアイコン」
+- **元のファイルは PC のバックアップから取った**：Manifest.db で Pythonista の CoatPulse.py と CoatingAssist_data.json を探して `devkit\iphone-mcp\export\` に出した（x.py）。終わったらこのフォルダの写しはごみ箱へ（カオル了承済み）
+- **置き場所は新しい非公開 repo `coatpulse`**（カオルが選んだ。仕事のアプリの中身を公開しないため）。Claude のつなぎからは repo を作れない（決まった repo にしか触れない）ので、カオルが github.com/new で作った。中身は coatpulse の docs/LOG.md
+- 分かったこと（非公開 repo の組み立て）：
+  - Mac の無料枠は 1 分が 10 分ぶん（月 200 分 ≒ 組み立て 5〜6 回）。Linux の試験は 1 倍
+  - Claude のつなぎからは、ワークフローの手動実行（dispatch）とタグの push ができない（403）。枝の push はできる → `ios-build` の枝に push したときだけ Mac で組み立てる形にした
+  - arm64 の Mac（macos-latest）は混んでいて 15 分待っても取れず取り消された（枠は使わない）。Intel の Mac（macos-15-intel）はすぐ取れた
+  - 非公開 repo の Releases のファイルは、サンドボックスから `gh api …/releases/assets/<id>`（Accept: application/octet-stream）で取れる
+- iphone_lc_install は claude-hands の Releases しか見ないので、CoatPulse の最初の入れ方は、IPA を PC の export に置く → iphone_files で LiveContainer の Documents に置く → LiveContainer の「+」から選ぶ、の予定
+
+## 2026-12-05 夜中：iPhone の台本（mcp-63）と、試しの道具を本物で動かす決まり（pc-86）
+
+- カオル「PC つなげたのでやりますか。サンドボックスなどを使いループで開発をやり切って」→ docs/IPHONE-API-DESIGN.md の作る順番どおりに進めた
+- **試しの道具 probe が PC の守りで止まった**：devkit\downloads の動くものは箱の外で動かさない（PC.md）。箱の中からは iPhone（127.0.0.1:27015）につなげない（`connectex: … forbidden by its access permissions`）。12/4 は同じ probe がこの守りに止められずに本物で動いていた（決まりに合っていなかった）。カオルに聞いて「自分の GitHub のものだけ許可」に決めた → pc-86：Releases の probe-N と中身（SHA-256）が同じで Defender でも見つからない exe だけ、ALLOW で本物で動かせる（tools/pc-mcp/ownrelease.go）。カオルが pc-setup.bat と拡張機能を入れ替えた
+- **測った（probe -bench・USB）**：部品を丸ごと XML 0.53 秒（20 KB）・JSON 0.64〜0.69 秒（155 KB）。文字でねらって無いとき 0.08〜0.1 秒・あるとき 0.24〜0.45 秒。部品 1 個の文字・位置 0.08〜0.1 秒。WDA の画面 0.11〜0.14 秒。設定を開く 0.08〜0.1 秒（閉じてから開くと 1 秒ずつ）。**種類だけで見えるものを全部（StaticText 24 個）は 8 秒**（WDA が 1 個ずつ見えるかを調べる）→ 種類だけのときは見えるかを調べないことにした
+- **iOS 27 の設定の行は Button**（Cell ではない。「情報」の中は Cell）。Wi‑Fi の「‑」は U+2011
+- **台本（tools/iphone-mcp/script・goja）**を作り、probe -script で同じものを動かして確かめてから道具に入れた（mcp-63）：iphone_do の script・save・lib、goto（アプリ/文字/文字…・{fresh}）と地図（routes.json）、ロック待ちを 45 秒 → 5 秒
+- **mcp-63 で確かめた（01:01〜）**：
+  - goto("設定/一般/情報") から iOS の版を読むまで 5.3 秒（地図に「com.apple.Preferences 一般/情報」が残った）
+  - 覚えた関数「設定」（iOSの版()・自動ロック()）を置いて呼べた。iOSの版() は 5.5 秒
+  - 無い文字を押すと、止まった手・エラー・見えている部品の要約が返った
+  - ロック：カオルに画面を消してもらい台本を呼ぶ → 5.3 秒で「ロックされています」→ プッシュ通知 → iphone_wait unlock → 44 秒で外れて、続けて 5.5 秒で読めた
+- 比べた：設定を閉じて開き 一般 → 情報 → iOS の版を読む。1 手ずつの iphone_do（Claude が考える時間なしで続けて呼んで）31 秒、台本 4.9〜5.5 秒
+- **遅いところ：画面の外の行を探すなぞり**。WDA の dragfromtoforduration は、なぞったあと画面が落ち着くまで待つので 1 回 1.9〜3.4 秒（1 回 21 秒の外れもあった）。試したこと：
+  - WDA の待ちの設定（animationCoolOffTimeout 0.2・waitForIdleTimeout 0.5）：1.9 秒になった回と 21 秒の回があり、0/0 では押しても次の画面に進まなかった → 使わない
+  - W3C の指の動き（/actions）：すぐ返るが、0.6・1 秒待っても惰性で動いている間に押すことになり、次の画面に進まなかった → 使わない（コードも戻した）
+  - 今は 1 回 450 なぞる（前は 300）・見えなければ 0.6 秒で探し始める。iOS のスクロールの動きそのものの時間なので、これ以上は「設定の検索欄を使う」などアプリごとの近道（覚えた関数）で縮める
+- stage に残っていて次の入れ替えで入るもの：なぞる幅・覚えた関数の一覧を一番外の関数だけに・wdaSettings（WDA の設定を読む・変える）
+- 片付け：`devkit\downloads\probe` と `devkit\iphone-mcp\probe-js`（試しの文）は、次の試しでも使うので残した（downloads は 14 日で取り置きへ）
+
+## 2026-12-04 夜：iPhone を外から API で呼ぶ設計を決めた
+
+- カオル「Claude が iPhone をいじるのを高速化したい」「PowerShell みたいに」「コマンドで動かせるなら何でもいい。一番最適・最速な方法で」→ iPhone の道具の中で JavaScript の台本（goja）を動かし、覚えた操作を関数（アプリの API）として PC に貯める形に決めた。設計は [IPHONE-API-DESIGN.md](IPHONE-API-DESIGN.md)。PowerShell から呼ぶ案は、乗り継ぎと箱の中から iPhone に届かない問題でやめた
+- そのほかに話して決め待ちのもの：知らせる方法（ntfy／有料の自前の通知）・最初に API にするアプリ・CI の順番の変更（今は DevKit の 1 周が 8〜11 分で、うちシミュレーターの試験が 5 分）・Swift の時期に xtool を試す
+
 ## 2026-12-04：SAM 2 を正解作りの先生にできるかの試し（下ごしらえ・PC なし）
 
 - カオルの見立て：進みが遅い原因は目より「正解作り」（selflabel・names・idlabel・idfix で正解を作るたびに穴）。SAM 2（Meta・Apache 2.0）を設計 E の「先生」にできるか試す。体には入れない。SAM 3 は使う前にカオルに聞く
@@ -18,6 +121,117 @@
   - **カオルの判断（12-04）：自分で使うだけなら関係ない（副業の作業を自分でこなす道具として使うのも同じ）。サービス・商品そのものにこのプログラムを入れる（お客さんに渡す・売る・ネット越しに使わせる）ときは、元のコードを AGPL で公開する／有料ライセンス／Apache 2.0 の D-FINE などへ替える、のどれかが要る**。決まり：学ばせた重み（actor の .onnx・.pt）は今どおり PC・作業場・Modal の自分だけの置き場に置き、公開 repo に入れない・人に渡さない（Ultralytics は「営利の仕事で自分で使うだけでも有料」と主張している点は控えとして残す）
 - 次（PC をつないだら）：①録画 4 本の tar と prompts.json を Modal の置き場へ ②`sam2_modal.py` を回す（始める前に費用の見込みを言う）③作業場で `compare.py` → 見本を目で見て、どちらが正しいかを数える ④表を LOG に
 
+## 2026-12-04 朝：iPhone をケーブルなし（Wi-Fi）で・画面の動き・PC のバックアップから中を読む（試しの道具 probe で確かめてから道具に入れた）
+
+- カオル「ぜんぶやろう」（go-ios で読めるもの・pymobiledevice3・画面なしで読む・Wi-Fi・動画）。「差し替えはこちらで、最小限で済むよう、サンドボックスなどを使ってそちら側でループで回して」→ 道具を入れ直さずに試すため、**試しの道具 probe**（tools/iphone-mcp/probe）を作り、stage の CI で Releases の `probe-N` に置いて PC に落として動かした（OPERATIONS.md 2-0）
+- 自動ロック：12/2 10:29 に「なし」にしたまま iPhone が外れ、12/4 09:43（さし直したとき）まで戻らなかった → カオル OK で「操作中だけなし・5 分使わなければ戻す」に変えた（autolock.go）
+- **go-ios で読めるもの**（ios.exe 1.3.2・usbmux のまま。トンネルなし）：電池（残り・充電の回数）・容量・落ちた記録・lockdown の値。トンネルが要るもの：動いているもの・画面・instruments。道具の iphone_info がもう持っている分がほとんど
+- **pymobiledevice3 11.69.1**（GPL-3.0）を `devkit\pymd3` の venv に入れた（Python 3.14）。iOS 27.2.1 につながる。`backup2 backup --full` で PC にバックアップ（暗号化なし・4 GB・5 分 37 秒。始めると iPhone に「パスコードを入力」が出て、カオルが入れた）
+  - 中を読む bkread.py：ショートカットは HomeDomain `Library/Shortcuts/Shortcuts.sqlite`（ZSHORTCUT・ZSHORTCUTACTIONS の手・ZUNIFIEDTRIGGER の引き金・ZSHORTCUTRUNEVENT の動いた記録）。シフト自動の 5 つの時刻が 12/2 20:00〜12/4 08:30 で全部うまく動いた記録、DevKitRefresh6 の 12/03 21:00 の記録を確かめた。Pythonista は `AppDomainGroup-group.pythonista`
+  - カオルが決めた：PC のバックアップは**置いたまま**（2 回目から変わった分だけで速い）。repo・クラウドには出さない
+- **Wi-Fi だけ（USB を抜いた）**：
+  - usbmux に Network として出る（Wi-Fi 同期）。go-ios の lockdown（電池など）は Wi-Fi でも動く。go-ios の `tunnel start` は Wi-Fi ではトンネルを張らない（`tunnel ls` が空・instruments が使えない）。中を読むと、TunnelManager が Network の端末を飛ばしていた（「張れない」とある）
+  - pymobiledevice3 は Wi-Fi でも同じ CoreDeviceProxy で root なしのトンネルを張れた（動いているもの 5 秒・画面 5 秒）→ go-ios の `ConnectUserSpaceTunnelLockdown` を TunnelManager を通さずに呼ぶと **go-ios でも張れた**（probe-51：トンネル 0.6 秒・画面 1.0 秒・WDA の起動 3.1 秒・WDA の画面 0.65 秒）
+  - **画面が消えると切れる**：画面が消えている間は一覧に見えたり見えなかったり（100 秒で 2 回）、そのうち全く見えなくなる。画面をつけていれば見え続ける。トンネルを張ったまま画面を消すと、その場で一覧から消え、画面も撮れなくなった（10:34）
+- **画面の動き**：WDA の MJPEG（9100 番）をトンネルの中で読んだ。Wi-Fi・30 枚/秒・大きさ 50% の設定で **29.2 枚/秒**（5 MB/秒）。USB・10 枚/秒・33% で 9.6 枚/秒（1 枚 92 KB）。WDA は USE_IP（トンネルの住所）で 8100 も 9100 もトンネルの口だけで待ち、PC から iPhone の Wi-Fi の住所へつなぐと 8100・9100 とも届かなかった（よい）。go-ios の `screenshot --stream` は 6 枚/秒で 0.0.0.0 で開くので使わない
+- 道具に入れたもの（mcp-55）：
+  - USB が無ければ Wi-Fi でつなぐ（USB を先に）。Wi-Fi で画面が消えて見えないときは、ロック中と同じに 45 秒まで待つ（LIVE に赤）。Wi-Fi の間に USB がさされたら USB でつなぎ直す。`iphone_status` に「つなぎ方」
+  - `iphone_screenshot` seconds：動きを 8 枚（frames）並べた 1 枚の絵（probe で 784x840・123 KB を見て確かめた）。WDA がトンネルの口だけで待っているときだけ
+  - `iphone_backup` local（PC にバックアップを取り始める）・local_status・local_shortcuts・local_files・local_cat。bkread.py は道具に埋め込んだ
+  - 道具の数は 15 のまま
+- **mcp-55 を入れて確かめた（10:57〜）**：版 0.1.55+ea5a733。USB で seconds=3 → 27 枚読んで 8 枚並べた絵（784x840）、WDA は「トンネルの口だけ」。local_shortcuts で 09:55 のバックアップから DevKitRefresh6（21:00・有効）とシフト自動（時刻 5 つ・有効）を読めた。**USB を抜くと、次の呼び出しで道具が自分で Wi-Fi につなぎ直した**（「つなぎ方」Wi-Fi・充電中が消えた）。USB のトンネルで動いていた WDA は「lost connection to testmanagerd」で止まったが、次の seconds=2 で Wi-Fi のトンネルの中に起こし直して 18 枚読めた。5 分で自動ロックが戻るのは、次に操作も可で使ったときに見る
+- 片付け：go-ios の試しのトンネル（pid 12264）は止まっていた。カオル「要らないものはごみ箱へ」→ 試しの残り（`devkit\go-ios` の probe-*、`devkit\pymd3` の probe-wifi-shot.png と tools\、`devkit\downloads\probe`、iphone-backup.err.log）と前の版の claude-hands-iphone-mcp48.mcpb を取り置き（30 日）へ送った。`devkit\iphone-backup`（置いたまま）・`devkit\pymd3`（道具が使う）は残した
+
+## 2026-12-02 昼 2：勤務のアラームとスリープの 5 つを 1 つ（シフト自動）にまとめた
+
+- カオル「出勤する時間・退勤後の睡眠時の邪魔が入らないようにする機能を損なわなければ一つにまとめて」。12 月のカレンダー（2直 12/2〜4・休 5〜6・1直 7〜9・3直 10〜12・明け 13）と計算（基準日 2025-2-15・何日目＝日数 %12+1。12/2 が 8 日目）が合うのを確かめてから
+- 前：出勤アラーム（0:00）・オートスリープ 2直（1:30）・オートスリープ 3直（8:30）・出勤アラーム 1直（20:00）・オートスリープ 1直（22:00）。どれも同じ「何日目」の計算を持っていた
+- 新しいショートカット **シフト自動**（出勤アラームを複製して作った）：
+  - 先頭に時刻を 5 つ（0:00・1:30・8:30・20:00・22:00 に。iOS 27 は 1 つのショートカットに時刻をいくつも付けられる。「または」でつながる）。通知はどれもオフ（前と同じ）
+  - 何日目の計算は 1 回。今の時刻を「H」で書式設定した値を「時」という名前にした
+  - 条件（すべて）：時=0 で 4〜6 日目 → 22:05 のアラームをオン／時=0 で 8〜10 → 14:05 をオン／時=1 で 9〜10 → さまたげ低減を午前 9:00 まで／時=8 で 5〜6 → 午後 16:00 まで／時=20 で 1〜2 → 6:05 をオン／時=20 で 12 → 6:05 をオン／時=22 で 1〜2 → 明日 06:00 まで
+  - アラームとさまたげ低減の手は、前の 5 つから「コピー」→「下にペースト」で写した（設定はそのまま）。日の範囲も前と同じ（変えていない）
+- 試した：14:05 の条件を一時的に時=12 にして、14:05 のアラームを切ってから動かす → 14:05 だけオンになった（6:05・22:05 は変わらない）。時=0 に戻して同じことをする → 14:05 はオフのまま（時刻で分かれている）。最後に 14:05 は元どおりオンにした（今日は 2直）
+- 前の 5 つ：カオル「機能が同じなら消して。一応バックアップを残して」→ 共有 → オプション「ファイル」（共有先 全員）→「ファイル」に保存 で、iCloud Drive の `Shortcuts/控え-2026-12-02/`（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\控え-2026-12-02\`）に 5 つの .shortcut（各 24 KB）を置いてから消した。戻すときはファイルのアプリでその .shortcut を開く。オートメーションは シフト自動 ×5・DevKitRefresh6・Run Timer の 7 つになった
+- 編集のこつ（iOS 27）：
+  - アクションの左のアイコン → コピー／上にペースト／下にペースト。If の見出しで「下にペースト」すると If の中に入る
+  - If 文の終了で「複製」すると、同じ条件の If（その他の場合つき）がすぐ後に増える。If の見出しで「複製」すると、中に入れ子で増える（使わない）
+  - 書式設定などの手を「複製」すると、その手のすぐ後に増える（末尾に足して動かすより楽）
+  - 動かすつもりのない画面送りは、左の端（x=6）を速く（0.1 秒）なぞる。0.3 秒以上押してから動かすと手をつかんで動かしてしまう（取り消すで戻した）
+  - 時刻の車を押すと数字のキーボードが出る
+  - このショートカットの編集中、押すたびに 20 秒ほど待たされることがあった（ほかのショートカットでは 2 秒）
+
+## 2026-12-02 昼：6 日ごとの自動更新のオートメーションが消えていた → DevKitRefresh6 に時刻を付け直した
+
+- カオル「スマホのショートカットの内容を確認して、まとめて整理・効率化を検討」→ 全部読んだ（ショートカット 14・オートメーション 6）。読むだけ（取り消しが押せないままなのを見て、変えていないことを確かめた）
+- **21:00 のオートメーションが無かった**。iOS 27 では、オートメーションは「ショートカットの先頭に付いた時刻（〜時に）」で、ショートカットとひとまとまり（出勤アラームなどは先頭に「0:00 に」が付いている）。朝 2 のオートメーションは古いショートカット `DevKitRefresh`（先頭に 21:00）から DevKitRefresh6 を呼ぶ形だった。今は `DevKitRefresh` が無く、オートメーションも一緒に消えていた。いつ・何で消えたかは記録が残っておらず分からない
+- 直し：DevKitRefresh6 の先頭に時刻を付けた（エディタの下の検索で「時刻」→「オートメーション」の「時刻」。繰り返し 毎日・オートメーション オン・通知 オン・実行前に確認 オフ）。これで別のショートカットに頼らない
+- 試した：時刻を 11:00 にし、PC で `devkit-refresh-last.txt` を 2026-11-26 にして（iPhone のファイルのアプリで 2026-11-26 に変わったのを見てから）待った → 11:00:02 に siriactionsd が時刻のきっかけで動かし（`Re-registering trigger after firing: WFTimeOfDayTrigger`）、BackgroundShortcutRunner が LocalDevVPN に接続（つながり済みで飛ばし）→ LiveContainer の Refresh All → 11:00:10 に profiled・misagent（プロファイルを入れた）→ ファイルが 2026-12-02（11:00）に書かれた。そのあと 21:00 に直し、オートメーションの一覧に「毎日、21:00 に DevKitRefresh6」が出た
+- 時刻の選び方：時刻の車を押すと数字のキーボードが出る。数字は右から入っていく（2・1・0・0 で 21:00）
+- 次に本当に更新するのは 12/8 21:00（画面ロック中でも動くかはそのときの記録で見る）
+- 気をつけること：iOS 27 では、オートメーションの付いたショートカットを消すとオートメーションも消える
+
+## 2026-12-02 朝 3：ロックに気づかずに止まるのをなくす（ロック待ち・自動ロックの止め。mcp-40〜48）
+
+- カオル「開発をするさいロックしてるの気づかずにエージェントが止まってるのがいや」。パスコードのロックは外せない（WDA は iOS 15 から起動にロックの解除が要る・パスコードは Claude に渡さない）ので、「ロックさせない」「ロックしたらすぐ知らせて、外れたら続ける」にした。カオル OK
+- 実機で確かめた（07:30〜07:33）：
+  - 設定 → 検索「自動ロック」→「自動ロック、画面表示と明るさ」（部品は Button）→ 30秒〜なしの Cell。今の値は Button「checkmark」と同じ高さの行（4 分）。「なし」を押すと checkmark が動いた
+  - サイドボタンでロック（07:30:57）→ 直後の iphone_info で PasswordProtected が「かかっている」。ログ `ScreenLockChange ... unlocked: no`・keybag Locking → 10 秒後 Locked。Face ID で外す（07:31:25）→ `Keybag state changed from Locked to Unlocked`。トンネル・WDA はロックの間も切れなかった
+- 道具（mcp-40。tools/iphone-mcp の lockwait.go・autolock.go）：
+  - 画面を使う手の前にロックを見て、かかっていれば LIVE に赤で出し 45 秒まで待つ。外れたら続ける。外れなければ Claude がカオルに PushNotification・SendUserMessage で知らせ、iphone_wait の unlock で待つ（MCP.md の「ロック」）
+  - 操作も可の間は自動ロックを「なし」、操作も可でなくなったら元へ（MCP.md の「処理中にロックさせない」）
+- 実機で通しで（mcp-42・44）：
+  - ロック中に操作を始めた → 45 秒待って「ロックされています」→ PushNotification・SendUserMessage で知らせ、iphone_wait unlock で 40 秒後に外れた → 続けられた
+  - 操作を始めた → 自動ロックを「なし」（元 4 分を控えた）・ホームに戻した。スイッチを切った → 15 秒以内に「戻した」
+  - 途中でロック（08:27）→ 9 秒で外れたのを見つけたが、すぐ後の「設定を開く」が無視された。Face ID の直後はロック画面が残るため → 外れたらロック画面を WDA の unlock で閉じるように直した（mcp-44）→ 08:36 にロック → 12 秒で外れ、ロック画面を閉じて設定が開いた
+  - 「戻した」のに「なし」のままだった → 実機で、設定アプリで 3 分にしてすぐ起動し直すと元の値に戻る（保存されない）と確かめた。戻したあと設定アプリが前に出たまま切れ、次の起動し直しで消えていた → 変えたらホームに戻して保存させ、開き直して確かめるように直した（mcp-45）
+  - mcp-46 で通しで確かめた：スイッチを切る → 08:45:48 に 4分に戻した → そのあと iPhone が 4 分で自分でロックした → 08:57 にもう一度操作も可にしたとき、道具が設定から読んだ元の値が 4分（保存されていた）
+  - 穴：道具を入れ直した直後など、iPhone につながっていないと戻さなかった（控えが残ったまま）→ 控えが残っていれば 2 分に 1 回つなぎに行って戻す（iPhone が外れていれば数えずに待つ）ようにした（mcp-48）。USB を抜いて入れ直し → オフ → さし直しで試した：09:03:29 につなぎに行ったが、入れ直しで同時に起きたもう 1 つの道具が iPhone を持っていて待ち → そちらが 09:03:34 につないで 09:04:04 に 4分に戻した。iphone_status は「道具は変えていない」
+  - iphone_wait の unlock を 300 秒にすると、PC とクラウドのやりとりが 140 秒ほどで切れた → 最大 120 秒にした（外れなければもう一度呼ぶ）
+- 作業場では Go の部品置き場に届かない（proxy.golang.org が止められている）ので、stage/lock-guard で CI に組み立てと試験をさせてから main へ入れた
+
+## 2026-12-02 朝 2：6 日ごとの自動更新（ショートカット DevKitRefresh6）
+
+- カオルの頼み「ショートカットで 6 日に 1 回で更新できるように」。iOS 27 のオートメーションの繰り返しは 毎日／毎週（曜日）／毎月／毎年（毎日は「毎 N 日」も選べる）。毎日動かして、ショートカットの中で日数を見る形にした（「毎 6 日」だと 1 回失敗したとき次は 6 日後で、期限に間に合わないため）
+- ショートカット **DevKitRefresh6**（iPhone で作った）：
+  1. Wi-Fi のネットワーク名を取得 → 値がなければ止める（SideStore はモバイル回線だけだと更新できない）
+  2. iCloud Drive のショートカットのフォルダの `devkit-refresh-last.txt`（前に更新した日。yyyy-MM-dd）を取得（無くてもエラーにしない）
+  3. 今日を yyyy-MM-dd にする
+  4. ファイルがあれば、ファイルの日と今日の間の日数 → 6 より小さければ止める（日付だけで比べるので時刻のずれで 1 日ずれない）
+  5. LocalDevVPN に接続（VPN を設定）
+  6. Refresh All Apps（LiveContainer。実行時に表示はオフ）
+  7. 今日の日付を `devkit-refresh-last.txt` という名前で上書き保存（更新が失敗するとショートカットはエラーで止まり、日付は書かれない → 次の日にやり直す）
+- オートメーション：前の「火曜 21:00 に Refresh All Apps」を「**毎日 21:00 に DevKitRefresh6 を実行**」に変えた（通知 オン・実行前に確認 オフ）
+- 試した（SideStore の記録と、PC の iCloud Drive の `iCloud~is~workflow~my~workflows\devkit-refresh-last.txt` を書き換えて）：
+  - ファイルなし → 更新して 2026-12-02 を書いた
+  - 今日（0 日）→ 何もしない／5 日前 → 何もしない／6 日前 → 更新／12 日前 → 更新
+  - Wi-Fi を切って 12 日前 → 何もしない（エラーも出ない・日付も変わらない）
+  - VPN を切って 12 日前（VPN の手を入れる前）→ 「not connected to VPN」でエラー・日付は変わらない → VPN に接続する手を足した → VPN が切れていても更新できた
+  - オートメーションの再生から → 更新できた
+- 初めのうちに出た許可の窓：「DevKitRefresh6 がテキストを出力」→ 常に許可、「DevKitRefresh が別のショートカットを実行」→ 許可。そのあとはもう出ない。iOS が DevKitRefresh6 の最後に「停止して保存済みのファイルを出力」を足していた（害はないので残した）
+- PC から iCloud Drive のファイルを書き換えても、iPhone 側はファイルのアプリで開くまで古い中身のことがある（試しのときの注意）
+- 片付け（カオル「いらないものはすててよし」）：PC に取った SideStore の記録の写し（devkit\iphone-mcp\files の ss1202・sslogs-1202）と、installers の古い WDA（PlugIns の形）・古い iPhone の道具（mcp-25）を取り置きへ。installers に wda-6 の ss.ipa と mcp-39 を置いた
+- 残り：画面ロック中の本番の 21:00 で動くか（次に 6 日たつ 12/8 21:00 の SideStore の記録とファイルの日付で見る）
+
+## 2026-12-02 朝：WebDriverAgent が SideStore で一度も更新できていなかった本当の理由と、作り直し
+
+- 症状：12/1 18:25 に WDA の期限が切れ、オートメーション（21:00）でも手でも何度 Refresh しても EXPIRED のまま。LiveContainer は PC をつないだときしか戻らなかった
+- **2026-11-25 の見立て「App ID の期限が来るまで Refresh は何もしない」は間違い**だった。今の SideStore（ddf08f58）の更新は、毎回新しいプロファイルを取って入れるだけで、App ID の期限は見ていない（無料のアカウントは取るたびに新しく作られる）。11/25 は installd の入れ直しの記録を探していたが、0.6 からの更新はアプリを入れ直さないので、もともと出ない（見る所が違った）
+- 記録（ConsoleLogs の 12/1 21:00・12/2 05:11・05:43・06:15。アカウントの行を除いて読んだ）：毎回
+  `AppManager.refresh: App Extensions in DB and Disk are matching: false / dbAppEx: ["com.facebook.WebDriverAgentRunner.xctrunner"]; diskAppEx: []` → `OperationError Code=1408 Failed to Refresh WebDriverAgentRunner-Runner`
+- 12/1 21:00 と 12/2 05:43 は、**同じ Refresh All の中の LiveContainer の更新も同じエラーで失敗**していた（`Failed to Refresh LiveContainer`）。オートメーションは何も更新できていなかった
+- 原因（ソースで確かめた）：入れるとき（InstallAppOperation.findOrCreateInstalledExtensions）は PlugIns の中の束を全部「拡張」として表に書く。更新のとき（AppManager._refresh）は AltSign の appExtensions（`.appex` だけ）を数えて表と比べる。11/24 の形（PlugIns/WebDriverAgentRunner。.appex ではない）だと、表 1 個・実物 0 個で必ず合わない。つまり **11/24 に入れたときから一度も更新できない形**だった
+- 直し方：テスト本体を PlugIns の外（アプリの一番上 `WebDriverAgentRunner/`）に出し、PlugIns は空にする（make_ss_ipa.py）。入れるとき・更新のときとも拡張 0 個で合う。go-ios は「アプリ/PlugIns/<名前>」の形で場所を渡すので、名前を `../WebDriverAgentRunner` にする（iphone-mcp の既定・config.example.ps1）
+- ldid は入れ子の束を場所に関係なく署名する（AltSign の entitlementProvider は .appex 以外に空を返す。11/24 の PlugIns の形と同じ扱い）
+- 実機で確かめた（06:27〜06:31）：
+  1. wda-6 の ss.ipa をカオルが SideStore の「＋」で入れた。署名・送る中身は PlugIns が空・テスト本体が アプリ/WebDriverAgentRunner、installation_proxy_install succeeded
+  2. 道具 mcp-39（0.1.39、テスト本体の名前 ../WebDriverAgentRunner）で WDA が起動し、画面の部品が読めた
+  3. 期限を待たずに My Apps の Refresh All（06:30）→ WDA・LiveContainer とも「Using existing App ID → 新しいプロファイル → misagent_install succeeded」。エラー 1408 は 0 件。画面は両方 7 DAYS
+  4. ショートカット DevKitRefresh（オートメーションと同じ）でも同じく両方成功（06:31）。そのあとも WDA は動いた
+- 残り：ロック中・LocalDevVPN が切れているときにオートメーションが動くかは、まだ確かめていない（次の火曜 21:00 の記録で見る）
+- PC から外して試した（06:33〜06:35。カオルの手で）：USB が切れたのは 06:33:52（道具の server.log）。そのあと Wi-Fi ありで WDA だけ・LiveContainer だけ・Refresh All の 3 回とも misagent_install succeeded、エラー 1408 は 0 件。**PC は要らない**。前に「外すと LiveContainer も更新できない」と見えたのは、WDA のエラーに巻き込まれていたため
+- Wi-Fi を切って 5G だけにすると（06:34:18 に SideStore の見ているネットの口が 3 → 2）、「Operation Failed: You do not appear to be connected to Wi-Fi, Bridge or a Wired network connection!」で止まる（記録には更新の始まりも出ない）。SideStore は iPhone 自身にプロファイルを入れるとき、Wi-Fi などの口を通して自分の iPhone に話しかけるので、モバイル回線だけでは更新できない
+
 ## 2026-12-01 夜 2：名前の試し場を作った・「取り違え」の数え方を正した・目の作り方を変えると決めた
 
 - 体の当たりの原因分け（body.js）の `eye:swap` は「相手が 5 コマ見えず、似た大きさの名前の無い物がいる」と「相手が 1 コマで 60 ドット以上飛んだ」も含む。**「負けの半分は名前の入れ替わり」は言い過ぎだった**（カオルに訂正した）。本当は見失い・位置が飛ぶが混ざっている
@@ -33,7 +247,6 @@
   - 見本（1P が右にいる＝入れ替わった後のコマ）16 枚を 2 回見て、直した後は全部合っていた
   - 材料：12000 枚（キャラ 8 種類・作り物の場面は入れない・試験とインドの面は入れない）を作業場の `/tmp/mdsid/ds.zip`（993 MB）に作った。`mkds.py --id`・`train_modal.py --names` を足した
 - 次（PC をつけたら）：ds.zip を PC 経由で Modal に上げて「誰か」まで答える目（actor7id）を学ぶ → 名前の試し場で今の仕組みと比べる。ブラウザで速さ（毎コマに間に合うか）も測る。actor6 の答え作り（作業場）は半分まで
-
 
 ## 2026-12-01 夜：録画を 4 つの窓で同時に撮って学び直した目（actor6）。学習に無い試合で 2 人見えるコマ 65→85%
 
@@ -1366,7 +1579,7 @@
 - Wi-Fi（Intel AX211）は Wake on Magic Packet が有効だが、いまは Wi-Fi を切っていて LAN だけ。これも wake_programmable には出ない
 - 前にカオルが試してだめだったのも同じ理由とみる
 
-## 2026-11-25 SideStore の「Refresh All」で日数が 7 日に戻らない理由
+## 2026-11-25 SideStore の「Refresh All」で日数が 7 日に戻らない理由（**訂正：この見立ては間違い。2026-12-02 朝を見る**）
 
 - カオルが My Apps の Refresh All を押した（08:41）。日数は WebDriverAgent 6 日・LiveContainer 7 日のまま
 - SideStore の記録（ConsoleLogs。PC に取って必要な行だけ読み、取った写しはごみ箱へ）：ログイン → チームと証明書の確認 → App ID の一覧を取って終わり。プロファイルの取り直し・入れ直しはしていない（installd にも入れ直しの記録なし）

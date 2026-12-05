@@ -6,5 +6,5 @@ $DevkitConfig = @{
     # LiveContainer の bundle id（SideStore が付けたチーム ID 入り。例: com.kdt.livecontainer.ABCDE12345）
     LiveContainer = "com.kdt.livecontainer.XXXXXXXXXX"
     # WebDriverAgent のテスト本体の名前（SideStore 向け IPA では .xctest を外してある）
-    WdaTestName   = "WebDriverAgentRunner"
+    WdaTestName   = "../WebDriverAgentRunner"
 }

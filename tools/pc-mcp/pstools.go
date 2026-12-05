@@ -194,6 +194,16 @@ func (a *Agent) powershell(ctx context.Context, raw json.RawMessage) Reply {
 		}
 		return a.psInBox(ctx, in, info, viewNG)
 	}
+	if block == tryMsg && in.Real {
+		// 自分の GitHub の試しの道具（probe-N と中身が同じ）だけは、カオルの許可で本物で動かす（ownrelease.go）
+		if ok, why := ownReleaseCheck(ctx, in.Script); why == "" {
+			block = ""
+			needAllow = strings.TrimLeft(needAllow+"、devkit\\downloads の試しの道具を本物で動かす："+ok, "、")
+			what = joinWhat([]string{what, "claude-hands の GitHub の試しの道具（中身が同じと確かめたもの）を動かす"})
+		} else {
+			block = tryMsg + "（本物で動かせる試しの道具でもない：" + why + "）"
+		}
+	}
 	if block != "" {
 		return errText("%s", block)
 	}

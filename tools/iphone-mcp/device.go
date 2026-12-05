@@ -45,11 +45,16 @@ type Phone struct {
 	mu sync.Mutex
 
 	pairDir string // トンネルの鍵（selfIdentity.plist など）を置く場所
-	wdaTest string // WebDriverAgent のテスト本体の名前（SideStore 向けは .xctest なし）
+	wdaTest string // WebDriverAgent のテスト本体の名前（go-ios は アプリ/PlugIns/<名前> を渡す。SideStore 向けは PlugIns の外に置くので ../WebDriverAgentRunner）
 
-	device ios.DeviceEntry // USB（usbmux）経由
-	rsd    ios.DeviceEntry // トンネル経由（iOS 17+ の開発者サービス用）
-	hasRSD bool
+	device ios.DeviceEntry // usbmux 経由（USB か Wi-Fi。DeviceID がつないだ口）
+	wifi   bool            // Wi-Fi（usbmux の Network）でつないでいる
+	wifiTn *tunnel.Tunnel  // Wi-Fi のときのトンネル（TunnelManager を通さずに張ったもの）
+	// lastWifi：最後に Wi-Fi でつながっていた時刻。ケーブルなしだと、iPhone の画面が消えると一覧から消えて
+	// トンネルも切れる（2026-12-04 に確かめた）ので、そのあと見えないときは「画面が消えている」として待つ（lockwait.go）
+	lastWifi time.Time
+	rsd      ios.DeviceEntry // トンネル経由（iOS 17+ の開発者サービス用）
+	hasRSD   bool
 
 	cancel    context.CancelFunc
 	wdaCancel context.CancelFunc
@@ -62,6 +67,7 @@ type Phone struct {
 	wdaUsed    time.Time // 最後に WDA を使った時刻（しばらく使わなければ止める）
 	wdaErr     string
 	wdaBind    string // いま WDA が待っている口（status に出す）
+	wdaTunnel  bool   // WDA がトンネルの口だけで待っている（家の Wi-Fi から届かない。動きを撮るのはこのときだけ）
 	wdaGen     int    // WDA を起こした回の番号
 	wdaBundle  string
 	session    string
@@ -74,8 +80,9 @@ type Phone struct {
 	logDir string // ログを PC にも残す場所
 	logF   *logFile
 
-	hold    net.Listener // holdPort の札
-	checked time.Time    // 最後につながりを確かめた時刻
+	hold       net.Listener // holdPort の札
+	checked    time.Time    // 最後につながりを確かめた時刻
+	unlockedAt time.Time    // 最後に「ロックが外れている」と確かめた時刻（lockwait.go）
 
 	locMu sync.Mutex
 	loc   *instruments.LocationSimulationService // 仮の位置（つないでいる間だけ効く）
@@ -121,7 +128,10 @@ func (p *Phone) dropLocked() {
 	if p.tm != nil {
 		_ = p.tm.Close()
 	}
-	p.cancel, p.wdaCancel, p.tm = nil, nil, nil
+	if p.wifiTn != nil {
+		_ = p.wifiTn.Close()
+	}
+	p.cancel, p.wdaCancel, p.tm, p.wifiTn = nil, nil, nil, nil
 	p.hasRSD, p.wdaRunning, p.session, p.wdaBundle = false, false, "", ""
 	p.http = nil
 	p.appNames, p.appExec = nil, nil
@@ -130,8 +140,9 @@ func (p *Phone) dropLocked() {
 	p.logMu.Unlock()
 }
 
-// aliveLocked は、つながりがまだ生きているか（USB に端末がいるか・トンネルの口が開いているか）。
+// aliveLocked は、つながりがまだ生きているか（つないだ口に端末がいるか・トンネルの口が開いているか）。
 // ロックや USB の抜き差しで切れたまま使い続けないように、道具を呼ぶたびに（3 秒おきに）見る。
+// Wi-Fi でつないでいる間に USB がさされたら、USB でつなぎ直す（速い・画面が消えても切れない）。
 func (p *Phone) aliveLocked() bool {
 	if time.Since(p.checked) < 3*time.Second {
 		return true
@@ -143,12 +154,22 @@ func (p *Phone) aliveLocked() bool {
 	}
 	found := false
 	for _, d := range list.DeviceList {
-		if d.Properties.SerialNumber == p.device.Properties.SerialNumber {
+		if d.Properties.SerialNumber != p.device.Properties.SerialNumber {
+			continue
+		}
+		if p.wifi && d.Properties.ConnectionType == "USB" {
+			slog.Info("usb plugged in while on wifi, reconnecting over usb")
+			return false
+		}
+		if d.DeviceID == p.device.DeviceID {
 			found = true
 		}
 	}
 	if !found {
 		return false
+	}
+	if p.wifi {
+		p.lastWifi = time.Now()
 	}
 	if p.rsd.UserspaceTUN && p.rsd.UserspaceTUNPort > 0 {
 		c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", p.rsd.UserspaceTUNPort), time.Second)
@@ -174,6 +195,10 @@ func (p *Phone) Ensure(ctx context.Context) (err error) {
 			if p.tm != nil {
 				_ = p.tm.Close()
 				p.tm = nil
+			}
+			if p.wifiTn != nil {
+				_ = p.wifiTn.Close()
+				p.wifiTn = nil
 			}
 			if p.hold != nil {
 				_ = p.hold.Close()
@@ -201,24 +226,45 @@ func (p *Phone) Ensure(ctx context.Context) (err error) {
 	}
 	list, err := ios.ListDevices()
 	if err != nil {
-		return fmt.Errorf("USB の iPhone を探せません（Apple のドライバーがあるか）：%w", err)
+		return fmt.Errorf("iPhone を探せません（Apple のドライバーがあるか）：%w", err)
 	}
-	if len(list.DeviceList) == 0 {
-		return fmt.Errorf("iPhone が見つかりません。USB でつなぎ、ロックを外してください")
+	pick, ok := pickDevice(list)
+	if !ok && !p.lastWifi.IsZero() && time.Since(p.lastWifi) < wifiAsleepFor {
+		return errWifiAsleep
 	}
-	dev := list.DeviceList[0]
-	udid := dev.Properties.SerialNumber
-	dev, err = ios.GetDevice(udid)
+	if !ok {
+		return fmt.Errorf("iPhone が見つかりません。USB でつなぐか、PC と同じ Wi-Fi で iPhone の画面をつけてください（ケーブルなしだと、画面が消えている間は見えたり見えなかったりする）")
+	}
+	udid := pick.Properties.SerialNumber
+	dev, err := ios.GetDevice(udid)
 	if err != nil {
 		return fmt.Errorf("iPhone の情報を取れません：%w", err)
 	}
+	// GetDevice は一覧で先に見つかった口を返すので、選んだ口（USB を先に）に合わせる
+	dev.DeviceID = pick.DeviceID
+	dev.Properties.ConnectionType = pick.Properties.ConnectionType
 	p.device = dev
+	p.wifi = pick.Properties.ConnectionType == "Network"
 
 	bg, cancel := context.WithCancel(context.Background())
 	p.cancel = cancel
 
-	// ログは USB の経路で取る（トンネルとは別）
+	// ログは usbmux の経路で取る（トンネルとは別。Wi-Fi でも同じ）
 	go p.readLogs(bg, dev)
+
+	var info tunnel.Tunnel
+	if p.wifi {
+		// go-ios の TunnelManager は Wi-Fi（Network）の端末を飛ばす（「張れない」とある）が、
+		// USB と同じ CoreDeviceProxy で Wi-Fi でも張れた（2026-12-04。pymobiledevice3 と probe で確かめた）ので、直接張る
+		t, err := tunnel.ConnectUserSpaceTunnelLockdown(dev, tunnelBasePort)
+		if err != nil {
+			return fmt.Errorf("Wi-Fi でトンネルを張れません（iPhone の画面をつけてください。だめなら USB で）：%w", err)
+		}
+		p.wifiTn = &t
+		info = t
+		info.UserspaceTUN, info.UserspaceTUNPort = true, tunnelBasePort
+		return p.finishConnectLocked(udid, dev, info)
+	}
 
 	pm, err := tunnel.NewPairRecordManager(p.pairDir)
 	if err != nil {
@@ -241,7 +287,6 @@ func (p *Phone) Ensure(ctx context.Context) (err error) {
 		}
 	}()
 
-	var info tunnel.Tunnel
 	deadline := time.Now().Add(40 * time.Second)
 	for {
 		if err := tm.UpdateTunnels(bg); err != nil {
@@ -256,6 +301,11 @@ func (p *Phone) Ensure(ctx context.Context) (err error) {
 		}
 		time.Sleep(time.Second)
 	}
+	return p.finishConnectLocked(udid, dev, info)
+}
+
+// finishConnectLocked：張ったトンネルの先（RSD）と握手して、トンネル経由の端末を持つ（USB・Wi-Fi 共通）
+func (p *Phone) finishConnectLocked(udid string, dev ios.DeviceEntry, info tunnel.Tunnel) error {
 	d := dev
 	d.UserspaceTUN = info.UserspaceTUN
 	d.UserspaceTUNPort = info.UserspaceTUNPort
@@ -274,10 +324,40 @@ func (p *Phone) Ensure(ctx context.Context) (err error) {
 		return fmt.Errorf("トンネル経由の端末を作れません：%w", err)
 	}
 	rd.UserspaceTUN, rd.UserspaceTUNPort, rd.UserspaceTUNHost = d.UserspaceTUN, d.UserspaceTUNPort, d.UserspaceTUNHost
+	rd.DeviceID = dev.DeviceID
 	p.rsd = rd
 	p.hasRSD = true
-	slog.Info("connected", "tunnel", info.Address)
+	if p.wifi {
+		p.lastWifi = time.Now()
+	} else {
+		p.lastWifi = time.Time{}
+	}
+	slog.Info("connected", "tunnel", info.Address, "via", connName(p.wifi))
 	return nil
+}
+
+// pickDevice：つなぐ口を選ぶ。USB を先に、無ければ Wi-Fi（Network）
+func pickDevice(list ios.DeviceList) (ios.DeviceEntry, bool) {
+	var nw *ios.DeviceEntry
+	for i, d := range list.DeviceList {
+		if d.Properties.ConnectionType == "USB" {
+			return d, true
+		}
+		if nw == nil {
+			nw = &list.DeviceList[i]
+		}
+	}
+	if nw != nil {
+		return *nw, true
+	}
+	return ios.DeviceEntry{}, false
+}
+
+func connName(wifi bool) string {
+	if wifi {
+		return "Wi-Fi"
+	}
+	return "USB"
 }
 
 func (p *Phone) readLogs(ctx context.Context, dev ios.DeviceEntry) {
@@ -473,6 +553,7 @@ func (p *Phone) startWDA(ctx context.Context, tunnel bool, wait time.Duration) e
 			},
 		}
 		p.wdaBind = "トンネルの口だけ（" + rsd.Address + "。Wi-Fi からは届かない）"
+		p.wdaTunnel = true
 	} else {
 		env = wdaEnv()
 		// HTTP は USB の経路で直接 WDA（8100 番）へ。PC にポートを開けない
@@ -488,6 +569,7 @@ func (p *Phone) startWDA(ctx context.Context, tunnel bool, wait time.Duration) e
 			},
 		}
 		p.wdaBind = wdaListen()
+		p.wdaTunnel = false
 	}
 	p.wdaErr = ""
 	bundle, test := p.wdaBundle, p.wdaTest
@@ -636,6 +718,9 @@ func (p *Phone) StopWDAIfIdle(idle time.Duration) {
 
 // WDA はセッション付きの呼び出し。path の {s} をセッション番号に置き換える。
 func (p *Phone) WDA(ctx context.Context, method, path string, body any) ([]byte, error) {
+	if err := p.ensureAwake(ctx, lockWaitMax); err != nil { // ロック中・Wi-Fi で画面が消えているなら待つ（lockwait.go）
+		return nil, err
+	}
 	if err := p.EnsureWDA(ctx); err != nil {
 		return nil, err
 	}
@@ -653,12 +738,20 @@ func (p *Phone) Status() map[string]any {
 	p.logMu.Unlock()
 	return map[string]any{
 		"つながっている":        p.hasRSD,
+		"つなぎ方":           connWay(p),
 		"WebDriverAgent": p.wdaRunning && p.session != "",
 		"WDA の最後のエラー":    p.wdaErr,
 		"WDA の待つ口":       wdaBindNow(p),
 		"覚えているログの行数":     n,
 		"LiveContainer":  p.lcBundle != "",
 	}
+}
+
+func connWay(p *Phone) string {
+	if !p.hasRSD {
+		return "-"
+	}
+	return connName(p.wifi)
 }
 
 func wdaBindNow(p *Phone) string {

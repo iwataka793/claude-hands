@@ -58,16 +58,19 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 | `devkit\pc-agent\` | PC の道具の常駐役（pc-agent.exe）・スイッチ（mode.txt）・合言葉（token.txt）・記録（audit.log・agent.log） | 消さない |
 | `%ProgramData%\pc-agent\allow.txt` | 10 分の許可（管理者しか書けない場所） | 触らない |
 | `devkit\hands\` | 作業のまとまり：timeline\（TIMELINE）・task.json（今の作業）・done\（DONE の報告）・git-folders.txt（Git で記録するフォルダ）・claude-hands-live.exe（LIVE の窓。スタートアップの「claude-hands LIVE」から起動）・claude-hands-switch.exe（スイッチと「許可しますか？」の窓。デスクトップの「Claude 操作スイッチ」）・asks.jsonl（許可・断るの記録）・tests\（試しの台本） | 消さない |
-| `devkit\downloads\` | Claude が落としたもの（2026-11-28 から。カオルのダウンロードには置かない）。14 日たったら容量の点検が取り置きへ | Claude が片付ける |
-| `devkit\backup\` | バックアップの台本と結果（2026-11-27）：setup-restore.ps1（システムの保護の設定。管理者で 1 回）・onedrive-policy.ps1（OneDrive のフォルダの移動を止めるポリシー。管理者で 1 回）・copy-onedrive.ps1（OneDrive\PC-Backup へ写す。毎時）・restore-test.ps1（戻す練習。管理者で読むだけ）と、それぞれの結果の .txt / .log | 消さない |
+| `devkit\downloads\` | Claude が落としたもの（2026-11-28 から。カオルのダウンロードには置かない）。作業の終わりに分ける：取り直せるもの → 消す／結果・材料 → OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/datasets/`／次も使うもの → 残す。分け忘れが 14 日たったら容量の点検が取り置きへ（2026-12-05 変えた） | Claude が片付ける |
+| `devkit\backup\` | バックアップの台本と結果（2026-11-27）：setup-restore.ps1（システムの保護の設定。管理者で 1 回）・onedrive-policy.ps1（OneDrive のフォルダの移動を止めるポリシー。管理者で 1 回）・copy-onedrive.ps1（OneDrive\1_バックアップ（PC の控え）\PC-Backup へ写す。毎時）・restore-test.ps1（戻す練習。管理者で読むだけ）と、それぞれの結果の .txt / .log | 消さない |
 | `%ProgramData%\claude-hands\` | 守りの場所（pc-15 から。pc-setup.bat が UAC で作る）：holding（取り置き。Claude は入れるだけ）・status（毎日の点検の結果）・bin（点検の台本） | 触らない（取り置きから戻すのはカオル） |
 | 予定のタスク `\claude-hands\` | RestorePoint（SYSTEM・毎日 12:00 に復元ポイント・30 日たった取り置きを消す・status\daily.txt に結果。pc-15 から台本は bin\hands-daily.ps1）・CopyToOneDrive（カオル・毎時とサインイン時に OneDrive へ写す） | 消さない |
-| `OneDrive\PC-Backup\` | デスクトップ・ドキュメント・ピクチャ・ビデオ・ミュージックの写し（元の場所はそのまま）。「クラウドだけ」の印つき（PC には 0.1 MB だけ。ショートカットは OneDrive の決まりで PC に残る）。2026-11-28 に「常に保持」から変えた | 消さない（中身は毎時作り直す） |
+| `OneDrive\1_バックアップ（PC の控え）\PC-Backup\` | デスクトップ・ドキュメント・ピクチャ・ビデオ・ミュージックの写し（元の場所はそのまま）。「クラウドだけ」の印つき（PC には 0.1 MB だけ。ショートカットは OneDrive の決まりで PC に残る）。2026-11-28 に「常に保持」から変えた | 消さない（中身は毎時作り直す） |
 | `OneDrive\デスクトップ` ほか | 2026-06-10 に OneDrive のフォルダのバックアップが止まったときに残った前のデスクトップなど（クラウドだけ） | カオルが決める |
 | `C:\Program Files\Sandboxie-Plus\`・`C:\Windows\Sandboxie.ini`・`C:\Sandbox\` | 箱（Sandboxie-Plus 1.18.6。2026-11-28 カオルが入れた）。Claude 用の箱 ClaudeBox の設定は pc-setup.bat が入れる（変えるには Sandboxie の設定のパスワードが要る。カオルだけが知る）。C:\Sandbox は箱の中身 | 本体と設定は触らない。箱の中身は Claude が Sandboxie の機能で空にする（PC.md の「箱」） |
 | `devkit\go-ios\` | ios.exe・wintun.dll・鍵 selfIdentity.plist（iPhone の信頼はこれと結びついている。消すと iPhone で「信頼」をやり直す） | 消さない |
+| `devkit\pymd3\` | pymobiledevice3 11.69.1（GPL-3.0）の Python の venv（2026-12-04。Python 3.14 から）。iPhone の道具の iphone_backup の local_*（PC のバックアップを取る）が使う。入れ直しは `scripts/pc/pymd3-setup.ps1`。読む台本 bkread.py は道具が自分の中の写しを devkit\iphone-mcp\py に書き出して使う | 消してよい（入れ直せる） |
+| `devkit\iphone-backup\` | iPhone の PC バックアップ（暗号化なし・約 4 GB・個人の情報。2026-12-04 にカオルが「置いたまま」に決めた）。中を読むため（MCP.md の「PC のバックアップ」）。横の iphone-backup.out.log・.pid は最後に取った回の記録 | 消さない（repo・クラウド・チャットに中身を出さない） |
+| `devkit\downloads\probe\` | 試しの道具 probe.exe（Releases の probe-N）と、その結果の絵（probe-shot.png・probe-sheet.jpg。iPhone の画面が写る）。試すときだけできる | 試しが済んだら Claude が片付ける（2026-12-04 の分は取り置きへ送った） |
 | `devkit\setup\` | go.bat / go.ps1（道具が無いときの古いやり方）・config.ps1（ID など。公開しない）・files\・記録 | 消さない |
-| `devkit\installers\` | 入れ直し用：claude-hands-iphone.mcpb（mcp-25）・claude-hands-pc.mcpb（pc-71）と pc-switch.zip（pc-71。常駐役・スイッチと許可の窓・LIVE と DONE の窓・予備の PowerShell の窓・守りの場所と箱の台本）・iloader の .msi・Apple Devices のインストーラー・WebDriverAgentRunner-ss.ipa・Microsoft.Services.Store.winmd | 新しい版が来たら古い版は消してよい（取り置きへ） |
+| `devkit\installers\` | **2026-12-05 から空（README.txt だけ）**。入れ直し用（.mcpb・pc-switch.zip・iloader の .msi・Apple Devices・WDA の .ipa など）は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/installers/` に移した。使うときだけ `rclone copy onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/installers/<名前> %USERPROFILE%\devkit\installers\` で落とし、使い終わったら消す | 新しい版は OneDrive に上げ、古い版は OneDrive から消す |
 | Claude の拡張機能 | `AppData\Local\Claude-Data\…\Claude Extensions\local.mcpb.iwataka793.iphone-dev-kit`・`…pc-dev-kit`（.mcpb を入れるとできる）。2026-11-26 に名前を claude-hands に変えたが、拡張機能の中の名前（iphone-dev-kit・pc-dev-kit）はそのまま（変えると別の拡張機能として二重に入るため）。見える名前は「iPhone（claude-hands）」「PC（claude-hands）」 | 触らない（入れ直しは設定の画面から） |
 | `ドキュメント\pwtest-docker-code.zip` | Docker に残っていた pwtest（2026-02 の PC 版。CityRank の前身）のイメージ 3 つ（cloudv2:run・cloudv2:test・pwtest-core）から取り出した Python のコード。ほかに写しが無かったので残した | カオルが決める |
 | Docker Desktop | 2026-11-25 にアンインストールした。どの開発でも PC の Docker は使っていない（CityRank の観測の箱は GitHub の上で作る）。Git（`C:\Program Files\Git`）は残した（今は使っていないが軽い） | — |
@@ -107,6 +110,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 - カオルの PC・iPhone がつながっていない間に作れるもの（確かめが CI でできるもの）は、`stage/…` のブランチで作って push する。CI（pc-mcp build）は stage のブランチでも組み立てと Windows の通しの試験をするが、入れ直し用（pc-N）は作らない（release は main だけ）
 - PC がつながったら、明日の確かめ（今の main の版）が済んでから stage を main に入れる → 入れ直し用が 1 つできる → カオルの入れ替えは 1 回 → Claude が箱と実機で確かめる（LOG にその回の「PC で確かめること」の一覧を書いておく）
 - 作る前に PC・iPhone で確かめる決まりのもの（LINK-DESIGN・ASK-DESIGN の「PC で確かめること」）は、stage でも作らない（とにかくログ）
+- **iPhone の道具の新しいやり方は、入れ直す前に試しの道具 probe で確かめる（2026-12-04〜）**：tools/iphone-mcp/probe に試す手を書き、stage に push → CI が Releases に `probe-N`（試し用・入れ直し用ではない）を置く → pc_powershell（real・ALLOW）で `devkit\downloads\probe` に落とし、pc_powershell（real・ALLOW）で動かして出力（ログ）で確かめる。**devkit\downloads の動くものは箱の外で動かさない決まり（PC.md）だが、probe は iPhone（127.0.0.1:27015）につなぐので箱の中では動かない（2026-12-05 に記録で確かめた）。そこで pc-86 から、claude-hands の Releases の probe-N と中身（SHA-256）が同じで Defender でも見つからない exe だけ、カオルの ALLOW で本物で動かせる（tools/pc-mcp/ownrelease.go。2026-12-05 カオルが決めた）。台本にはフルパスで書く。** 2026-12-04 の probe は、この守りに止められずに本物で動いていた（決まりに合っていなかった）。台本の試しの文（.js）は `devkit\iphone-mcp\probe-js\` に置く（downloads に置くと .js が「動くもの」になるため）道具に入れる部分は probe と同じコード（パッケージ）にしておく。カオルの入れ直しは、全部確かめたあとの 1 回だけ。このセッションからは Actions の artifact を落とせない（保存先のサイトが許可されていない）ので Releases を使う
 
 ### 2-1. Claude が作った PC の台本・道具は、まず箱で試してから渡す（2026-11-28〜。pc-57）
 
@@ -222,6 +226,42 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - 注意：`pushdir` は上書きだけで、新しい版で無くなったファイルは消えずに残る
 - うまくいかないときは、1 の控え（pulled の中身）を `files` にして `pushdir` すれば元に戻せる
 
+### 3-5b. ほかの repo のアプリ（CoatPulse など）を LiveContainer に入れる（2026-12-05 確認済み）
+
+`iphone_lc_install` は claude-hands の Releases しか見ない。ほかの repo（非公開の coatpulse など）のアプリは:
+
+1. サンドボックスで Releases の IPA を取る（`gh api repos/<owner>/<repo>/releases/assets/<id> -H 'Accept: application/octet-stream'`。非公開でも取れる）
+2. `device_commit_files` で PC の接続済みフォルダ（今は `devkit\iphone-mcp\export`）に置く
+3. `iphone_files` の push で LiveContainer の `/Documents/<名前>.ipa` に置く
+4. LiveContainer の左上「+」→「IPA ファイルをインストール」→ LiveContainer のフォルダ → IPA を押す。2 回目からは「同じバンドル識別子…」の窓で `<bundle id>.app`（置き換え）を押す。データフォルダは別なので残る
+- のぞき窓：アプリが iPhone の中の 127.0.0.1:8765 で待てば、`iphone_devkit` で聞ける（DevKit と同時には動かないのでぶつからない。/state に app の名前を入れて見分ける）
+- **ホーム画面のアイコンはショートカットで作る（CoatPulse はこちら。2026-12-05 カオルが決めた）**：LiveContainer の一覧でアプリを長押し →「ホーム画面に追加」→「起動 URL をコピー」と「アプリアイコンを保存」（オリジナル → LiveContainer のフォルダに png）→ ショートカットアプリで新規 → 右上の「編集」→「URL を開く」に起動 URL（`livecontainer://livecontainer-launch?bundle-name=<bundle>.app&container-folder-name=<データの UUID>`）→ 題名の「名称変更」→ 題名の「ホーム画面に追加」→ 画像 →「ファイルを選択」で png → 名前 → ✓。初回だけ「“ショートカット名”が“LiveContainer”を開くことを許可」が出る。切り替え画面は LiveContainer の 1 枚だけ（ショートカットアプリは残らない）。LiveContainer で SideStore を開いたままだと「切り替えてもよろしいですか」が出る（OK → もう一度押す）
+- 独立したアプリにする（2026-12-05 に試して戻した）：LiveContainer の中の SideStore →「My Apps」→ 左上「+」→ LiveContainer のフォルダの IPA を押すと、署名して iPhone 本体に入る（数秒）。ホーム画面に本物のアイコン・切り替え画面も 1 枚・Files の「この iPhone 内」に書類が出る。無料 Apple ID のアプリの枠（3 つ）を 1 つ使う（試したとき WebDriverAgent・LiveContainer・CoatPulse で満杯になった。アプリ ID も 7 日で 10 個のうち 1 つ使う）。7 日の更新は SideStore の Refresh All（6 日ごとのショートカット）に乗る。bundle id の後ろにチーム ID が付く（記録に書くときは伏せる）。中のファイルは `iphone_files` の app にその bundle id を書けば読める・置ける
+- ホーム画面のアイコン（LiveContainer の中のまま使うとき）：LiveContainer の一覧でアプリを長押し →「ホーム画面に追加」→「アプリクリップを作成」→ スタイル → Safari の「構成プロファイルをダウンロード…許可」→ 設定アプリの「ダウンロード済みのプロファイル」→ インストール（パスコードが要るのでカオルが押す）。ただしこのアイコンは `livecontainer://` を開く「踏み台」なので、アプリの切り替え画面に踏み台と LiveContainer の 2 枚が残る
+- LiveContainer の中では SwiftUI の `fileImporter` でファイルを選べない（押しても選べず、「開く」でフォルダが返る）。`UIDocumentPickerViewController(forOpeningContentTypes:asCopy: true)` を使う
+
+### 3-5c. iPhone のシミュレーター（x86sim）と xtool（PC の WSL・2026-12-05 入れた）
+
+- 置き場：WSL の Ubuntu-24.04（利用者 iwata・パスワードなし。root の作業は `wsl -u root`）。設定は `%USERPROFILE%\.wslconfig`（メモリ 10 GB・CPU 14 本・スワップ 4 GB・容量の上限 80 GB）。sparseVhd は WSL 2.6.3 では無効なので入れない
+- x86sim 本体：`~/x86sim/x86sim.AppImage`（v0.11.0）。使い方は `~/x86sim/x86sim.AppImage x86sim <コマンド>`（`check`・`device list`・`start main`・`stop main`・`install X.app`・`launch <bundle>`・`tap x y`・`screenshot out.png`・`wait home`）。全部の一覧は PC の `devkit\sim\x86sim-help.txt`。端末は `iphone16e`（カオルの実機に合わせた iPhone 16e・iOS 27.2 24B8117。実機は 27.2.1 だが、Apple のシミュレーター用は 27.2 までしか無い）。**画面撮りなど端末を選ぶコマンドは `X86SIM_DEVICE=device-a64-<名前>` を付ける**（名前だけだと「fb2png: ring: No such file」になる）。`start` は負荷が高いと断られるので `start iphone16e --wait 600`。起動はホーム画面まで 35 秒（控えを作る初回は約 4 分）。**AOT（前もっての変換）は切ってある**（x86sim.env。0.11.0 では像を使うと真っ黒で止まった）。**起動の途中で stop しない**（控えが壊れる）。ホーム画面に着いたかは `wait home` ではなく画面撮りの大きさで見る（りんごマーク約 22 KB）。**りんごマークで 5 分以上止まり、中の部品が CPU を使い続けて記録が増えないときは、起動の控え（`~/.cache/x86sim/jc-<build>`）が壊れている**：止めて控えを消してから起動（作り直される）。機能は lean＋ウォレット・地図・写真・ヘルス・位置を切ってある（`x86sim.AppImage aot --device device-a64-<名前> features list|set`）
+- 画面をブラウザで見る・触る：`x86sim.AppImage serve --bg` → PC の Chrome で 127.0.0.1:7380（URL のトークンは記録に書かない）
+- アプリを作る：xtool・Swift 6.4.2・iOS 27.2 SDK（Xcode 27.2 の .xip から）入り。`x86sim dev new NAME`・`dev build`・`dev run --phone iphone16e`。作ったもの（画面・録画・アプリ）は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/sim/` へ（3-5d）。PC の Ubuntu には残さない
+- **PC の道具から Ubuntu を呼ぶとき**：`& wsl.exe ...` を直接待たない（返らないと PC の道具の PowerShell が詰まって全部止まる）。`Start-Process wsl.exe -ArgumentList ... -WindowStyle Hidden -PassThru` ＋ `WaitForExit(ミリ秒)`、出力は台本の中で `exec > /mnt/c/Users/iwata/devkit/sim/xxx.txt 2>&1` にして読む。台本は `devkit\sim\*.sh`（LF で書く）。長い作業は待たずに起動して、ログを読みに行く（`--bg` は wsl.exe が終わると Ubuntu ごと止まることがあるので使わない）
+- 固まったら：カオルに Win+R →`wsl --shutdown` を頼む（中身は消えない）
+- `x86sim account login` は v0.11.0 では不具合で通らない。Xcode は Chrome で developer.apple.com の download/applications から .xip を取り、`x86sim dev setup toolchain --xip <path>`（署名は `account verify-xip` で確かめる）
+- xtool を作るのに要ったもの：liblzma-dev、libimobiledevice 1.4.0 一式（Ubuntu の 1.3.0 は古い。/usr/local に公式の tar から）
+- 容量：Ubuntu の中で 42 GB（iOS 本体 20 GB・起動の控え 5 GB・iOS の部品 5 GB・Swift 3.5 GB など。iOS の元イメージの .dmg は起動に要らないので消した）。消した分は Windows に戻らないので、片付けたあとは `wsl -u root fstrim -v /` → `wsl --shutdown` → diskpart（`select vdisk file=…ext4.vhdx`・`attach vdisk readonly`・`compact vdisk`・`detach vdisk`。管理者・カオルの確認）で詰める
+
+### 3-5d. OneDrive に直接置く・動かす（rclone・2026-12-05 入れた）
+
+- 道具：rclone v1.76.0（winget の Rclone.Rclone。本体は `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Rclone.Rclone_…\rclone-v1.76.0-windows-amd64\rclone.exe`）。設定（鍵）は `%APPDATA%\rclone\rclone.conf`（PC の中だけ。表示しない・repo と箱に入れない）。名前は `onedrive:`
+- つなぎ方：`rclone config create onedrive onedrive config_type=onedrive` → Chrome に Microsoft のサインイン → カオルがサインインして許可。**この OneDrive には隠れた領域（driveId が b! で始まるもの）が 4 つあり、rclone が最初にそれを選んで「ObjectHandle is Invalid」で失敗した**。Graph の `/me/drive` で本体の id（16 桁）を確かめ、`rclone config update onedrive drive_id=<本体の id> drive_type=personal` で直した（id は記録に書かない）
+- OneDrive のいちばん上は 2 つに分ける（2026-12-05 夜に今の形にした）：`1_バックアップ（PC の控え）`（PC にあるものの控え。中に `PC-Backup`。PC に出すのはこれだけ）と `2_移したデータ（本体はクラウドだけ）`（PC から移したもの・クラウドにしか無いもの。`01_仕事`〜`05_電子書籍`・`Videos`・`ドキュメント`・`claude-hands`）。claude-hands の分は `2_移したデータ（本体はクラウドだけ）/claude-hands/`（datasets・installers・sim・downloads-auto）。ほかに一番上に残るのは Microsoft のアプリが使う決まった場所（個人用 Vault・アプリ・Attachments・Microsoft File Share・Microsoft Copilot Chat ファイル。動かさない）と「OneDrive をクラウドで開く.url」
+- 見るとき：PC の OneDrive のフォルダ（%USERPROFILE%\OneDrive）の「OneDrive 移したデータを開く.url」（カオルの頼みでデスクトップではなくここ。ブラウザの OneDrive で `2_移したデータ（本体はクラウドだけ）` が開く。URL は `https://onedrive.live.com/?id=<フォルダの id>&cid=<ドライブの id>`。id は `rclone lsjson --dirs-only onedrive:` の ID 欄の「#」の右と左。id は記録に書かない）。中身の大きさは `rclone size "onedrive:<フォルダ>"`
+- 移す手順：`rclone copy <PC の元> onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/<先>` → `rclone check <元> <先> --one-way` で「0 differences」を確かめる → カオルに聞いてから PC の元を消す（大きいものは取り置きに入らないので、取り置きを通さずに消す。控えは OneDrive と OneDrive のごみ箱 30 日）
+- クラウドの中だけで動かす：`rclone move onedrive:A onedrive:B`（PC には落ちない）。大きさは `rclone size`、一覧は `rclone lsd`
+- 同期のフォルダ（%USERPROFILE%\OneDrive）は通さないので、PC とクラウドの二重にはならない
+
 ### 3-6. 守ること（PC）
 
 - 結果（last-result.txt・iPhone のログ）には、チーム ID 付きの bundle id や端末の名前が入る。LOG.md などに写すときは `<チームID>` のように伏せる
@@ -240,7 +280,7 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 | トンネル | `ios tunnel start --userspace` | 管理者権限いらない。15 秒ほど待つ |
 | 画面 | `ios screenshot --output=x.png` | トンネルが要る |
 | アプリ一覧 | `ios apps --list` | 全部出るので必ず絞る |
-| WDA 起動 | `ios runwda --bundleid=B --testrunnerbundleid=B --xctestconfig=WebDriverAgentRunner` | テスト本体名は `.xctest` なし（7 章） |
+| WDA 起動 | `ios runwda --bundleid=B --testrunnerbundleid=B --xctestconfig=../WebDriverAgentRunner` | テスト本体は PlugIns の外（アプリの一番上）。go-ios は「アプリ/PlugIns/<名前>」を渡すので `../` を付ける（6 章） |
 | 転送 | `ios forward 8100 8100` | PC の 8100 番 → iPhone の WDA |
 | 落ちた記録 | `ios crash ls` | 名前だけ絞って見る |
 | アプリの中のファイル | `ios fsync --app=<bundle id> tree --path=/` / `pull --srcPath= --dstPath=` | 開発者署名のアプリ（LiveContainer など）の中が読める。Windows では tree の字下げが出ない（全部平ら） |
@@ -258,6 +298,7 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - 入れ方：iPhone の Safari で ss.ipa を落とす → LocalDevVPN をオン → SideStore の My Apps「＋」→ 選ぶ
   - LiveContainer の中ではなく iPhone 本体に入る（LiveContainer の中では動かない）
 - 更新：SideStore の 7 日更新（Refresh）に任せる。PC 側の自動更新はやめた
+- 形：テスト本体は `アプリ/WebDriverAgentRunner`（PlugIns の外。PlugIns は空）。道具（iphone-mcp）の既定のテスト本体の名前は `../WebDriverAgentRunner`（環境変数 `IPHONE_MCP_WDA_TEST` で変えられる）。PlugIns に何か入った形だと SideStore の更新が毎回断られる（6 章）
 - 使う API（go.ps1 の中）：`/status`、`POST /session`、`/session/{id}/wda/apps/activate`、`/session/{id}/window/size`、`/session/{id}/wda/dragfromtoforduration`、`/session/{id}/wda/tap`、`/session/{id}/source`
 
 ---
@@ -266,6 +307,11 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 
 - SideStore は LiveContainer 同梱版（0.6.4-20260714、LiveContainer/SideStore の ddf08f58）
 - **本番ビルドでも DEBUG が有効**で、署名の準備のときに PlugIns の中の「.xctest」を含む名前のものを黙って消す（2026-11-24 の LOG）。テスト部品を含むアプリは名前から `.xctest` を外す（`tools/wda-sidestore/make_ss_ipa.py`）
+- **PlugIns に「.appex」でないものを入れない**：入れるときは PlugIns の中の束を全部「拡張」として表に書くが、更新（Refresh）は .appex だけを数えて表と比べ、合わないとエラー 1408「App Extensions in DB and Disk are matching: false」で断る。同じ Refresh All の中のほかのアプリ（LiveContainer も）まで同じエラーで失敗する（LOG 2026-12-02）。WebDriverAgent はテスト本体を PlugIns の外に出した形で入れる
+- 更新は「新しいプロファイルを入れる」だけ（アプリは入れ直さない）。期限の前でもいつでも 7 日に戻せる（App ID の期限は関係ない。2026-11-25 の「期限前の Refresh は何もしない」は間違いだった）
+- 自動更新：ショートカット DevKitRefresh6 の先頭の時刻「21:00 に・毎日」（iOS 27 のオートメーション。ショートカットを消すと一緒に消える）。前の更新から 6 日たっていて Wi-Fi があるときだけ、LocalDevVPN に接続して Refresh All。前の更新の日は iCloud Drive のショートカットのフォルダの `devkit-refresh-last.txt`（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\`）
+- 更新に PC は要らない。要るのは LocalDevVPN のオンと **Wi-Fi**（モバイル回線だけだと「not connected to Wi-Fi, Bridge or a Wired network」で止まる。LOG 2026-12-02）
+- 更新がうまくいかないときは、まず記録（ConsoleLogs）の `AppManager.log(): error` と `Failed to Refresh` の行を見る（アカウントの行は除いて絞る）
 - LocalDevVPN の Tunnel IP は `10.7.0.0`（SideStore は Tunnel IP + 1 に話しかける）。SideStore の Health Check がすべて緑なら OK
 - Anisette サーバーは「SideStore (New)」
 - 無料 Apple ID の制限：有効なアプリ 3 つまで、App ID は 7 日で 10 個まで（My Apps の下に残り数）、証明書は 1 年
@@ -332,7 +378,7 @@ iPhone の道具（[MCP.md](MCP.md)）の残り：
 7. （済 0.1.7。かかっている・外れているの両方を実機で確かめた）ロックの判定：画面（真っ黒）ではなく iOS の状態で見て、外れていなければ「カオルに外してもらう」と返す
 8. （済 0.1.7）ログを PC のファイルにも残す（3 万行からあふれて、前のことを確かめられなかった）
 9. （済 2026-11-25）設定アプリの操作（名前で開く → 検索欄に打つ → スクロールして探す。見るだけで何も変えない）と、ショートカットを 1 つ作って URL で実行するところまで確かめる
-10. （ショートカット DevKitRefresh を作り、URL で動いた。期限前の Refresh は何もしない（App ID の期限まで延ばせない。LOG 2026-11-25）。12 月 1 日 18:25 以降〜12 月 2 日 06:54 までに Refresh All をして、7 日に戻るか確かめる）SideStore に、ショートカットから入れ直し（Refresh All）を呼ぶ機能があるか見る（次の入れ直しの期限は 12 月 1 日ごろ）
+10. （済 2026-12-02。更新が効かなかった本当の理由は WebDriverAgent の PlugIns の形だった。直した形で入れ直し、Refresh All とショートカットの両方で WDA・LiveContainer とも 7 日に戻った。自動更新は毎日 21:00 のオートメーションから DevKitRefresh6（Wi-Fi・6 日・VPN 接続を見てから更新。LOG 2026-12-02 朝 2）。画面ロック中の本番は 12/8 21:00 に記録で確かめる）SideStore に、ショートカットから入れ直し（Refresh All）を呼ぶ機能があるか見る（次の入れ直しの期限は 12 月 1 日ごろ）
 
 安全の見直し（2026-11-25）：
 
@@ -355,6 +401,7 @@ iPhone の中身を調べる道具（PC の道具の iPhone 版。2026-11-25 カ
 17. 守りと窓の作り直し（2026-11-26〜27 に設計だけ。[ASK-DESIGN.md](ASK-DESIGN.md)）：作る前に、PC で確かめること 12 こ（ASK-DESIGN.md の最後。古い道 go.bat の転送を PC の中だけに直すことも含む）を記録を取って確かめる。作るのはカオルが「作って」と言ってから
 18. 3 つの手の連動（[LINK-DESIGN.md](LINK-DESIGN.md)）：2026-11-29 に 17 を待たずに作った（台本の iPhone・iCloud の手・COMPARE・見張り AUTO・外からの入口。LINK-DESIGN.md の「作ったもの」）。作る前の確かめ 5 つは LOG.md の 11-29 朝 5
 19. iPhone を中から扱う（2026-11-27 に方針だけ。[LINK-DESIGN.md](LINK-DESIGN.md) の「iPhone を中から扱う」）：内部の窓口の棚卸し → 読むだけの窓口を試す → 読み方を比べる（Claude の分かり方を第一に）→ 中から動かす道を調べる → 地図を書いて道具に入れる
+22. iPhone を外から API で呼ぶ（2026-12-04 に設計だけ。[IPHONE-API-DESIGN.md](IPHONE-API-DESIGN.md)）：iPhone の道具の中で JavaScript の台本を動かし、覚えた操作を関数として貯める。次に PC がつながったら、作る順番の 1（ロックを先に知らせる）と 2（部品の取り出しの秒数を測る）から
 21. 全体の点検：まだ試していない所の一覧は [CHECK-ALL.md](CHECK-ALL.md)（2026-11-29 にまとめた。済んだら印を付ける）
 20. 操作研究（2026-11-28〜29 に構想だけ。[RESEARCH-DESIGN.md](RESEARCH-DESIGN.md)）：考えるのは AI・手を動かすのはプログラム。**2026-11-29 夕からこれを始める（カオル「web 操作の高速化の研究に移行」。まずブラウザ。引き継ぎは LOG の 11-29 夕の区切り）**。8 番の RECIPE（台本）が第 1 歩。最後の目標はブラウザ版のストリートファイター II でベガを倒す。**2026-11-29 夜に第 1 歩を始めた**：選手はページの中で動かす（`tools/research/` の player-*.js を GitHub の raw から LOAD で入れる）。測った数字・ストII のキーと目・次にやることは LOG の 11-29 夕〜夜
 

@@ -61,7 +61,7 @@ func main() {
 	}
 	a := &app{
 		sw:        NewSwitch(stateDir, time.Duration(idleMin)*time.Minute),
-		phone:     NewPhone(pairDir, env("IPHONE_MCP_WDA_TEST", "WebDriverAgentRunner"), filepath.Join(stateDir, "logs")),
+		phone:     NewPhone(pairDir, env("IPHONE_MCP_WDA_TEST", "../WebDriverAgentRunner"), filepath.Join(stateDir, "logs")),
 		stateDir:  stateDir,
 		idleLimit: time.Duration(idleMin) * time.Minute,
 	}
@@ -75,9 +75,57 @@ func main() {
 	}
 	// 見張り：スイッチがオフになった／しばらく使われていない → 全部切る
 	go func() {
+		restoreFails := 0
+		var lastTry time.Time // つながっていないときに、戻すためにつなぎに行った時刻（2 分に 1 回まで）
 		for range time.Tick(15 * time.Second) {
 			a.phone.StopWDAIfIdle(time.Duration(wdaIdleMin) * time.Minute)
-			if a.sw.IdleExpired() || a.sw.Current() == ModeOff {
+			expired := a.sw.IdleExpired()
+			mode := a.sw.Current()
+			pending := false
+			if mode == ModeOperate {
+				restoreFails = 0
+			}
+			// 自動ロックを戻すのは、操作も可でなくなったとき、または 5 分使っていないとき（2026-12-04：12/2 10:29 に「なし」に
+			// したまま iPhone が外れ、12/4 まで 2 日戻らなかった。操作中だけ「なし」にして、使っていない間は元に戻しておく）
+			idleLong := mode == ModeOperate && a.sw.IdleFor() >= autoLockIdle
+			if mode != ModeOperate || idleLong {
+				resetAutoLockCheck()
+				// 道具が「なし」にした自動ロックを元に戻す（autolock.go）。ロック中なら、外れるまでつないだまま 15 秒ごとに試す
+				// つながっていなくても（道具を入れ直した・つながる前にスイッチを切った）、戻すものが残っていればつなぎに行く
+				connected := a.phone.Connected()
+				if _, ok := a.alLoad(); ok && restoreFails < 3 && (connected || time.Since(lastTry) >= 2*time.Minute) {
+					ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+					done, why := false, ""
+					if !connected {
+						lastTry = time.Now()
+						if err := a.phone.Ensure(ctx); err != nil {
+							why = "つなげない"
+							slog.Info("autolock: restore waits (cannot connect)", "error", err)
+						}
+					}
+					if why == "" {
+						done, why = a.restoreAutoLock(ctx)
+					}
+					cancel()
+					switch {
+					case why == "つなげない":
+						// iPhone が外れている・PC が眠っていた。数えずに 2 分後にまた試す
+					case done:
+						restoreFails = 0
+					case why == "ロック中":
+						pending = true // 外れたら戻す（ロック中を確かめるのは軽い）
+					default:
+						// 画面の操作でうまくいかないときは、カオルの iPhone を 15 秒ごとに設定へ飛ばし続けないよう 3 回まで
+						restoreFails++
+						pending = restoreFails < 3
+						slog.Warn("autolock: restore failed", "why", why, "fails", restoreFails)
+						if !pending {
+							appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを元に戻せなかった（設定で戻してください）", OK: false, Res: oneLine(why, 200)})
+						}
+					}
+				}
+			}
+			if (expired || mode == ModeOff) && !pending {
 				if a.phone.Connected() {
 					a.phone.Disconnect()
 				}
@@ -91,6 +139,13 @@ func main() {
 	startLink(s, stateDir)                                                    // 連動の口（link.go。PC の台本から iPhone の手を動かす）
 	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		slog.Error("server", "error", err)
+	}
+	if _, ok := a.alLoad(); ok && a.phone.Connected() { // 閉じる前に自動ロックを戻す（ロック中なら次につないだときに戻す）
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		if done, why := a.restoreAutoLock(ctx); !done {
+			slog.Info("autolock: restore at exit failed", "why", why)
+		}
+		cancel()
 	}
 	a.phone.Disconnect()
 }
@@ -150,7 +205,9 @@ type logsIn struct {
 
 type screenshotIn struct {
 	whyArg
-	Full bool `json:"full,omitempty" jsonschema:"true なら縮めない元の大きさ（既定は 1/3 に縮めた JPEG）"`
+	Full    bool    `json:"full,omitempty" jsonschema:"true なら縮めない元の大きさ（既定は 1/3 に縮めた JPEG）"`
+	Seconds float64 `json:"seconds,omitempty" jsonschema:"動きを撮る秒数（0.5〜10）。指定すると WDA の動画（1 秒に 10 枚）を読み、時間で均等に選んだ frames 枚を左上から右へ並べた 1 枚の絵で返す（アニメーション・すぐ消える表示を見る）"`
+	Frames  int     `json:"frames,omitempty" jsonschema:"seconds のとき並べる枚数（既定 8・最大 16）"`
 }
 
 type elementsIn struct {
@@ -228,10 +285,11 @@ type alertIn struct {
 
 type waitIn struct {
 	whyArg
-	Text    string  `json:"text" jsonschema:"待つ文字（画面の部品の label / name / value）"`
+	Text    string  `json:"text,omitempty" jsonschema:"待つ文字（画面の部品の label / name / value）。unlock のときは要らない"`
 	Partial bool    `json:"partial,omitempty" jsonschema:"true なら一部が合えばよい"`
 	Gone    bool    `json:"gone,omitempty" jsonschema:"true なら消えるまで待つ（「読み込み中」など）"`
-	Seconds float64 `json:"seconds,omitempty" jsonschema:"最大何秒待つか（既定 10）"`
+	Unlock  bool    `json:"unlock,omitempty" jsonschema:"true なら iPhone のロックが外れるまで待つ（外すのはカオル。先に PushNotification などでカオルに知らせてから）。seconds の既定・最大とも 120（PC とのやりとりが 140 秒ほどで切れるため。外れなければもう一度呼ぶ）"`
+	Seconds float64 `json:"seconds,omitempty" jsonschema:"最大何秒待つか（既定 10。unlock なら 120）"`
 	Show    string  `json:"show,omitempty" jsonschema:"待ったあとの画面を付けるか：changed（既定）／always／never"`
 }
 
@@ -256,10 +314,13 @@ type appIn struct {
 
 type stepsIn struct {
 	whyArg
-	Steps []map[string]any `json:"steps" jsonschema:"上から順に行う手（1 つでもよい）。1 つは {\"do\": 種類, ...引数}：tap{x,y,count,hold} / swipe{from_x,from_y,to_x,to_y,duration} / tap_text{text,index,partial,count,hold} / type{text,field,partial,clear,enter} / button{name} / pinch{scale} / alert{action,button} / wait{text,partial,gone,seconds} / scroll_to{text,partial,direction,max,tap} / app{action,bundle,url} / sleep{seconds}"`
-	Pause float64          `json:"pause,omitempty" jsonschema:"操作と操作のあいだに待つ秒数（既定 0.3）"`
-	Show  string           `json:"show,omitempty" jsonschema:"最後の画面を付けるか：1 手なら changed（既定。変わったときだけ）、2 手以上なら always（既定）／never"`
-	Log   string           `json:"log,omitempty" jsonschema:"始めてから出たログのうち、この正規表現に合う行も返す"`
+	Steps  []map[string]any `json:"steps,omitempty" jsonschema:"上から順に行う手（1 つでもよい。script のときは要らない）。1 つは {\"do\": 種類, ...引数}：tap{x,y,count,hold} / swipe{from_x,from_y,to_x,to_y,duration} / tap_text{text,index,partial,count,hold} / type{text,field,partial,clear,enter} / button{name} / pinch{scale} / alert{action,button} / wait{text,partial,gone,seconds} / scroll_to{text,partial,direction,max,tap} / app{action,bundle,url} / sleep{seconds}"`
+	Pause  float64          `json:"pause,omitempty" jsonschema:"操作と操作のあいだに待つ秒数（既定 0.3）"`
+	Show   string           `json:"show,omitempty" jsonschema:"最後の画面を付けるか：1 手なら changed（既定。変わったときだけ）、2 手以上なら always（既定）／never"`
+	Log    string           `json:"log,omitempty" jsonschema:"始めてから出たログのうち、この正規表現に合う行も返す"`
+	Script string           `json:"script,omitempty" jsonschema:"JavaScript の台本（steps の代わり。1 回の呼び出しで最後まで動かし、文字で返す。画像は失敗したときだけ）。関数：find(q)・first(q)・exists(q)・tap(q|部品|{x,y})・type(文字)・type(q,文字,{clear})・read(q)・wait(q,秒)・gone(q,秒)・sleep(秒)・swipe(x1,y1,x2,y2,秒)・scroll(up|down)・button(home|volumeup|volumedown|hide_keyboard)・launch(bundle)・activate(bundle)・terminate(bundle)・app()・alert()・accept(ボタン)・dismiss(ボタン)・scrollTo(q)・goto(\"アプリ/文字/文字…\",{fresh})・routes()・screen()（丸ごと・遅い）・log(…)・return 値。q は文字か {text,partial,type,id,visible}。部品は {id,tap(),label(),value(),type(),rect()}。iOS 27 の設定の行は Button。覚えた関数（lib）も使える"`
+	Save   string           `json:"save,omitempty" jsonschema:"script を覚えた関数のファイルとしてこの名前で置く（動かさない。PC の中だけ）"`
+	Lib    string           `json:"lib,omitempty" jsonschema:"覚えた関数：list で一覧、名前でその中身（見るだけ）"`
 }
 
 type lcInstallIn struct {
@@ -321,6 +382,7 @@ func (a *app) register(s *mcp.Server) {
 			st := a.phone.Status()
 			st["スイッチ"] = a.sw.Current().String()
 			st["自動オフまで（使わない時間）"] = a.idleLimit.String()
+			st["自動ロック"] = a.AutoLockNote()
 			st["版"] = version
 			b, _ := json.MarshalIndent(st, "", "  ")
 			return text(string(b)), nil, nil
@@ -350,10 +412,13 @@ func (a *app) register(s *mcp.Server) {
 			return text(strings.Join(lines, "\n")), nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_screenshot", Description: "iPhone の画面を撮って画像で返す（既定は 1/3 に縮めた JPEG。座標は WDA の単位とほぼ同じ 390x844）"},
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_screenshot", Description: "iPhone の画面を撮って画像で返す（既定は 1/3 に縮めた JPEG。座標は WDA の単位とほぼ同じ 390x844）。seconds を付けると、その秒数の動き（アニメーション・すぐ消える表示）から何枚かを選んで 1 枚に並べて返す"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in screenshotIn) (*mcp.CallToolResult, any, error) {
 			if r := a.gate(ModeView); r != nil {
 				return r, nil, nil
+			}
+			if in.Seconds > 0 {
+				return a.motion(ctx, in.Seconds, in.Frames), nil, nil
 			}
 			png, err := a.shotPNG(ctx)
 			if err != nil {
@@ -392,12 +457,27 @@ func (a *app) register(s *mcp.Server) {
 			return text(fmt.Sprintf("部品 %d 個のうち：\n%s", total, out)), nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_wait", Description: "画面に文字が出るまで（gone なら消えるまで）待つ。読み込みの終わりを待つのに使う。見るだけで使える"},
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_wait", Description: "画面に文字が出るまで（gone なら消えるまで）待つ。読み込みの終わりを待つのに使う。unlock なら iPhone のロックが外れるまで待つ（ロック中と返されたとき。外すのはカオル）。見るだけで使える"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in waitIn) (*mcp.CallToolResult, any, error) {
 			if r := a.gate(ModeView); r != nil {
 				return r, nil, nil
 			}
 			start := time.Now()
+			if in.Unlock {
+				if in.Seconds <= 0 {
+					in.Seconds = 120
+				}
+				if in.Seconds > 120 { // PC とクラウドのやりとりは 140 秒ほどで切れる（2026-12-02 に 300 秒で切れた）
+					in.Seconds = 120
+				}
+				if err := a.phone.ensureAwake(ctx, time.Duration(in.Seconds*float64(time.Second))); err != nil {
+					return fail("%v", err), nil, nil
+				}
+				return text(fmt.Sprintf("ロックは外れている（%.0f 秒待った）。続けられます", time.Since(start).Seconds())), nil, nil
+			}
+			if in.Text == "" {
+				return fail("text（待つ文字）を指定してください（ロックが外れるのを待つなら unlock: true）"), nil, nil
+			}
 			m, err := a.opWait(ctx, in.Text, in.Partial, in.Gone, in.Seconds)
 			if err != nil {
 				return a.after(ctx, afterOpts{Show: "always", Settle: 0.5}, start, nil, err.Error(), true), nil, nil
@@ -417,11 +497,17 @@ func (a *app) register(s *mcp.Server) {
 				}
 				return text(m), nil, nil
 			}
+			if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+				return fail("%v", err), nil, nil
+			}
 			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opApp(ctx, in.Action, in.Bundle, in.URL) }), nil, nil
 		})
 
-	mcp.AddTool(s, &mcp.Tool{Name: "iphone_backup", Description: "iPhone の iCloud バックアップ（バックアップは iCloud に任せる。docs/MCP.md）：read で「最後に作成されたバックアップ」を読む。ensure は大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替える）の前に使う：1 日より古いときだけ「今すぐバックアップを作成」を押し、取れたかを読み直す（押すかは道具の決まりで決まる）。取れなければ CHECK の窓で知らせるので、大きめの操作には進まずカオルに聞く。入れるもの・自動のバックアップ・消す・容量はカオルが決める。設定の画面を押して進むので操作も可のときだけ"},
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_backup", Description: "iPhone のバックアップ。PC のバックアップ（action=local_*）は画面を使わずに中を読むため：local で取り始め（iPhone でカオルがパスコードを入れる。約 6 分）、local_status で様子、local_shortcuts・local_files・local_cat で読む（見るだけで使える）。iCloud バックアップ（守る用は iCloud に任せる。docs/MCP.md）：read で「最後に作成されたバックアップ」を読む。ensure は大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替える）の前に使う：1 日より古いときだけ「今すぐバックアップを作成」を押し、取れたかを読み直す（押すかは道具の決まりで決まる）。取れなければ CHECK の窓で知らせるので、大きめの操作には進まずカオルに聞く。入れるもの・自動のバックアップ・消す・容量はカオルが決める。設定の画面を押して進むので操作も可のときだけ"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in backupIn) (*mcp.CallToolResult, any, error) {
+			if strings.HasPrefix(in.Action, "local") {
+				return a.localBackup(in), nil, nil
+			}
 			if r := a.gate(ModeOperate); r != nil {
 				return r, nil, nil
 			}
@@ -434,6 +520,25 @@ func (a *app) register(s *mcp.Server) {
 
 	mcp.AddTool(s, &mcp.Tool{Name: "iphone_do", Description: "iPhone の画面を動かす（押す・文字で押す・なぞる・打つ・ボタン・ピンチ・確認の窓・スクロール・アプリ・待つ）。steps に 1 つ以上の手を上から順に：1 手だけでもよい（例 [{\"do\":\"tap_text\",\"text\":\"実行\"}]）。手の種類：tap{x,y,count,hold}／tap_text{text,index,partial,count,hold}／swipe{from_x,from_y,to_x,to_y,duration}／type{text,field,partial,clear,enter}／button{name：home・volumeup・volumedown・lock・unlock・hide_keyboard・notifications・control_center・back}／pinch{scale,velocity}／alert{action：read・accept・dismiss,button}／scroll_to{text,partial,direction,max,tap}／app{action：activate・launch・terminate・state・url,bundle,url}／wait{text,partial,gone,seconds}／sleep{seconds}。途中で失敗したらそこで止め、何番目で何が起きたかと画面を返す。操作のあと画面が落ち着くまで待ち、変わったか・前のアプリ・（log を指定すれば）合うログを返す。送信・購入・ログインなどの最後の一押し（E）は押さない。操作も可のとき（alert の read・wait・sleep だけなら見るだけでも）"},
 		func(ctx context.Context, req *mcp.CallToolRequest, in stepsIn) (*mcp.CallToolResult, any, error) {
+			if in.Lib != "" || in.Save != "" { // 覚えた関数（scriptrun.go）
+				need := ModeView
+				if in.Save != "" {
+					need = ModeOperate
+				}
+				if r := a.gate(need); r != nil {
+					return r, nil, nil
+				}
+				return a.libAction(in), nil, nil
+			}
+			if strings.TrimSpace(in.Script) != "" { // 台本（scriptrun.go）
+				if r := a.gate(ModeOperate); r != nil {
+					return r, nil, nil
+				}
+				if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+					return fail("%v", err), nil, nil
+				}
+				return a.runScript(ctx, in), nil, nil
+			}
 			need := ModeView
 			for _, st := range in.Steps {
 				if !viewOnlyStep(st) {
@@ -446,6 +551,11 @@ func (a *app) register(s *mcp.Server) {
 			}
 			if w := stepsFinal(in.Steps); w != "" { // E：戻せない操作の最後のボタン
 				return fail("E（戻せない操作の最後の一押し）：iPhone の「%s」は Claude は押しません。ここまで進めた画面をカオルに見せて、押すのはカオル", w), nil, nil
+			}
+			if need == ModeOperate {
+				if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+					return fail("%v", err), nil, nil
+				}
 			}
 			if len(in.Steps) == 1 {
 				// 1 手だけ：前の 1 つずつの道具と同じ（前後の画面を比べて、変わったときだけ画面を付ける）

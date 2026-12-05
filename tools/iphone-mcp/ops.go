@@ -38,7 +38,7 @@ func (a *app) shotPNG(ctx context.Context) ([]byte, error) {
 			}
 		}
 	}
-	if err := a.phone.Ensure(ctx); err != nil {
+	if err := a.phone.ensureAwake(ctx, lockWaitMax); err != nil { // ロック中は真っ黒に写るので、外れるまで待つ（Wi-Fi で画面が消えているときも）
 		return nil, err
 	}
 	svc, err := instruments.NewScreenshotService(a.phone.rsd)
