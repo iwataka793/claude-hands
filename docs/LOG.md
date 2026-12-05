@@ -2,6 +2,20 @@
 
 新しいものが上。
 
+## 2026-12-05 夕：容量の整理（OneDrive へ移す・rclone）と、シミュレーターを iPhone 16e に
+
+- カオル「インストールしたもの以外は OneDrive へ。よく使うものは PC、たまに使うものは OneDrive、終わったものは消す。OneDrive は 1 TB あるので使う」→ ASK-DESIGN の容量の決まりに「置き場所の決め方」を足した。OneDrive のいちばん上は **PC-Backup（控え）と PC-移したデータ（移したもの・本体はクラウドだけ）** の 2 つに大別（カオルの頼み）
+- **rclone v1.76.0**（winget）を入れて OneDrive につないだ（サインインはカオル）。この OneDrive には隠れた領域（driveId が b! で始まる）が 4 つあり、rclone が最初にそれを選んで「ObjectHandle is Invalid」で失敗 → Graph の /me/drive で本体の id を確かめて drive_id を設定し直して直った（OPERATIONS 3-5d）
+- 移したもの（`PC-移したデータ/claude-hands/`、9.7 GB）：datasets（sf2-rec 7.5 GB・modal の ds.zip と重み・eyebench・hands-train・kaggle-out・hands-kernel）・installers（devkit\installers 全部・Sandboxie）。modal の `ds.zip.part-*`（ds.zip を小分けにしただけの重複 1.6 GB）は送らなかった。rclone check で差 0 を確かめてから PC の元を消した（カオル了承）。古い版の道具の取り込み（fix-83・link-1/2・tools30・mcp-26/27）と空のログは取り置きへ。Xcode_27.2.xip（2 GB・取り直せる）は消した
+- Ubuntu の中：SDK の二重の控え（~/.cache/xtool の darwin…xtoolsdk 5.1 GB）・xtool を作った作業くず（~/.cache/omarchy-apple-dev 2.5 GB）・**iOS の元イメージ（runtimes/…/bundle の .dmg 7.8 GB。外しても起動できるのを確かめてから）** を消した。55 GB → 42 GB。fstrim で 28.9 GiB を返した
+- **C の空き 273 GB → 289 GB**（Ubuntu を詰める compact vdisk はまだ。管理者の確認が要るのでカオルが PC の前にいるとき）
+- 取れる iOS のシミュレーター用は 27.2（24B8117）まで。**27.2.1 は無い**（次は 27.3 ベータ）。カオルの実機（iPhone 16e・27.2.1）に合わせ、端末 `iphone16e`（iPhone 16e・27.2）を作った
+- **起動がりんごマークで止まった件**：16e も、昼に起動できた 17 Pro も、りんごマークのまま 20 分以上。中の部品（appstored・assetsd・homed など 15 個前後）が CPU を使い続けるのに、端末の記録は増えない（空回り）。CPU を 8 → 14 本・機能を軽く（下）しても同じ。**起動を速くする控え（~/.cache/x86sim/jc-24B8117・4.5 GB）をよけたら 2 分でホーム画面** → 控えが壊れていた（昼の起動を何度も途中で止め直した・見張りの再起動が重なったときに書きかけが残ったと見ている）。控えは消し、起動のたびに作り直される。また壊れたら同じく消す
+- `x86sim wait home` はホーム画面が出ても返らないことがあった → 画面撮り（`X86SIM_DEVICE=device-a64-<名前> x86sim screenshot`）の大きさで見る（りんごマークは約 22 KB、ホーム画面は数百 KB〜）
+- 端末の機能（カオル了承）：preset lean に加え、ウォレット・地図・写真・ヘルス・位置を切った。残すのはキーボード・ファイル・試験（xctest）・Web Inspector。`x86sim.AppImage aot --device device-a64-<名前> features set <名前> on|off`（次の起動から）。"wallet" という文字が PC の道具のお金の守りに反応して ALLOW が要った
+- .wslconfig：processors=14（18 本のうち。固まったのは CPU のせいではなかった）
+- 道具：**pc-88**（14 日たった devkit\downloads は OneDrive の `PC-移したデータ/claude-hands/downloads-auto/<年-月>/` へ copy → check → 消す。だめなら取り置き。box-closed.ps1 に rclone・Modal・Kaggle の鍵）と **mcp-68**（台本のなぞり幅・覚えた関数の一覧・wdaSettings）を devkit\downloads に落とした。入れ替え（pc-setup.bat・.mcpb 2 つ）はカオル
+
 ## 2026-12-05 昼：xtool＋シミュレーター（x86sim）を PC の WSL に入れて、iPhone の画面が出た
 
 - カオル「PC でやった方が効率がいい」→ PC の WSL に入れることに決めた（Modal・GCE・AWS・Codespaces などは比べたうえで見送り）

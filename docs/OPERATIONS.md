@@ -242,15 +242,15 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 
 ### 3-5c. iPhone のシミュレーター（x86sim）と xtool（PC の WSL・2026-12-05 入れた）
 
-- 置き場：WSL の Ubuntu-24.04（利用者 iwata・パスワードなし。root の作業は `wsl -u root`）。設定は `%USERPROFILE%\.wslconfig`（メモリ 10 GB・CPU 8 本・スワップ 4 GB・容量の上限 80 GB）。sparseVhd は WSL 2.6.3 では無効なので入れない
-- x86sim 本体：`~/x86sim/x86sim.AppImage`（v0.11.0）。使い方は `~/x86sim/x86sim.AppImage x86sim <コマンド>`（`check`・`device list`・`start main`・`stop main`・`install X.app`・`launch <bundle>`・`tap x y`・`screenshot out.png`・`wait home`）。全部の一覧は PC の `devkit\sim\x86sim-help.txt`。端末は `iphone16e`（カオルの実機に合わせた iPhone 16e・iOS 27.2 24B8117。実機は 27.2.1 だが、Apple のシミュレーター用は 27.2 までしか無い）。**画面撮りなど端末を選ぶコマンドは `X86SIM_DEVICE=device-a64-<名前>` を付ける**（名前だけだと「fb2png: ring: No such file」になる）。`start` は負荷が高いと断られるので `start main --wait 600`。初回の起動はホーム画面まで約 4 分（起動の見張りが 1 回やり直す）
+- 置き場：WSL の Ubuntu-24.04（利用者 iwata・パスワードなし。root の作業は `wsl -u root`）。設定は `%USERPROFILE%\.wslconfig`（メモリ 10 GB・CPU 14 本・スワップ 4 GB・容量の上限 80 GB）。sparseVhd は WSL 2.6.3 では無効なので入れない
+- x86sim 本体：`~/x86sim/x86sim.AppImage`（v0.11.0）。使い方は `~/x86sim/x86sim.AppImage x86sim <コマンド>`（`check`・`device list`・`start main`・`stop main`・`install X.app`・`launch <bundle>`・`tap x y`・`screenshot out.png`・`wait home`）。全部の一覧は PC の `devkit\sim\x86sim-help.txt`。端末は `iphone16e`（カオルの実機に合わせた iPhone 16e・iOS 27.2 24B8117。実機は 27.2.1 だが、Apple のシミュレーター用は 27.2 までしか無い）。**画面撮りなど端末を選ぶコマンドは `X86SIM_DEVICE=device-a64-<名前>` を付ける**（名前だけだと「fb2png: ring: No such file」になる）。`start` は負荷が高いと断られるので `start iphone16e --wait 600`。起動はホーム画面まで約 2 分。ホーム画面に着いたかは `wait home` ではなく画面撮りの大きさで見る（りんごマーク約 22 KB）。**りんごマークで 5 分以上止まり、中の部品が CPU を使い続けて記録が増えないときは、起動の控え（`~/.cache/x86sim/jc-<build>`）が壊れている**：止めて控えを消してから起動（作り直される）。機能は lean＋ウォレット・地図・写真・ヘルス・位置を切ってある（`x86sim.AppImage aot --device device-a64-<名前> features list|set`）
 - 画面をブラウザで見る・触る：`x86sim.AppImage serve --bg` → PC の Chrome で 127.0.0.1:7380（URL のトークンは記録に書かない）
 - アプリを作る：xtool・Swift 6.4.2・iOS 27.2 SDK（Xcode 27.2 の .xip から）入り。`x86sim dev new NAME`・`dev build`・`dev run --phone iphone16e`。作ったもの（画面・録画・アプリ）は OneDrive の `PC-移したデータ/claude-hands/sim/` へ（3-5d）。PC の Ubuntu には残さない
 - **PC の道具から Ubuntu を呼ぶとき**：`& wsl.exe ...` を直接待たない（返らないと PC の道具の PowerShell が詰まって全部止まる）。`Start-Process wsl.exe -ArgumentList ... -WindowStyle Hidden -PassThru` ＋ `WaitForExit(ミリ秒)`、出力は台本の中で `exec > /mnt/c/Users/iwata/devkit/sim/xxx.txt 2>&1` にして読む。台本は `devkit\sim\*.sh`（LF で書く）。長い作業は待たずに起動して、ログを読みに行く（`--bg` は wsl.exe が終わると Ubuntu ごと止まることがあるので使わない）
 - 固まったら：カオルに Win+R →`wsl --shutdown` を頼む（中身は消えない）
 - `x86sim account login` は v0.11.0 では不具合で通らない。Xcode は Chrome で developer.apple.com の download/applications から .xip を取り、`x86sim dev setup toolchain --xip <path>`（署名は `account verify-xip` で確かめる）
 - xtool を作るのに要ったもの：liblzma-dev、libimobiledevice 1.4.0 一式（Ubuntu の 1.3.0 は古い。/usr/local に公式の tar から）
-- 容量：Ubuntu の中で 52 GB（iOS 本体・Swift・SDK・xtool）。消した分は Windows に戻らないので、片付けたあとは fstrim → `wsl --shutdown` → diskpart の `compact vdisk`（管理者）で詰める
+- 容量：Ubuntu の中で 42 GB（iOS 本体 20 GB・起動の控え 5 GB・iOS の部品 5 GB・Swift 3.5 GB など。iOS の元イメージの .dmg は起動に要らないので消した）。消した分は Windows に戻らないので、片付けたあとは `wsl -u root fstrim -v /` → `wsl --shutdown` → diskpart（`select vdisk file=…ext4.vhdx`・`attach vdisk readonly`・`compact vdisk`・`detach vdisk`。管理者・カオルの確認）で詰める
 
 ### 3-5d. OneDrive に直接置く・動かす（rclone・2026-12-05 入れた）
 
