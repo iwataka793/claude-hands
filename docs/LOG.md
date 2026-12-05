@@ -2,6 +2,13 @@
 
 新しいものが上。
 
+## 2026-12-05 朝：xtool＋シミュレーター（x86sim）の置き場を調べた（いったん止め）
+
+- PC：C の空き 343 GB・メモリ 16 GB・Core Ultra 5 125H・GPU は内蔵の Intel Arc・Windows 11 Home・WSL 2.6.3 は入っていて使える（Linux はまだ無い）。x86sim の条件（Ubuntu 24.04・空き 45 GB・メモリ 8 GB 以上。GPU が無ければソフトで描画）は満たす。iOS 本体 8 GB＋Xcode 3 GB などで約 60 GB
+- カオル「容量がでかすぎる。クラウドに移せない？」→ Modal で試した（tools/sim/x86sim_check.py・GPU なし・数円）：x86sim v0.11.0 の本体（267 MB）は取れて起動・設定も読めたが、Modal の中は gVisor で、overlayfs をつなげない（名前空間の中でも root でも失敗）。x86sim は中で Darling を使い overlayfs が要るので、Modal では動かないと判断。iOS 本体は取らずに止めた。Modal の Volume「x86sim」に本体だけ残っている（1 TiB まで無料）
+- Google Cloud の仮想マシン（米国・スポット・e2-standard-4・60 GB）なら月 1,000 円前後の見込みと出したところで、カオルが「いったんやめ。PC の容量はまだいっぱいではないので、容量の増設を考える」。再開するときは、PC の WSL に入れるか、容量を増やしてからにする
+- 注意：PC の道具で `wsl.exe` を呼ぶと箱で動いて「アクセス拒否」になる。WSL の有無はレジストリ（HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss）と Get-AppxPackage で見る
+
 ## 2026-12-05 朝：CoatPulse（Swift 版）を iPhone に入れて確かめた
 
 - ほかの repo（非公開 coatpulse）のアプリを LiveContainer に入れる手順ができた → OPERATIONS 3-5b。LiveContainer の「+」→ IPA ファイルから入れられた（人の手なし）
