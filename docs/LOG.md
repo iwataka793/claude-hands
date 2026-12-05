@@ -11,6 +11,7 @@
 - **C の空き 273 GB → 289 GB**（Ubuntu を詰める compact vdisk はまだ。管理者の確認が要るのでカオルが PC の前にいるとき）
 - 取れる iOS のシミュレーター用は 27.2（24B8117）まで。**27.2.1 は無い**（次は 27.3 ベータ）。カオルの実機（iPhone 16e・27.2.1）に合わせ、端末 `iphone16e`（iPhone 16e・27.2）を作った
 - **起動がりんごマークで止まった件**：16e も、昼に起動できた 17 Pro も、りんごマークのまま 20 分以上。中の部品（appstored・assetsd・homed など 15 個前後）が CPU を使い続けるのに、端末の記録は増えない（空回り）。CPU を 8 → 14 本・機能を軽く（下）しても同じ。**起動を速くする控え（~/.cache/x86sim/jc-24B8117・4.5 GB）をよけたら 2 分でホーム画面** → 控えが壊れていた（昼の起動を何度も途中で止め直した・見張りの再起動が重なったときに書きかけが残ったと見ている）。控えは消し、起動のたびに作り直される。また壊れたら同じく消す
+- **前もっての変換（AOT）**：`x86sim aot update` が「nothing to pre-translate yet」になるのは、`aot` が既定で `~/.cache/x86sim/jitcache` を見ていて、起動が控えを書く `jc-24B8117` を見ていなかったため（学習 0）。`aot --jc ~/.cache/x86sim/jc-24B8117 --device device-a64-iphone16e update` で 93 の記録から 1.7 GB の像ができた。**ところが像ができたあとの起動は、りんごマークのあと真っ黒で止まった**（入力の口 simhid.sock もできない）。AOT を切って（`~/.local/share/x86sim/x86sim.env` に `X86SIM_A64_AOT=0`・`X86SIM_AOT_AUTOUPDATE=0`・`X86SIM_NO_AUTO_AOT=1`）控えを空にし、3 回続けて起動：**1 回目 244 秒（控えを作る）・2 回目 35 秒・3 回目 35 秒**。この版（0.11.0）は AOT を使わない。起動の途中で止める（stop）と控えが壊れることがあるので、起動中は止めない
 - `x86sim wait home` はホーム画面が出ても返らないことがあった → 画面撮り（`X86SIM_DEVICE=device-a64-<名前> x86sim screenshot`）の大きさで見る（りんごマークは約 22 KB、ホーム画面は数百 KB〜）
 - 端末の機能（カオル了承）：preset lean に加え、ウォレット・地図・写真・ヘルス・位置を切った。残すのはキーボード・ファイル・試験（xctest）・Web Inspector。`x86sim.AppImage aot --device device-a64-<名前> features set <名前> on|off`（次の起動から）。"wallet" という文字が PC の道具のお金の守りに反応して ALLOW が要った
 - .wslconfig：processors=14（18 本のうち。固まったのは CPU のせいではなかった）
