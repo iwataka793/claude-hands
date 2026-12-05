@@ -2,6 +2,21 @@
 
 新しいものが上。
 
+## 2026-12-05 昼：xtool＋シミュレーター（x86sim）を PC の WSL に入れて、iPhone の画面が出た
+
+- カオル「PC でやった方が効率がいい」→ PC の WSL に入れることに決めた（Modal・GCE・AWS・Codespaces などは比べたうえで見送り）
+- WSL の設定（%USERPROFILE%\.wslconfig）：memory=10GB・processors=8・swap=4GB・defaultVhdSize=80GB（容量の上限）・autoMemoryReclaim=dropCache。**sparseVhd（消した分を Windows に戻す）は WSL 2.6.3 では「データが壊れるおそれがあるので無効」と出て使えない**（--allow-unsafe でしか入らない。入れない）。消した分を戻すのは、作業の終わりに fstrim → wsl --shutdown → diskpart の compact vdisk（管理者・PC の許可の窓）で手でやる
+- Ubuntu-24.04 を `wsl --install -d Ubuntu-24.04 --no-launch`。利用者 iwata（パスワードなし・sudo なし。root の作業は `wsl -u root`）。/etc/wsl.conf に [user] default=iwata（反映は --terminate のあと）
+- 中で確かめたこと：カーネル 6.6.87.2・systemd・利用者の名前空間の中で overlayfs が使える（root 不要の userns モード）・/dev/fuse・/dev/dxg あり。Vulkan の GPU は見えず CPU で描く（lavapipe）
+- x86sim v0.11.0 の AppImage（sha256 OK）→ ~/x86sim。データは ~/.local/share/x86sim、キャッシュは ~/.cache/x86sim。コマンドは `x86sim.AppImage x86sim <cmd>`（check・runtime list/fetch・device create・start/stop・install・launch・tap・screenshot など。全部は devkit\sim\x86sim-help.txt）。`serve --bg` で 127.0.0.1:7380 に操作画面（Windows の Chrome から見られる。トークン付きの URL は記録しない）
+- iOS 27.2（24B8117・8.3 GB）は `runtime fetch` で 2 分 10 秒で取れ、広げて約 14 分。ピークで Ubuntu の中 40 GB、広げ終わって 33 GB
+- **x86sim の `account login` は不具合で必ず失敗する**（作業用フォルダ x86sim-account-<pid>-<秒> を同じ秒に 2 回 mkdir して EEXIST。ダミーの名前でも再現・strace で確認。パスワードの問題ではない）。代わりに、カオルの Chrome で developer.apple.com にサインイン → 開発者の規約（無料）に同意（カオルが押した）→ download/applications の「Xcode 27.2」の .xip（約 2 GB）。download/all は規約の同意後もお問い合わせのページに飛ばされる。`account verify-xip` で Apple の署名・中身 OK
+- xtool の作成で 2 回失敗：(1) lzma.h が無い → liblzma-dev (2) Ubuntu 24.04 の libimobiledevice 1.3.0 が古い（idevice_events_subscribe が無い）→ libplist 2.8.1・libimobiledevice-glue 1.3.3・libusbmuxd 2.1.1・libtatsu 1.1.1・libimobiledevice 1.4.0 を公式の tar から /usr/local に作って入れ、apt の -dev を外した
+- **PC が固まった件**：`wsl.exe` の呼び出しが返らなくなり、PC の道具の PowerShell（開きっぱなし）が詰まって、画面撮りも含めて全部止まった。カオルに Win+R で `wsl --shutdown` を頼んで戻った。それからは Ubuntu の呼び出しを Start-Process ＋ 時間切れ（WaitForExit）にして、出力は devkit\sim の txt に書かせて読む。また、wsl.exe の呼び出しが終わると Ubuntu ごと止まることがあり、`--bg` で裏に回した作業も一緒に止まった → 長い作業は隠した wsl.exe を開いたままにして前で動かす
+- **12:02 ホーム画面が出た**（iPhone 17 Pro・iOS 27.2。初回はアイコンの絵が作りかけで灰色）。画像は PC の devkit\sim\first-home.png。`x86sim check` は「ready」（警告：メモリ 10 GB・GPU なしで CPU 描画）。初回は前もっての変換（AOT）が無いので遅く、起動の見張りが 181 秒で 1 回やり直した。ホーム画面のあとで `aot update` をかけたが「nothing to pre-translate yet」（学習の記録が 0 件。JIT の控え jc-24B8117 は保存された）。前もっての変換の正しいかけ方（ハブの Pre-translate のページか、何回か起動して学習をためるか）は次に調べる。終わりの容量は Ubuntu の中 55 GB・C の空き 290 GB 前後。詰める操作（compact vdisk）は管理者が要るので、カオルがいるときにやる
+- 開発の道具：`dev setup toolchain --xip` で Swift 6.4.2・xtool・iOS／Simulator 27.2 SDK・pymobiledevice3・CocoaPods・Apple のシミュレーター部品（CoreSimulator 1174.21）がそろった。Ubuntu の中は 52 GB
+- カオルの Apple ID でのサインイン（xtool の実機への署名用）はしていない。実機に入れるときは SideStore の証明書とぶつからないかを先に確かめる
+
 ## 2026-12-05 朝：xtool＋シミュレーター（x86sim）の置き場を調べた（いったん止め）
 
 - PC：C の空き 343 GB・メモリ 16 GB・Core Ultra 5 125H・GPU は内蔵の Intel Arc・Windows 11 Home・WSL 2.6.3 は入っていて使える（Linux はまだ無い）。x86sim の条件（Ubuntu 24.04・空き 45 GB・メモリ 8 GB 以上。GPU が無ければソフトで描画）は満たす。iOS 本体 8 GB＋Xcode 3 GB などで約 60 GB
