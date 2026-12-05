@@ -335,9 +335,10 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 - **1 回の回し方（録画 → 正解 → 材料 → 学習 → 試験）**
   1. 録画：ゲームのタブで rec.js・rec2p.js を入れ（窓を 4 つ並べて同時に撮れる：別の窓にしないと見えないゲームは止まる。4 つのときは `REC_EVERY=2`）、オプションで「タイムせいげん なし」、選ぶ画面（青）で `RECLOOP.run(PLAN, 0)`（PLAN の 1 つ＝[1P キャラ, 2P キャラ, 面]・1 試合 3 分ほど・40 秒撮る）。tar はカオルのダウンロードに落ちる → `devkit\downloads\sf2-rec` へ移して stage
   2. 正解：作業場で `vision/ingest.sh vNN`（tar を開いて `vision/selflabel.py` で正解。目の答えは `det_<目>.json` にとっておくので 2 回目からは数秒）。新しい面は **`vision/labsheet.py` の見本 12 枚を必ず目で見る**（観客・背景の人に枠が付いていないか）
-  3. 材料：`python vision/mkds.py <作業場> <出力>` → ds.zip（rec2・rec3 は入れない）。24 MB ずつに分け、`/mnt/user-data/outputs/` から device_commit_files で `devkit\downloads\modal\<回>` に置き、PC でつなぐ（MD5 を両方で比べる） → `python -m modal volume put hands-data ds.zip /ds.zip --force`。続きから学ぶ前の目の .pt も同じ置き場へ
-  4. 学習：`tools/research/vision/modal/train_modal.py` を同じフォルダに置き、`python -m modal run train_modal.py --epochs 40 --base actor4.pt --out actor5`（Start-Process で裏で動かし train.log を見る）。順番待ちなし・材料 7300 枚で 40 回 15 分ほど。終わると actor5.onnx・actor5.pt・actor5.csv ができる。**Modal は終われば自分で止まる**
-  5. 試験：`vision/evaltest.py <目.onnx>…`（rec2・rec3 の手で付けた正解で「見つけた割合」「余計な枠」）と、学習に入れていない録画で比べる
+  3. 材料：`python vision/mkds.py <作業場> <出力>` → ds.zip（rec2・rec3 は入れない。「誰か」まで答える目は `--id`）。24 MB ずつに分け、`/mnt/user-data/outputs/` から device_commit_files で `devkit\downloads\<回>` に置き、PC でつなぐ（MD5 を両方で比べる） → `python -m modal volume put hands-data ds.zip /<回>/ds.zip --force`。続きから学ぶ前の目の .pt も Volume の一番上へ。材料は OneDrive の `datasets/modal/<回>/` にも控える（置き場所の決まり）
+  4. 学習（2026-12-05 から）：`tools/research/vision/modal/train_modal.py` を同じフォルダに置き、`python -m modal deploy train_modal.py` → `python train_modal.py --epochs 40 --base actor6.pt --out actor7id --ds <回>/ds.zip [--names "RYU,…"]`（呼びっぱなし。すぐ返る）。**このあと PC を切っても最後まで学ぶ**（`modal run`・`--detach` は PC が眠ると 2 分で取り消された。LOG 2026-12-05 夜 2）。進みは `python -m modal app logs hands-eye-train`、終わると Volume の `runs/<out>/` に onnx・pt・csv・done.txt ができる → `python -m modal volume get hands-data runs/<out>/<名前> <PC の場所>`（フォルダごとの get は 1 つのファイルにまとまってしまったので、ファイルごとに）。材料 12000 枚で 40 回 21 分。**Modal は終われば自分で止まる**
+  5. 試験：`vision/evaltest.py <目.onnx>…`（rec2・rec3 の手で付けた正解で「見つけた割合」「余計な枠」）と、学習に入れていない録画で比べる。名前は `vision/detrun.py <目.onnx> sf2/<録画>…` で答えを作り、`test/name_test.js <録画>… --det=det_<目>.json --gt=id [--byclass]`（自動の正解で、どの目も同じコマを数える）
+- **PC を離れるとき**：画面を消さない。この PC は画面が消えると待機（モダンスタンバイ）に入り、スリープ止め（SetThreadExecutionState）が入っていてもつながりが切れた（2026-12-05）。Modal に置いた学習は止まらないが、受け取り・試しは PC が要る
 - PC の Python 3.14 では `PYTHONUTF8=1` を付ける（日本語の出力で止まらないように）
 
 ### 7-1. 目の学び直し（Kaggle の GPU。2026-12-01〜）

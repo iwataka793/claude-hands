@@ -8,6 +8,7 @@
 // 2026-12-05：「誰か」まで答える目（actor7id）を同じ物差しで測る形を足した（目と体は変えない）
 //   --byclass：名前を目の答えの種類（キャラ名）だけで付ける（色の目・名札・追いかけを使わない）。届いた答えに
 //     その人の種類が無ければ「見えない」。自分＝始めに左にいた人の名前（id.json の枠から）。--names=RYU,KEN で自分・相手の名前を決めてもよい
+//   --gt=id：正解を id.json（自動の正解：名前の表示＋色の名札。どの目の答えにも依らない）で数える。どの目でも同じコマを数える
 //   --gt=truth：正解を手で付けた truth.json（rec2・rec3＝リュウ対ケン。色が近くて色の物差しでは測れない録画）で数える
 const path = require('path'), fs = require('fs');
 const { PNG } = require('pngjs');
@@ -39,14 +40,15 @@ function runOne(dir) {
   for (const k of keys.slice(0, 40)) { const bs = big(k); if (bs.length !== 2 || iou(bs[0], bs[1]) > 0) continue; bs.sort((a, b) => a[0] - b[0]); if (bs[1][0] - (bs[0][0] + bs[0][2]) < 40) continue;
     const p = read(k); ref = { k, me: tagOf(p.data, p.width, p.height, bs[0]), op: tagOf(p.data, p.width, p.height, bs[1]) }; break; }
   if (!ref) return { dir, skip: '始めに 2 人が並ぶコマが無い' };
-  const TJ = opt.gt === 'truth' ? JSON.parse(fs.readFileSync(path.join(dir, 'truth.json'), 'utf8')).boxes : null;
-  const sep = tdist(ref.me, ref.op); if (sep < 0.25 && !TJ) return { dir, skip: '2 人の色が近い（' + Math.round(sep * 100) + '）' };
-  let nm = null; // --byclass の自分・相手の名前
-  if (opt.byclass) {
+  let TJ = opt.gt === 'truth' ? JSON.parse(fs.readFileSync(path.join(dir, 'truth.json'), 'utf8')).boxes : null;
+  const sep = tdist(ref.me, ref.op); if (sep < 0.25 && !TJ && opt.gt !== 'id') return { dir, skip: '2 人の色が近い（' + Math.round(sep * 100) + '）' };
+  let nm = null; // --byclass・--gt=id の自分・相手の名前
+  if (opt.byclass || opt.gt === 'id') {
     if (opt.names) nm = opt.names.split(',');
     else { const ij = path.join(dir, 'id.json'); if (!fs.existsSync(ij)) return { dir, skip: '名前（id.json）が無い' };
       const J = JSON.parse(fs.readFileSync(ij, 'utf8')), fk = Object.keys(J.frames).map(Number).sort((a, b) => Math.abs(a - ref.k) - Math.abs(b - ref.k))[0], bs0 = J.frames[fk], rb = big(ref.k).sort((a, b) => a[0] - b[0])[0];
-      const m = bs0.slice().sort((a, b) => iou(b, rb) - iou(a, rb))[0][4]; nm = [m, J.names[0] === m ? J.names[1] : J.names[0]]; }
+      const m = bs0.slice().sort((a, b) => iou(b, rb) - iou(a, rb))[0][4]; nm = [m, J.names[0] === m ? J.names[1] : J.names[0]];
+      if (opt.gt === 'id') { TJ = {}; for (const [k, v] of Object.entries(J.frames)) { const a = v.find(b => b[4] === nm[0]), c = v.find(b => b[4] === nm[1]); if (a && c) TJ[k] = { me: a.slice(0, 4), opponent: c.slice(0, 4) }; } } }
   }
   // 2. 目を動かす（色の目は毎コマ・新しい目の答えは 3 コマに 1 回・LAG コマ遅れ）
   const eyeCfg = Object.assign({}, (globalThis.SF2_RYU && globalThis.SF2_RYU.eye) || {}, opt.eyeopt ? JSON.parse(opt.eyeopt) : {});
