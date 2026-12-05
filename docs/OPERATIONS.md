@@ -58,7 +58,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 | `devkit\pc-agent\` | PC の道具の常駐役（pc-agent.exe）・スイッチ（mode.txt）・合言葉（token.txt）・記録（audit.log・agent.log） | 消さない |
 | `%ProgramData%\pc-agent\allow.txt` | 10 分の許可（管理者しか書けない場所） | 触らない |
 | `devkit\hands\` | 作業のまとまり：timeline\（TIMELINE）・task.json（今の作業）・done\（DONE の報告）・git-folders.txt（Git で記録するフォルダ）・claude-hands-live.exe（LIVE の窓。スタートアップの「claude-hands LIVE」から起動）・claude-hands-switch.exe（スイッチと「許可しますか？」の窓。デスクトップの「Claude 操作スイッチ」）・asks.jsonl（許可・断るの記録）・tests\（試しの台本） | 消さない |
-| `devkit\downloads\` | Claude が落としたもの（2026-11-28 から。カオルのダウンロードには置かない）。14 日たったら容量の点検が取り置きへ | Claude が片付ける |
+| `devkit\downloads\` | Claude が落としたもの（2026-11-28 から。カオルのダウンロードには置かない）。作業の終わりに分ける：取り直せるもの → 消す／結果・材料 → OneDrive の `PC-移したデータ/claude-hands/datasets/`／次も使うもの → 残す。分け忘れが 14 日たったら容量の点検が取り置きへ（2026-12-05 変えた） | Claude が片付ける |
 | `devkit\backup\` | バックアップの台本と結果（2026-11-27）：setup-restore.ps1（システムの保護の設定。管理者で 1 回）・onedrive-policy.ps1（OneDrive のフォルダの移動を止めるポリシー。管理者で 1 回）・copy-onedrive.ps1（OneDrive\PC-Backup へ写す。毎時）・restore-test.ps1（戻す練習。管理者で読むだけ）と、それぞれの結果の .txt / .log | 消さない |
 | `%ProgramData%\claude-hands\` | 守りの場所（pc-15 から。pc-setup.bat が UAC で作る）：holding（取り置き。Claude は入れるだけ）・status（毎日の点検の結果）・bin（点検の台本） | 触らない（取り置きから戻すのはカオル） |
 | 予定のタスク `\claude-hands\` | RestorePoint（SYSTEM・毎日 12:00 に復元ポイント・30 日たった取り置きを消す・status\daily.txt に結果。pc-15 から台本は bin\hands-daily.ps1）・CopyToOneDrive（カオル・毎時とサインイン時に OneDrive へ写す） | 消さない |
@@ -70,7 +70,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 | `devkit\iphone-backup\` | iPhone の PC バックアップ（暗号化なし・約 4 GB・個人の情報。2026-12-04 にカオルが「置いたまま」に決めた）。中を読むため（MCP.md の「PC のバックアップ」）。横の iphone-backup.out.log・.pid は最後に取った回の記録 | 消さない（repo・クラウド・チャットに中身を出さない） |
 | `devkit\downloads\probe\` | 試しの道具 probe.exe（Releases の probe-N）と、その結果の絵（probe-shot.png・probe-sheet.jpg。iPhone の画面が写る）。試すときだけできる | 試しが済んだら Claude が片付ける（2026-12-04 の分は取り置きへ送った） |
 | `devkit\setup\` | go.bat / go.ps1（道具が無いときの古いやり方）・config.ps1（ID など。公開しない）・files\・記録 | 消さない |
-| `devkit\installers\` | 入れ直し用：claude-hands-iphone.mcpb（mcp-63。前の mcp-55 は claude-hands-iphone-mcp55.mcpb として残した）・claude-hands-pc.mcpb（pc-86。前の版は -old）と pc-switch.zip（pc-86。常駐役・スイッチと許可の窓・LIVE と DONE の窓・予備の PowerShell の窓・守りの場所と箱の台本）・iloader の .msi・Apple Devices のインストーラー・WebDriverAgentRunner-ss.ipa（wda-6。テスト本体が PlugIns の外の形。古い形は SideStore の更新が通らないので使わない）・Microsoft.Services.Store.winmd | 新しい版が来たら古い版は消してよい（取り置きへ） |
+| `devkit\installers\` | **2026-12-05 から空（README.txt だけ）**。入れ直し用（.mcpb・pc-switch.zip・iloader の .msi・Apple Devices・WDA の .ipa など）は OneDrive の `PC-移したデータ/claude-hands/installers/` に移した。使うときだけ `rclone copy onedrive:PC-移したデータ/claude-hands/installers/<名前> %USERPROFILE%\devkit\installers\` で落とし、使い終わったら消す | 新しい版は OneDrive に上げ、古い版は OneDrive から消す |
 | Claude の拡張機能 | `AppData\Local\Claude-Data\…\Claude Extensions\local.mcpb.iwataka793.iphone-dev-kit`・`…pc-dev-kit`（.mcpb を入れるとできる）。2026-11-26 に名前を claude-hands に変えたが、拡張機能の中の名前（iphone-dev-kit・pc-dev-kit）はそのまま（変えると別の拡張機能として二重に入るため）。見える名前は「iPhone（claude-hands）」「PC（claude-hands）」 | 触らない（入れ直しは設定の画面から） |
 | `ドキュメント\pwtest-docker-code.zip` | Docker に残っていた pwtest（2026-02 の PC 版。CityRank の前身）のイメージ 3 つ（cloudv2:run・cloudv2:test・pwtest-core）から取り出した Python のコード。ほかに写しが無かったので残した | カオルが決める |
 | Docker Desktop | 2026-11-25 にアンインストールした。どの開発でも PC の Docker は使っていない（CityRank の観測の箱は GitHub の上で作る）。Git（`C:\Program Files\Git`）は残した（今は使っていないが軽い） | — |
@@ -243,14 +243,23 @@ LiveContainer は起動前に `LCAppInfo.plist` の `LCPatchRevision` を見て�
 ### 3-5c. iPhone のシミュレーター（x86sim）と xtool（PC の WSL・2026-12-05 入れた）
 
 - 置き場：WSL の Ubuntu-24.04（利用者 iwata・パスワードなし。root の作業は `wsl -u root`）。設定は `%USERPROFILE%\.wslconfig`（メモリ 10 GB・CPU 8 本・スワップ 4 GB・容量の上限 80 GB）。sparseVhd は WSL 2.6.3 では無効なので入れない
-- x86sim 本体：`~/x86sim/x86sim.AppImage`（v0.11.0）。使い方は `~/x86sim/x86sim.AppImage x86sim <コマンド>`（`check`・`device list`・`start main`・`stop main`・`install X.app`・`launch <bundle>`・`tap x y`・`screenshot out.png`・`wait home`）。全部の一覧は PC の `devkit\sim\x86sim-help.txt`。端末は `main`（iPhone 17 Pro・iOS 27.2 24B8117）。**画面撮りなど端末を選ぶコマンドは `X86SIM_DEVICE=device-a64-main` を付ける**（`main` だと「fb2png: ring: No such file」になる）。`start` は負荷が高いと断られるので `start main --wait 600`。初回の起動はホーム画面まで約 4 分（起動の見張りが 1 回やり直す）
+- x86sim 本体：`~/x86sim/x86sim.AppImage`（v0.11.0）。使い方は `~/x86sim/x86sim.AppImage x86sim <コマンド>`（`check`・`device list`・`start main`・`stop main`・`install X.app`・`launch <bundle>`・`tap x y`・`screenshot out.png`・`wait home`）。全部の一覧は PC の `devkit\sim\x86sim-help.txt`。端末は `iphone16e`（カオルの実機に合わせた iPhone 16e・iOS 27.2 24B8117。実機は 27.2.1 だが、Apple のシミュレーター用は 27.2 までしか無い）。**画面撮りなど端末を選ぶコマンドは `X86SIM_DEVICE=device-a64-<名前>` を付ける**（名前だけだと「fb2png: ring: No such file」になる）。`start` は負荷が高いと断られるので `start main --wait 600`。初回の起動はホーム画面まで約 4 分（起動の見張りが 1 回やり直す）
 - 画面をブラウザで見る・触る：`x86sim.AppImage serve --bg` → PC の Chrome で 127.0.0.1:7380（URL のトークンは記録に書かない）
-- アプリを作る：xtool・Swift 6.4.2・iOS 27.2 SDK（Xcode 27.2 の .xip から）入り。`x86sim dev new NAME`・`dev build`・`dev run --phone main`
+- アプリを作る：xtool・Swift 6.4.2・iOS 27.2 SDK（Xcode 27.2 の .xip から）入り。`x86sim dev new NAME`・`dev build`・`dev run --phone iphone16e`。作ったもの（画面・録画・アプリ）は OneDrive の `PC-移したデータ/claude-hands/sim/` へ（3-5d）。PC の Ubuntu には残さない
 - **PC の道具から Ubuntu を呼ぶとき**：`& wsl.exe ...` を直接待たない（返らないと PC の道具の PowerShell が詰まって全部止まる）。`Start-Process wsl.exe -ArgumentList ... -WindowStyle Hidden -PassThru` ＋ `WaitForExit(ミリ秒)`、出力は台本の中で `exec > /mnt/c/Users/iwata/devkit/sim/xxx.txt 2>&1` にして読む。台本は `devkit\sim\*.sh`（LF で書く）。長い作業は待たずに起動して、ログを読みに行く（`--bg` は wsl.exe が終わると Ubuntu ごと止まることがあるので使わない）
 - 固まったら：カオルに Win+R →`wsl --shutdown` を頼む（中身は消えない）
 - `x86sim account login` は v0.11.0 では不具合で通らない。Xcode は Chrome で developer.apple.com の download/applications から .xip を取り、`x86sim dev setup toolchain --xip <path>`（署名は `account verify-xip` で確かめる）
 - xtool を作るのに要ったもの：liblzma-dev、libimobiledevice 1.4.0 一式（Ubuntu の 1.3.0 は古い。/usr/local に公式の tar から）
 - 容量：Ubuntu の中で 52 GB（iOS 本体・Swift・SDK・xtool）。消した分は Windows に戻らないので、片付けたあとは fstrim → `wsl --shutdown` → diskpart の `compact vdisk`（管理者）で詰める
+
+### 3-5d. OneDrive に直接置く・動かす（rclone・2026-12-05 入れた）
+
+- 道具：rclone v1.76.0（winget の Rclone.Rclone。本体は `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Rclone.Rclone_…\rclone-v1.76.0-windows-amd64\rclone.exe`）。設定（鍵）は `%APPDATA%\rclone\rclone.conf`（PC の中だけ。表示しない・repo と箱に入れない）。名前は `onedrive:`
+- つなぎ方：`rclone config create onedrive onedrive config_type=onedrive` → Chrome に Microsoft のサインイン → カオルがサインインして許可。**この OneDrive には隠れた領域（driveId が b! で始まるもの）が 4 つあり、rclone が最初にそれを選んで「ObjectHandle is Invalid」で失敗した**。Graph の `/me/drive` で本体の id（16 桁）を確かめ、`rclone config update onedrive drive_id=<本体の id> drive_type=personal` で直した（id は記録に書かない）
+- OneDrive のいちばん上は 2 つに分ける：`PC-Backup`（PC にあるものの控え）と `PC-移したデータ`（PC から移したもの。本体はクラウドだけ）。claude-hands の分は `PC-移したデータ/claude-hands/`（datasets・installers・sim）
+- 移す手順：`rclone copy <PC の元> onedrive:PC-移したデータ/claude-hands/<先>` → `rclone check <元> <先> --one-way` で「0 differences」を確かめる → カオルに聞いてから PC の元を消す（大きいものは取り置きに入らないので、取り置きを通さずに消す。控えは OneDrive と OneDrive のごみ箱 30 日）
+- クラウドの中だけで動かす：`rclone move onedrive:A onedrive:B`（PC には落ちない）。大きさは `rclone size`、一覧は `rclone lsd`
+- 同期のフォルダ（%USERPROFILE%\OneDrive）は通さないので、PC とクラウドの二重にはならない
 
 ### 3-6. 守ること（PC）
 

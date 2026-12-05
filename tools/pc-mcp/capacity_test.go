@@ -102,3 +102,25 @@ func TestCapacityOneDrive(t *testing.T) {
 		t.Error("regNum が違う")
 	}
 }
+
+func TestMovedDest(t *testing.T) {
+	now := time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC)
+	got := movedDest(now, "sf2-rec")
+	want := "onedrive:PC-移したデータ/claude-hands/downloads-auto/2026-12/sf2-rec"
+	if got != want {
+		t.Fatalf("movedDest = %q, want %q", got, want)
+	}
+}
+
+func TestRcloneHasOneDrive(t *testing.T) {
+	d := t.TempDir()
+	t.Setenv("APPDATA", d)
+	if rcloneHasOneDrive() {
+		t.Fatal("no config should be false")
+	}
+	_ = os.MkdirAll(filepath.Join(d, "rclone"), 0o755)
+	_ = os.WriteFile(filepath.Join(d, "rclone", "rclone.conf"), []byte("[other]\ntype = s3\n\n[onedrive]\ntype = onedrive\n"), 0o600)
+	if !rcloneHasOneDrive() {
+		t.Fatal("[onedrive] should be found")
+	}
+}
