@@ -7,6 +7,8 @@ from PIL import Image
 W, OUT = sys.argv[1], sys.argv[2]
 # --id：枠ごとに「誰か（キャラ名）」の種類を付ける（sf2/<rec>/id.json を使う・作り物の場面は入れない）。種類の順は NAMES
 ID = '--id' in sys.argv
+# --lab=s2.json（2026-12-05 夜）：--id の正解を、SAM 2 と目を合わせた正解（sam2/sam2label.py）にする。SAM 2 の枠を使ったコマ（目が見落としたコマ）は 2 回入れる
+LAB = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--lab=')), 'id.json')
 NAMES = ['RYU', 'E.HONDA', 'BLANKA', 'GUILE', 'KEN', 'CHUN LI', 'ZANGIEF', 'DHALSIM']
 TEST = {'rec2', 'rec3'}
 # インドの面（試験の rec2・rec3 と同じ面）で撮れてしまった記録など、学習に入れないもの：作業場の exclude.txt（1 行 1 つ・# のあとは説明）
@@ -29,7 +31,7 @@ for rec in sorted(os.listdir(f'{W}/sf2')):
     if rec in TEST: continue
     sj = f'{W}/sf2/{rec}/self.json'
     if ID:
-        ij = f'{W}/sf2/{rec}/id.json'
+        ij = f'{W}/sf2/{rec}/{LAB}'
         if not os.path.exists(ij): continue
         J = json.load(open(ij)); n = 0
         for k, v in J.get('frames', {}).items():
@@ -37,6 +39,7 @@ for rec in sorted(os.listdir(f'{W}/sf2')):
             if not os.path.exists(p): continue
             s = 'val' if random.random() < 0.1 else 'train'
             put(p, [b[:4] for b in v], s, f'sf2-{rec}_{k}', [NAMES.index(b[4]) for b in v]); n += 1
+            if s == 'train' and any(len(b) > 5 and b[5] == 'sam' for b in v): put(p, [b[:4] for b in v], s, f'sf2-{rec}_{k}_b', [NAMES.index(b[4]) for b in v])
         cnt[rec] = n; continue
     if os.path.exists(sj):
         J = json.load(open(sj)); lab = J['labels']; hard = set(J.get('hard', []))

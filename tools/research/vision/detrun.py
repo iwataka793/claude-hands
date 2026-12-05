@@ -1,14 +1,14 @@
 # 目（ONNX）を録画にかけて答えを det_<目>.json にとっておく（2026-12-05）。selflabel.py の答え作りと同じ決まり：
-#  3 コマに 1 回・体力の帯が見えるコマだけ・416 に縮めて灰色で埋める・確信 0.05 以上・重なり 0.5 で 1 つに・高さ 40 以上
+#  3 コマに 1 回・体力の帯が見えるコマだけ・目の入力の大きさ（416・256 など）に縮めて灰色で埋める・確信 0.05 以上・重なり 0.5 で 1 つに・高さ 40 以上
 #  種類が 2 つ以上の目（「誰か」まで答える actor7id など）は、枠ごとに [x, y, w, h, 確信, 種類の番号] にする（種類をまたいで 1 つにまとめる）
 #  使い方（作業場で）：python detrun.py <目.onnx> sf2/rec2 sf2/recv12 …   （もう答えがある録画は飛ばす。--force で作り直す）
 import json, os, sys, time, numpy as np, onnxruntime as ort
 from PIL import Image
 args = [a for a in sys.argv[1:] if not a.startswith('--')]; force = '--force' in sys.argv
 so = ort.SessionOptions(); so.intra_op_num_threads = os.cpu_count() or 2
-S = ort.InferenceSession(args[0], so); NAME = os.path.basename(args[0])
+S = ort.InferenceSession(args[0], so); NAME = os.path.basename(args[0]); Z = S.get_inputs()[0].shape[2]  # 入力の大きさ（416・256 など）
 def prep(im):
-    w, h = im.size; s = min(416/w, 416/h); nw, nh = round(w*s), round(h*s); c = Image.new('RGB', (416, 416), (114, 114, 114)); px = (416-nw)//2; py = (416-nh)//2
+    w, h = im.size; s = min(Z/w, Z/h); nw, nh = round(w*s), round(h*s); c = Image.new('RGB', (Z, Z), (114, 114, 114)); px = (Z-nw)//2; py = (Z-nh)//2
     c.paste(im.resize((nw, nh), Image.BILINEAR), (px, py)); return np.asarray(c, dtype=np.float32).transpose(2, 0, 1)[None]/255., s, px, py
 def iou(a, b):
     ix = max(0, min(a[0]+a[2], b[0]+b[2]) - max(a[0], b[0])); iy = max(0, min(a[1]+a[3], b[1]+b[3]) - max(a[1], b[1])); i = ix*iy
