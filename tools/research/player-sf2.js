@@ -115,8 +115,11 @@
       if (sh.length !== 2 && SF.known) for (const c of SF.known) { const old = SF.board.shadow; SF.board.shadow = c; const t = shadows(); if (t.length === 2) { sh = t; break; } SF.board.shadow = old; }
       if (sh.length === 1 && sh[0].w > 100) { const q = sh[0], a1 = { x: q.x - q.w / 4 | 0, w: q.w / 2 }, a2 = { x: q.x + q.w / 4 | 0, w: q.w / 2 }; sh = [a1, a2]; }
       if (fight && SF.needSig && l1 >= 170 && l2 >= 170) { if (learnSig() >= 2) SF.needSig = false; }
-      const se = fight ? sigEye() : null;
-      if (se) {
+      // 外の目（SF.extEye があるとき。名前の付いた枠で 2 人の位置を返す：sf2live.js）。無いときは今までどおり
+      const ex = fight && SF.extEye ? SF.extEye() : null;
+      const se = fight && !ex ? sigEye() : null;
+      if (ex) { if (ex.me !== null && ex.op) { SF.me = ex.me; SF.op = ex.op; } }
+      else if (se) {
         // リュウ：影があれば相手から遠い方、無ければ白い道着
         let me = null;
         if (sh.length >= 2) { sh.sort((a, b) => Math.abs(b.x - se.x) - Math.abs(a.x - se.x)); me = sh[0].x; }
