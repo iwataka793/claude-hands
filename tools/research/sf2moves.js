@@ -26,6 +26,15 @@
   const M = { MV, table: [], log: [] };
   const L = () => root.SF2LIVE_L, SF = () => root.SF;
   const meBox = r => { const bs = r[3].filter(b => b[5] === 0); return bs.sort((a, c) => c[4] - a[4])[0] || null; };
+  // 試合の外が 4 秒続いたら（2P 対戦が終わって選ぶ画面）：1P・2P とも今のキャラで決めて、面もそのままで始める
+  async function waitFight() {
+    const s = SF(), P = root.REC2P; let t0 = performance.now();
+    while (!s.fight) {
+      await sleep(300);
+      if (performance.now() - t0 > 4000 && P) { M.log.push('選び直し'); P.side(1); await sleep(300); await P.press('lp', 150); await sleep(700); P.side(2); await sleep(300); await P.press('lp', 150); await sleep(2500); P.side(1); await sleep(300); await P.press('start', 150); await sleep(6000); t0 = performance.now(); }
+    }
+    await sleep(1500);
+  }
   async function settle(target) { // 相手との間を target に合わせる（歩く）
     for (let n = 0; n < 40; n++) {
       const s = SF(), l = L(); if (!s.fight || s.me === null || !l.op) { await sleep(200); continue; }
@@ -40,7 +49,7 @@
   }
   async function one(mv) {
     const [name, dist, seq] = mv, s = SF(), l = L();
-    while (!s.fight) await sleep(300);
+    await waitFight();
     const d0 = await settle(dist); await sleep(500);
     const right = l.op.x > l.me, F = right ? 'R' : 'L', B = right ? 'L' : 'R', dir = right ? 1 : -1;
     const idleR = l.raw.filter(r => r[0] > s.f - 20).map(meBox).filter(Boolean);
