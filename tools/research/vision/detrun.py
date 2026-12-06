@@ -17,11 +17,24 @@ def prep(im):
 def iou(a, b):
     ix = max(0, min(a[0]+a[2], b[0]+b[2]) - max(a[0], b[0])); iy = max(0, min(a[1]+a[3], b[1]+b[3]) - max(a[1], b[1])); i = ix*iy
     return i / (a[2]*a[3] + b[2]*b[3] - i + 1e-9)
+def inside(a, b):  # 小さいほうの枠のうち、もう一方に入っている割合
+    ix = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])); iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+    return ix * iy / max(1e-9, min(a[2] * a[3], b[2] * b[3]))
 def nms(c):
     c = sorted(c, key=lambda x: -x[4]); k = []
     for b in c:
         if all(iou(b, q) < 0.5 for q in k): k.append(b)
-    return k
+    # 同じ名前の枠の入れ子は 1 つにする（2026-12-06：micro16 がザンギエフの回る技で「体全体」と「足だけ」の 2 つを出した。
+    #  正解の枠は足だけになっていないと確かめた（高さがふだんの 6 割未満の正解 16 枚は全部、倒れ・しゃがみ・跳びの正しい枠）。
+    #  小さいほうの 7 割以上がもう一方に入っていたら、大きい枠を残す（確かさは高いほう）。名前の無い目（種類が 1 つ）は今までどおり
+    out = []
+    for b in k:
+        if len(b) > 5:
+            j = next((i for i, q in enumerate(out) if len(q) > 5 and q[5] == b[5] and inside(q, b) > 0.7), None)
+            if j is not None:
+                q = out[j]; big = q if q[2] * q[3] >= b[2] * b[3] else b; out[j] = big[:4] + [max(q[4], b[4])] + big[5:]; continue
+        out.append(b)
+    return out
 def bars(a):
     row = a[74]; L = row[70:230]; R = row[290:440]
     ok = lambda r: (((r[:, 0] > 230) & (r[:, 1] > 200) & (r[:, 2] < 60)) | ((r[:, 0] > 230) & (r[:, 1] < 100) & (r[:, 2] < 40))).mean()
