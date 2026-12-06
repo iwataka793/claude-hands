@@ -19,7 +19,7 @@
     ['投げ 前＋中K', 40, [[0, ['F'], 8], [2, ['F', 'MK'], 4]]], ['投げ 前＋強K', 40, [[0, ['F'], 8], [2, ['F', 'HK'], 4]]],
     ['波動拳 弱', 200, [[0, ['D'], 4], [3, ['D', 'F'], 4], [3, ['F'], 4], [1, ['LP'], 4]]], ['波動拳 中', 200, [[0, ['D'], 4], [3, ['D', 'F'], 4], [3, ['F'], 4], [1, ['MP'], 4]]], ['波動拳 強', 200, [[0, ['D'], 4], [3, ['D', 'F'], 4], [3, ['F'], 4], [1, ['HP'], 4]]],
     ['昇龍拳 弱', 50, [[0, ['F'], 4], [4, ['D'], 4], [4, ['D', 'F'], 6], [3, ['LP'], 3]]], ['昇龍拳 中', 50, [[0, ['F'], 4], [4, ['D'], 4], [4, ['D', 'F'], 6], [3, ['MP'], 3]]], ['昇龍拳 強', 50, [[0, ['F'], 4], [4, ['D'], 4], [4, ['D', 'F'], 6], [3, ['HP'], 3]]],
-    ['竜巻旋風脚 弱', 110, [[0, ['D'], 4], [4, ['D', 'B'], 6], [4, ['B'], 4], [2, ['LK'], 3]]], ['竜巻旋風脚 中', 110, [[0, ['D'], 4], [4, ['D', 'B'], 6], [4, ['B'], 4], [2, ['MK'], 3]]], ['竜巻旋風脚 強', 110, [[0, ['D'], 4], [4, ['D', 'B'], 6], [4, ['B'], 4], [2, ['HK'], 3]]],
+    ['竜巻旋風脚 弱', 110, [[0, ['D'], 5], [4, ['D', 'B'], 5], [4, ['B'], 6], [3, ['LK'], 4]]], ['竜巻旋風脚 中', 110, [[0, ['D'], 5], [4, ['D', 'B'], 5], [4, ['B'], 6], [3, ['MK'], 4]]], ['竜巻旋風脚 強', 110, [[0, ['D'], 5], [4, ['D', 'B'], 5], [4, ['B'], 6], [3, ['HK'], 4]]],
   ];
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const frame = () => new Promise(r => requestAnimationFrame(r));
@@ -66,6 +66,26 @@
     for (let i = 0; i < rs.length; i++) { const ok = k => rs[k] && Math.abs(rs[k][1][2] - iw) < 10 && Math.abs(rs[k][1][3] - ih) < 10; if (rs[i][0] > 6 && ok(i) && ok(i + 1) && ok(i + 2) && ok(i + 3)) { back = rs[i][0]; break; } }
     return { name, dist: Math.round(d0 || -1), hitF, dmg: life0 >= 0 && minLife >= 0 ? life0 - minLife : null, reach, rise: Math.round(itop - top), end: back, idleW: Math.round(iw / 2) };
   }
+  // 届く間合いを測る：近い所から 20 px ずつ離して出し、当たった（相手の体力が 100 コマの間に減った）いちばん遠い間を返す。2 回続けて外れたら止める
+  async function hitAt(mv, d) {
+    const s = SF(), l = L(); await waitFight(); const d0 = await settle(d); await sleep(700);
+    const right = l.op.x > l.me, F = right ? 'R' : 'L', B = right ? 'L' : 'R';
+    const life0 = s.life[1], f0 = s.f; let hitF = null, mn = life0;
+    s.seq(mv[2].map(([dt, keys, hold]) => [dt, keys.map(k => k === 'F' ? F : (k === 'B' ? B : k)), hold]));
+    while (s.f < f0 + 100) { await frame(); if (s.life[1] >= 0 && s.life[1] < mn) { mn = s.life[1]; if (hitF === null) hitF = s.f - f0; } if (!s.fight) break; }
+    await sleep(1200);
+    return { d: Math.round(d0 || -1), hitF, dmg: life0 - mn };
+  }
+  M.range = async (names, from = 50, step = 20, to = 210) => {
+    const out = [];
+    for (const mv of MV.filter(m => names.includes(m[0]))) {
+      const tr = []; let miss = 0, far = null, dmg = 0, hitF = null;
+      for (let d = from; d <= to && miss < 2; d += step) { const r = await hitAt(mv, d); tr.push(r); if (r.hitF !== null && r.dmg > 0) { miss = 0; far = r.d; dmg = Math.max(dmg, r.dmg); if (hitF === null) hitF = r.hitF; } else miss++; }
+      const row = { name: mv[0], far, dmg, hitF, tries: tr.map(t => t.d + (t.hitF !== null ? '○' : '×')).join(' ') }; out.push(row); M.ranges.push(row);
+    }
+    return out;
+  };
+  M.ranges = [];
   M.run = async (names) => {
     const list = names ? MV.filter(m => names.includes(m[0])) : MV;
     for (const mv of list) { const r = await one(mv); M.table.push(r); M.log.push(r.name); await sleep(400); }
