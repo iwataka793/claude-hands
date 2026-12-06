@@ -34,9 +34,10 @@
   //   費用：位置（前の位置と速さから見積もった所との差 ÷ posScale。新しい追いが無いときは 0）＋名前（自分なら RYU で 0・相手の名で wrong・ほかの名で other）。
   //   相手の名はラウンドの始めの答えで多い方（ME 以外）。割り当てない（none）も選べる。費用の合計がいちばん小さい組を選ぶ
   function makeTracker(ME, o) {
-    o = Object.assign({ posScale: 30, posCap: 1.8, none: 2.0, other: 0.5, otherHas: 2.0, wrong: 1.0, fresh: 20, vMax: 10 }, o || {});
+    o = Object.assign({ posScale: 30, posCap: 1.8, none: 2.5, other: 0.5, otherHas: 2.0, wrong: 1.0, fresh: 20, vMax: 10 }, o || {});
     // 位置の費用は posCap で頭打ち（構えで枠の真ん中が動いても、名前の合う枠は必ず割り当てる：none ＞ posCap）。
     //   名前の合わない枠だけ、位置の近い方の人に割り当てる（ケンにだけ出た RYU の枠は、相手のいた所に近いので相手）。12-06 夜：none 1.2 だと名前の合う枠も 12% のコマで捨てていた
+    //   none 2.5（＞ other＋posCap）：ほかの名の枠しか無いときは離れていても割り当てる（転がるブランカを DHALSIM と見たコマで、相手を見失っていた。none 2.0 のとき）
     const T = { o };
     T.reset = () => { T.me = null; T.op = null; T.opCls = null; T.cnt = {}; };
     T.reset();
