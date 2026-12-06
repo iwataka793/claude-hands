@@ -11,11 +11,13 @@
 #    今まで正解から落ちていた難しい形のコマを学ぶため（落ちていたコマで、目が人を見落とし・別の名前にしていた）
 #  名前を今の正解で結べない切れ目（2026-12-06 昼）：ラウンドの始め（2 人とも体力が満タン）から追った切れ目は、ゲームの決まりで
 #    1 番（左）＝1P・2 番（右）＝2P なので、名前の表示（id.json の names）で結ぶ（prep.py の roundStart。空軍基地の面など、今の正解が付かない面のため）
+#  --loose（2026-12-06 昼）：SAM 2 の枠を使う決まりをゆるめる（埋まり 0.12 以上・ふだんの大きさの 0.4〜3 倍・上の端が体力の帯より下（y 40 以上））。
+#    落としていたコマ 16 枚を目で見たら、伸ばした手足（ダルシムの蹴り・埋まり 0.17）・宙返り・転がり・まっすぐ立った形など、正しい枠が多かった
 #  使い方（作業場で）：python sam2label.py <sam2 の結果のフォルダ> rec… [--sheet=<フォルダ>]  → sf2/<rec>/s2.json（frames：{コマ: [[x,y,w,h,名前,元], …]}）
 import json, os, sys, random, statistics
 from PIL import Image, ImageDraw
 args = [a for a in sys.argv[1:] if not a.startswith('--')]; opt = dict(a[2:].split('=', 1) for a in sys.argv[1:] if a.startswith('--') and '=' in a)
-SD, recs, W = args[0], args[1:], '/home/claude/work'; CLS = '--cls' in sys.argv
+SD, recs, W = args[0], args[1:], '/home/claude/work'; CLS = '--cls' in sys.argv; LOOSE = '--loose' in sys.argv
 NAMES = ['RYU', 'E.HONDA', 'BLANKA', 'GUILE', 'KEN', 'CHUN LI', 'ZANGIEF', 'DHALSIM']
 def iou(a, b):
     ix = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])); iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])); i = ix * iy
@@ -28,7 +30,7 @@ for rec in recs:
     S = json.load(open(f'{SD}/sam2_{rec}.json')); I = json.load(open(f'{W}/sf2/{rec}/id.json')); D = json.load(open(f'{W}/sf2/{rec}/det_actor7id.onnx.json'))
     if not I.get('names'): print(rec, '名前が無い（id.json）'); continue
     cur = {int(k): {b[4]: b[:4] for b in v} for k, v in I['frames'].items()}
-    out = {}; st = dict(det=0, sam=0, cls=0, skip_conflict=0, skip_box=0, skip_lost=0, seg_skip=0)
+    out = {}; st = dict(det=0, sam=0, cls=0, loose=0, skip_conflict=0, skip_box=0, skip_lost=0, seg_skip=0)
     for sg in S['segments']:
         fr = {int(k): v for k, v in sg.get('frames', {}).items()}
         if not fr: continue
@@ -75,6 +77,7 @@ for rec in recs:
                 else:
                     fill = sb[4] / max(1, sb[2] * sb[3]); ar = sb[2] * sb[3]
                     if fill >= 0.35 and sb[3] >= 40 and med[o] and 0.4 * med[o] <= ar <= 1.8 * med[o]: box, src = sb[:4], 'sam'
+                    elif LOOSE and fill >= 0.12 and sb[3] >= 40 and sb[1] >= 40 and med[o] and 0.4 * med[o] <= ar <= 3 * med[o]: box, src = sb[:4], 'loose'
                     elif one: box, src = one, 'cls'
                     else: st['skip_box'] += 1; lab = None; break
                 c = cur.get(k, {}).get(m[o])
@@ -83,7 +86,7 @@ for rec in recs:
             if lab:
                 out[ks] = lab
                 for b in lab: st[b[5]] += 1
-                if opt.get('sheet') and (random.random() < 0.02 if not CLS else any(b[5] == 'cls' for b in lab) and random.random() < 0.05): samples.append((rec, k, lab, cur.get(k, {})))
+                if opt.get('sheet') and (any(b[5] == 'loose' for b in lab) and random.random() < 0.05 if LOOSE else random.random() < 0.02 if not CLS else any(b[5] == 'cls' for b in lab) and random.random() < 0.05): samples.append((rec, k, lab, cur.get(k, {})))
     json.dump({'names': I['names'], 'frames': out}, open(f'{W}/sf2/{rec}/s2.json', 'w'))
     n_old = len(I['frames']); print(rec, f'正解のコマ {len(out)}（今の正解 {n_old}）', st, flush=True)
     for a, b in st.items(): tot[a] = tot.get(a, 0) + b
@@ -94,6 +97,6 @@ if opt.get('sheet') and samples:  # 見本：目の枠＝緑・SAM 2 の枠＝�
     for i, (rec, k, lab, c) in enumerate(samples):
         im = Image.open(f'{W}/sf2/{rec}/f{k:05d}.png').convert('RGB'); d = ImageDraw.Draw(im)
         for b in c.values(): d.rectangle([b[0], b[1], b[0] + b[2], b[1] + b[3]], outline=(255, 0, 255), width=1)
-        for b in lab: d.rectangle([b[0], b[1], b[0] + b[2], b[1] + b[3]], outline={'det': (0, 255, 0), 'sam': (255, 255, 0), 'cls': (0, 200, 255)}[b[5]], width=3); d.text((b[0] + 3, b[1] + 3), b[4], fill=(255, 255, 255))
+        for b in lab: d.rectangle([b[0], b[1], b[0] + b[2], b[1] + b[3]], outline={'det': (0, 255, 0), 'sam': (255, 255, 0), 'cls': (0, 200, 255), 'loose': (255, 0, 255)}[b[5]], width=3); d.text((b[0] + 3, b[1] + 3), b[4], fill=(255, 255, 255))
         d.text((4, h - 14), f'{rec} {k}', fill=(255, 255, 255)); o.paste(im, ((i % 4) * w, (i // 4) * h))
     os.makedirs(opt['sheet'], exist_ok=True); o.resize((w * 2, h * 2)).save(f"{opt['sheet']}/s2.png")

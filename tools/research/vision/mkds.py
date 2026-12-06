@@ -56,7 +56,7 @@ for rec in sorted(os.listdir(f'{W}/sf2')):
             if not os.path.exists(p): continue
             s = 'val' if random.random() < 0.1 else 'train'
             put(p, [b[:4] for b in v], s, f'sf2-{rec}_{k}', [NAMES.index(b[4]) for b in v]); n += 1
-            if s == 'train' and any(len(b) > 5 and b[5] in ('sam', 'dark') for b in v): put(p, [b[:4] for b in v], s, f'sf2-{rec}_{k}_b', [NAMES.index(b[4]) for b in v])
+            if s == 'train' and any(len(b) > 5 and b[5] in ('sam', 'dark', 'loose') for b in v): put(p, [b[:4] for b in v], s, f'sf2-{rec}_{k}_b', [NAMES.index(b[4]) for b in v])
             if s == 'train' and DIM and random.random() < DIM: put(p, [b[:4] for b in v], s, f'sf2-{rec}_{k}_d', [NAMES.index(b[4]) for b in v], dim=random.uniform(0.08, 0.6))
             if s == 'train' and FENCE and random.random() < FENCE: put(p, [b[:4] for b in v], s, f'sf2-{rec}_{k}_f', [NAMES.index(b[4]) for b in v], fen=True)
         cnt[rec] = n; continue
