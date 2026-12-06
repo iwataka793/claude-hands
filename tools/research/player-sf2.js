@@ -13,7 +13,7 @@
   const SF = window.SF = {
     ver: 13, on: true, f: 0,
     board: { keepAway: 125, approachV: 0.6, tipMin: 120, pokeMin: 90, pokeMax: 170, walkP: 0.08, comboP: 0.15, throwMax: 50, fireMin: 150, aaRange: 150, close: 70, fireCool: 50, airRise: 70, blockMs: 300, motionThr: 60, autoNext: true, shadow: [33, 90, 49], shTol: 8, shY0: 370, shY1: 420, floor: 238, sigFloorY: 395, sigAir: 45 },
-    me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [],
+    me: null, op: null, life: [0, 0], log: [], ev: [], round: null, q: [], stLog: [],
   };
   // 手：コマ単位の入力の列（[コマ, キー, 押す/離す]）
   const now = () => SF.f;
@@ -144,7 +144,15 @@
     // 1 本の終わり：自分が 0 ならすぐ負け。相手の 0 は 300 コマ（5 秒）続いて自分が残っていれば勝ち（わずかに残っているだけのことがあるので）
     SF.opZero = l2 === 0 ? (SF.opZero || 0) + 1 : 0;
     if (SF.round && (l1 === 0 || (SF.opZero >= 300 && l1 > 0))) { SF.round.win = l1 > 0; SF.round.me = l1; SF.round.op = l2; SF.round.sec = Math.round((SF.f - SF.round.f0) / 60); SF.round.acts = SF.ev.filter(e => e[0] >= SF.round.f0).reduce((o, e) => (o[e[1]] = (o[e[1]] || 0) + 1, o), {}); SF.log.push(SF.round); SF.round = null; releaseAll(); SF.q = []; }
-    if (!fight) { SF.idle = (SF.idle || 0) + 1; if (SF.board.autoNext && SF.idle % 120 === 0) SF.tap((SF.idle / 120) % 2 ? 'ST' : 'LP'); } else SF.idle = 0;
+    // 次へ進む（2026-12-06 夜に直した）：前は試合の外で 2 秒ごとに ST と LP を交互に押していて、ボーナスの面（体力の帯が無い）では ST が一時停止を入れたり切ったりした。
+    //   いまは試合の外では LP だけ。ST（スタート・一時停止）は、画面の真ん中が 1 秒以上まったく動かないとき（一時停止・待ちの画面）と、試合の外が 30 秒続いたときだけ
+    if (SF.f % 4 === 0) { const d = cx.getImageData(0, 100, 512, 300).data; let h = 0; for (let i = 0; i < d.length; i += 40) h = (h * 31 + d[i] + d[i + 1]) | 0; SF.frozen = h === SF.lastHash ? (SF.frozen || 0) + 4 : 0; SF.lastHash = h; }
+    if (!fight) SF.idle = (SF.idle || 0) + 1; else SF.idle = 0;
+    if (SF.board.autoNext) {
+      const stuck = SF.frozen >= 60, long = SF.idle >= 1800 && SF.idle % 600 === 0;
+      if ((stuck || long) && SF.f - (SF.lastSt || -999) > 120) { SF.tap('ST'); SF.lastSt = SF.f; SF.stLog.push([SF.f, stuck ? 'frozen' : 'long', fight]); if (SF.stLog.length > 200) SF.stLog.shift(); }
+      else if (!fight && SF.idle % 120 === 0) SF.tap('LP');
+    }
     requestAnimationFrame(frame);
   }
   // 技（right=相手が右）
