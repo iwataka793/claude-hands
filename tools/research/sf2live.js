@@ -7,6 +7,7 @@
 //   （白の割合で見る形は、ブランカの明るい肌を白と数えて疑いが 9% も出たのでやめた）
 // 記録：L.rows（答えごと：[SF のコマ, 自分 x, 自分の下, 相手 x, 相手の下, 名前の並び, 自分の体力, 相手の体力, 白(自分), 白(相手)]）
 //   （白(自分)・白(相手) の所は、名札の差×100：自分の名の枠が「相手の名札までの近さ − 自分の名札までの近さ」・相手の名の枠はその逆。負＝取り違えの疑い。測れないコマは null）
+//   L.raw（答えごとの枠そのもの：[SF のコマ, 自分の体力, 相手の体力, [[x,y,w,h,確かさ×100,名前の番号]…]]。追い方を作業場で比べ直すため）
 //   L.starts（ラウンドの始め：[コマ, 左の名前, 右の名前]）・L.sus（疑いのコマの番号）・L.shots（疑いのコマの絵：256×224 の JPEG・10 コマおき・最大 400 枚）・L.report()
 (function (root) {
   const Y0 = 150; // player-sf2.js の帯の上（op.low・op.top はここからの高さ）
@@ -26,6 +27,35 @@
     for (let i = 0; i < d.length; i += 8) { t++; if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 190) n++; }
     return n / t;
   }
+  // 2 人を追う（自分・相手）：名前と「人は瞬間移動しない」を合わせて、答えの枠を自分・相手に割り当てる（2026-12-06 夜）
+  //   わけ：名前だけ（RYU の名の枠＝自分）だと、ケンにだけ枠が出てその名前が RYU のコマ（ケン戦）・リュウの枠の名前が KEN のコマ（ダルシム戦）で、
+  //   自分と相手が入れ替わった（受けたダメージが入る間に 4〜17 コマ）
+  //   費用：位置（前の位置と速さから見積もった所との差 ÷ posScale。新しい追いが無いときは 0）＋名前（自分なら RYU で 0・相手の名で wrong・ほかの名で other）。
+  //   相手の名はラウンドの始めの答えで多い方（ME 以外）。割り当てない（none）も選べる。費用の合計がいちばん小さい組を選ぶ
+  function makeTracker(ME, o) {
+    o = Object.assign({ posScale: 30, none: 1.2, other: 0.5, wrong: 1.0, fresh: 20 }, o || {});
+    const T = { o };
+    T.reset = () => { T.me = null; T.op = null; T.opCls = null; T.cnt = {}; };
+    T.reset();
+    const cx = b => b[0] + b[2] / 2, cy = b => b[1] + b[3] / 2;
+    const pos = (t, b, f) => { if (!t || f - t.f > o.fresh) return 0; const px = t.x + t.vx * (f - t.f); return Math.hypot(cx(b) - px, (cy(b) - t.y) * 0.5) / o.posScale; };
+    const upd = (t, b, f) => { const x = cx(b), y = cy(b); if (!t || f - t.f > o.fresh) return { x, y, vx: 0, f }; const dt = Math.max(1, f - t.f); return { x, y, vx: 0.5 * t.vx + 0.5 * (x - t.x) / dt, f }; };
+    T.step = (f, bs) => {
+      if (T.opCls === null) { for (const b of bs) if (b[5] !== ME) T.cnt[b[5]] = (T.cnt[b[5]] || 0) + 1; const top = Object.entries(T.cnt).sort((a, c) => c[1] - a[1])[0]; if (top && top[1] >= 10) T.opCls = +top[0]; }
+      const cMe = c => c === ME ? 0 : (T.opCls !== null && c === T.opCls ? o.wrong : (T.opCls === null ? o.wrong : o.other));
+      const cOp = c => c === ME ? o.wrong : (T.opCls === null || c === T.opCls ? 0 : o.other);
+      let best = [Infinity, -1, -1];
+      for (let i = -1; i < bs.length; i++) for (let j = -1; j < bs.length; j++) {
+        if (i >= 0 && i === j) continue;
+        const c = (i < 0 ? o.none : pos(T.me, bs[i], f) + cMe(bs[i][5])) + (j < 0 ? o.none : pos(T.op, bs[j], f) + cOp(bs[j][5]));
+        if (c < best[0]) best = [c, i, j];
+      }
+      const mb = best[1] >= 0 ? bs[best[1]] : null, ob = best[2] >= 0 ? bs[best[2]] : null;
+      if (mb) T.me = upd(T.me, mb, f); if (ob) T.op = upd(T.op, ob, f);
+      return [mb, ob];
+    };
+    return T;
+  }
   async function start(opt) {
     opt = opt || {};
     const ME = opt.me === undefined ? 0 : opt.me, SF = root.SF;
@@ -34,8 +64,12 @@
     const g = document.createElement('canvas'); g.width = 512; g.height = 448;
     const gx = g.getContext('2d', { willReadFrequently: true });
     const th = document.createElement('canvas'); th.width = 256; th.height = 224; const tx = th.getContext('2d');
-    const L = { rows: [], sus: [], shots: [], starts: [], me: null, op: null, at: -1 };
-    const pick = bs => { const m = bs.filter(b => b[5] === ME).sort((a, c) => c[4] - a[4])[0] || null; const o = bs.filter(b => b[5] !== ME).sort((a, c) => c[4] - a[4])[0] || null; return [m, o]; };
+    const L = { rows: [], raw: [], sus: [], shots: [], starts: [], me: null, op: null, at: -1 };
+    // 名前だけで選ぶ形（前の形。opt.track === false のとき）
+    const pickByName = bs => { const m = bs.filter(b => b[5] === ME).sort((a, c) => c[4] - a[4])[0] || null; const o = bs.filter(b => b[5] !== ME).sort((a, c) => c[4] - a[4])[0] || null; return [m, o]; };
+    const T = L.T = makeTracker(ME, opt.trackOpt);
+    let roundF0 = null;
+    const pick = bs => { if (opt.track === false) return pickByName(bs); const r0 = SF.round ? SF.round.f0 : null; if (r0 !== roundF0) { roundF0 = r0; T.reset(); } return T.step(SF.f, bs); };
     L.E = await root.EYEC.start({
       n: opt.n || 4,
       onAnswer: m => {
@@ -44,6 +78,8 @@
         if (ob) L.op = { x: Math.round(ob[0] + ob[2] / 2), low: Math.round(ob[1] + ob[3] - Y0), top: Math.round(ob[1] - Y0), f: SF.f, w: Math.round(ob[2]), name: ob[5] };
         if (mb || ob) L.at = SF.f;
         if (!SF.fight) return;
+        L.raw.push([SF.f, SF.life[0], SF.life[1], bs.map(b => [Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), Math.round(b[3]), Math.round(b[4] * 100), b[5]])]);
+        if (L.raw.length > 200000) L.raw.shift();
         gx.drawImage(cv, 0, 0);
         // ラウンドの始めの名札（左＝自分。目の名前は使わない）
         if (SF.round && L.tagF0 !== SF.round.f0 && SF.life[0] >= 170 && SF.life[1] >= 170 && bs.length === 2 && iou(bs[0], bs[1]) < 0.01) {
@@ -81,5 +117,5 @@
     root.SF2LIVE_L = L;
     return L;
   }
-  root.SF2LIVE = { start, whiteFrac, tagOf, tdist };
+  root.SF2LIVE = { start, whiteFrac, tagOf, tdist, makeTracker };
 })(typeof window !== 'undefined' ? window : globalThis);
