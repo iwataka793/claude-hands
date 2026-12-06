@@ -9,6 +9,8 @@
 #    目（actor7id）にその人の名前の枠がちょうど 1 つ（確信 0.5 以上・高さ 40 以上・もう 1 人の枠と 0.5 未満の重なり）あれば、それを使う（元＝'cls'）。
 #    SAM 2 の枠（体の一部）の半分以上が目の枠に入っていれば確信 0.5 以上、そうでない（SAM 2 が見失った・別の物を追っている）ときは確信 0.7 以上
 #    今まで正解から落ちていた難しい形のコマを学ぶため（落ちていたコマで、目が人を見落とし・別の名前にしていた）
+#  名前を今の正解で結べない切れ目（2026-12-06 昼）：ラウンドの始め（2 人とも体力が満タン）から追った切れ目は、ゲームの決まりで
+#    1 番（左）＝1P・2 番（右）＝2P なので、名前の表示（id.json の names）で結ぶ（prep.py の roundStart。空軍基地の面など、今の正解が付かない面のため）
 #  使い方（作業場で）：python sam2label.py <sam2 の結果のフォルダ> rec… [--sheet=<フォルダ>]  → sf2/<rec>/s2.json（frames：{コマ: [[x,y,w,h,名前,元], …]}）
 import json, os, sys, random, statistics
 from PIL import Image, ImageDraw
@@ -20,6 +22,7 @@ def iou(a, b):
     return i / (a[2] * a[3] + b[2] * b[3] - i + 1e-9)
 def inside(a, b):  # a（SAM 2 の切り抜きの枠）のうち b（目の枠）に入っている割合
     ix = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])); iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])); return ix * iy / max(1, a[2] * a[3])
+PR = json.load(open(f'{W}/sam2/prompts.json')) if os.path.exists(f'{W}/sam2/prompts.json') else {}
 tot = {}; samples = []
 for rec in recs:
     S = json.load(open(f'{SD}/sam2_{rec}.json')); I = json.load(open(f'{W}/sf2/{rec}/id.json')); D = json.load(open(f'{W}/sf2/{rec}/det_actor7id.onnx.json'))
@@ -42,6 +45,9 @@ for rec in recs:
             if not votes[o]: continue
             nm, c = max(votes[o].items(), key=lambda x: x[1])
             if c >= 10 and c >= 0.8 * sum(votes[o].values()): m[o] = nm
+        if len(m) < 2 or m['1'] == m['2']:
+            ps = [q for q in PR.get(rec, {}).get('segments', []) if q['from'] == sg['from']]
+            if ps and ps[0].get('roundStart') and ps[0].get('prompt') and len(I['names']) == 2: m = {'1': I['names'][0], '2': I['names'][1]}; st['seg_round'] = st.get('seg_round', 0) + 1
         if len(m) < 2 or m['1'] == m['2']: st['seg_skip'] += 1; print(rec, '切れ目', sg['from'], '名前を結べない', votes); continue
         # その人のふだんの大きさ（目の枠と合ったコマの中央値）
         size = {o: [] for o in ('1', '2')}
