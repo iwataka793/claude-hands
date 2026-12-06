@@ -7,6 +7,7 @@
 //   （白の割合で見る形は、ブランカの明るい肌を白と数えて疑いが 9% も出たのでやめた）
 // 記録：L.rows（答えごと：[SF のコマ, 自分 x, 自分の下, 相手 x, 相手の下, 名前の並び, 自分の体力, 相手の体力, 白(自分), 白(相手)]）
 //   （白(自分)・白(相手) の所は、名札の差×100：自分の名の枠が「相手の名札までの近さ − 自分の名札までの近さ」・相手の名の枠はその逆。負＝取り違えの疑い。測れないコマは null）
+//   L.differ（追い方と名前だけの形で自分・相手が違ったコマ。絵の上の白い点＝追い方の自分・黄色い点＝追い方の相手）
 //   L.raw（答えごとの枠そのもの：[SF のコマ, 自分の体力, 相手の体力, [[x,y,w,h,確かさ×100,名前の番号]…]]。追い方を作業場で比べ直すため）
 //   L.starts（ラウンドの始め：[コマ, 左の名前, 右の名前]）・L.sus（疑いのコマの番号）・L.shots（疑いのコマの絵：256×224 の JPEG・10 コマおき・最大 400 枚）・L.report()
 (function (root) {
@@ -64,7 +65,7 @@
     const g = document.createElement('canvas'); g.width = 512; g.height = 448;
     const gx = g.getContext('2d', { willReadFrequently: true });
     const th = document.createElement('canvas'); th.width = 256; th.height = 224; const tx = th.getContext('2d');
-    const L = { rows: [], raw: [], sus: [], shots: [], starts: [], me: null, op: null, at: -1 };
+    const L = { rows: [], raw: [], sus: [], differ: [], shots: [], starts: [], me: null, op: null, at: -1 };
     // 名前だけで選ぶ形（前の形。opt.track === false のとき）
     const pickByName = bs => { const m = bs.filter(b => b[5] === ME).sort((a, c) => c[4] - a[4])[0] || null; const o = bs.filter(b => b[5] !== ME).sort((a, c) => c[4] - a[4])[0] || null; return [m, o]; };
     const T = L.T = makeTracker(ME, opt.trackOpt);
@@ -73,7 +74,8 @@
     L.E = await root.EYEC.start({
       n: opt.n || 4,
       onAnswer: m => {
-        const bs = m.boxes.filter(b => b[4] >= 0.3), [mb, ob] = pick(bs);
+        const bs = m.boxes.filter(b => b[4] >= 0.3), [mb, ob] = pick(bs), [nm, no] = pickByName(bs);
+        const differ = opt.track !== false && (mb !== nm || ob !== no); // 追い方が名前だけの形と違う答えを出したコマ（絵を残して、どちらが正しいか目で確かめる）
         if (mb) L.me = Math.round(mb[0] + mb[2] / 2);
         if (ob) L.op = { x: Math.round(ob[0] + ob[2] / 2), low: Math.round(ob[1] + ob[3] - Y0), top: Math.round(ob[1] - Y0), f: SF.f, w: Math.round(ob[2]), name: ob[5] };
         if (mb || ob) L.at = SF.f;
@@ -93,11 +95,15 @@
         // 疑い：入れ替えた方が名札に合う（自分の名の枠と相手の名の枠を入れ替えたときの色の違いの合計が小さい。どちらも離れて見えているコマ）・RYU が 2 つ
         //   （片方だけで見る形は、相手の構えが変わるだけで 15% のコマに出たのでやめた）
         const two = bs.filter(b => b[5] === ME).length >= 2;
-        if ((wm !== null && wm + wo < 0) || two) {
-          L.sus.push(SF.f);
+        if (differ) L.differ.push(SF.f);
+        if ((wm !== null && wm + wo < 0) || two || differ) {
+          if ((wm !== null && wm + wo < 0) || two) L.sus.push(SF.f);
           if (L.shots.length < 400 && (!L.lastShot || SF.f - L.lastShot > 10)) {
             L.lastShot = SF.f; tx.drawImage(cv, 0, 0, 256, 224); tx.lineWidth = 2;
             for (const b of bs) { tx.strokeStyle = b[5] === ME ? '#0f0' : '#f0f'; tx.strokeRect(b[0] / 2, b[1] / 2, b[2] / 2, b[3] / 2); }
+            // 追い方が選んだ自分＝白い点・相手＝黄色い点（枠の上）
+            tx.fillStyle = '#fff'; if (mb) tx.fillRect((mb[0] + mb[2] / 2) / 2 - 3, mb[1] / 2 - 8, 6, 6);
+            tx.fillStyle = '#ff0'; if (ob) tx.fillRect((ob[0] + ob[2] / 2) / 2 - 3, ob[1] / 2 - 8, 6, 6);
             L.shots.push([SF.f, th.toDataURL('image/jpeg', 0.7)]);
           }
         }
