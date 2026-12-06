@@ -134,14 +134,16 @@
         SF.op = { x: c.x, low: lo, top: tp, f: SF.f, w: c.w };
       } else if (fight && bodyEye(s)) {
       } else if (fight && l1 >= 170 && l2 >= 170 && SF.f - (SF.lastLearn || 0) > 20) { SF.lastLearn = SF.f; learnShadow(); }
-      if (SF.me !== null && SF.op && SF.f - SF.op.f < 10 && SF.q.length === 0 && l1 > 0 && l2 > 0) {
+      if (SF.me !== null && SF.op && SF.f - SF.op.f < 10 && SF.q.length === 0 && fight && l1 > 0) { // 相手の帯が 0 に見えても動き続ける（残りがわずかだと黄色が 1 ドットも残らず 0 と読める。12-06 夜：48 回のうち 4 回、倒したと思って止まり、そのまま負けた）
         const a = SF.decide({ me: SF.me, op: SF.op, dist: Math.abs(SF.op.x - SF.me), right: SF.op.x > SF.me, life: SF.life, f: SF.f, lastFire }, SF.board);
         if (a) { SF.act(a, SF.op.x > SF.me); if (a === 'fire' || a === 'pokefire') lastFire = SF.f; SF.ev.push([SF.f, a, Math.abs(SF.op.x - SF.me), SF.op.low, l1, l2]); if (SF.ev.length > 300) SF.ev.shift(); }
       }
     }
     // 1 本の記録：どちらかの体力が 0 になったら
     if (!SF.round && l1 > 0 && l2 > 0 && l1 + l2 > 300) { SF.round = { f0: SF.f, acts: {} }; SF.needSig = true; }
-    if (SF.round && (l1 === 0 || l2 === 0)) { SF.round.win = l2 === 0 && l1 > 0; SF.round.me = l1; SF.round.op = l2; SF.round.sec = Math.round((SF.f - SF.round.f0) / 60); SF.round.acts = SF.ev.filter(e => e[0] >= SF.round.f0).reduce((o, e) => (o[e[1]] = (o[e[1]] || 0) + 1, o), {}); SF.log.push(SF.round); SF.round = null; releaseAll(); SF.q = []; }
+    // 1 本の終わり：自分が 0 ならすぐ負け。相手の 0 は 300 コマ（5 秒）続いて自分が残っていれば勝ち（わずかに残っているだけのことがあるので）
+    SF.opZero = l2 === 0 ? (SF.opZero || 0) + 1 : 0;
+    if (SF.round && (l1 === 0 || (SF.opZero >= 300 && l1 > 0))) { SF.round.win = l1 > 0; SF.round.me = l1; SF.round.op = l2; SF.round.sec = Math.round((SF.f - SF.round.f0) / 60); SF.round.acts = SF.ev.filter(e => e[0] >= SF.round.f0).reduce((o, e) => (o[e[1]] = (o[e[1]] || 0) + 1, o), {}); SF.log.push(SF.round); SF.round = null; releaseAll(); SF.q = []; }
     if (!fight) { SF.idle = (SF.idle || 0) + 1; if (SF.board.autoNext && SF.idle % 120 === 0) SF.tap((SF.idle / 120) % 2 ? 'ST' : 'LP'); } else SF.idle = 0;
     requestAnimationFrame(frame);
   }
