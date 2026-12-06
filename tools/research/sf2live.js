@@ -34,7 +34,7 @@
   //   費用：位置（前の位置と速さから見積もった所との差 ÷ posScale。新しい追いが無いときは 0）＋名前（自分なら RYU で 0・相手の名で wrong・ほかの名で other）。
   //   相手の名はラウンドの始めの答えで多い方（ME 以外）。割り当てない（none）も選べる。費用の合計がいちばん小さい組を選ぶ
   function makeTracker(ME, o) {
-    o = Object.assign({ posScale: 30, posCap: 1.8, none: 2.0, other: 0.5, wrong: 1.0, fresh: 20, vMax: 10 }, o || {});
+    o = Object.assign({ posScale: 30, posCap: 1.8, none: 2.0, other: 0.5, otherHas: 2.0, wrong: 1.0, fresh: 20, vMax: 10 }, o || {});
     // 位置の費用は posCap で頭打ち（構えで枠の真ん中が動いても、名前の合う枠は必ず割り当てる：none ＞ posCap）。
     //   名前の合わない枠だけ、位置の近い方の人に割り当てる（ケンにだけ出た RYU の枠は、相手のいた所に近いので相手）。12-06 夜：none 1.2 だと名前の合う枠も 12% のコマで捨てていた
     const T = { o };
@@ -45,8 +45,10 @@
     const upd = (t, b, f) => { const x = cx(b), y = cy(b); if (!t || f - t.f > o.fresh) return { x, y, vx: 0, f }; const dt = Math.max(1, f - t.f); return { x, y, vx: Math.max(-o.vMax, Math.min(o.vMax, 0.5 * t.vx + 0.5 * (x - t.x) / dt)), f }; };
     T.step = (f, bs) => {
       if (T.opCls === null) { for (const b of bs) if (b[5] !== ME) T.cnt[b[5]] = (T.cnt[b[5]] || 0) + 1; const top = Object.entries(T.cnt).sort((a, c) => c[1] - a[1])[0]; if (top && top[1] >= 10) T.opCls = +top[0]; }
-      const cMe = c => c === ME ? 0 : (T.opCls !== null && c === T.opCls ? o.wrong : (T.opCls === null ? o.wrong : o.other));
-      const cOp = c => c === ME ? o.wrong : (T.opCls === null || c === T.opCls ? 0 : o.other);
+      // ほかの名の枠は、その人の名の枠がほかに無いときだけ安く（燃えているリュウを KEN と見たコマなど）。その人の名の枠があれば、そちらを選ぶ（投げられたリュウが離れて RYU の枠になったコマ）
+      const hasMe = bs.some(b => b[5] === ME), hasOp = T.opCls !== null && bs.some(b => b[5] === T.opCls);
+      const cMe = c => c === ME ? 0 : (T.opCls === null || c === T.opCls ? o.wrong : (hasMe ? o.otherHas : o.other));
+      const cOp = c => c === ME ? o.wrong : (T.opCls === null || c === T.opCls ? 0 : (hasOp ? o.otherHas : o.other));
       let best = [Infinity, -1, -1];
       for (let i = -1; i < bs.length; i++) for (let j = -1; j < bs.length; j++) {
         if (i >= 0 && i === j) continue;
