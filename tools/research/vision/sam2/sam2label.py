@@ -5,21 +5,27 @@
 #    切り抜きが枠を十分に埋めていて（35% 以上）、大きさがその人のふだんの大きさから外れていないときだけ使う
 #  名前：SAM 2 の 1・2 番を、今の正解（id.json：名前の表示＋色の名札）と重なるコマの多数決でキャラ名に結ぶ（切れ目ごと）
 #  今の正解と食い違う（同じ名前の枠が 0.3 未満しか重ならない）コマは、どちらが正しいか決められないので使わない
+#  --cls（2026-12-06 朝）：SAM 2 が見失った・切り抜きが体の一部だけ（ブランカの電気・回る技・転がりなど）で使えないコマも、
+#    目（actor7id）にその人の名前の枠がちょうど 1 つ（確信 0.5 以上・高さ 40 以上・もう 1 人の枠と 0.5 未満の重なり）あれば、それを使う（元＝'cls'）。
+#    SAM 2 の枠（体の一部）の半分以上が目の枠に入っていれば確信 0.5 以上、そうでない（SAM 2 が見失った・別の物を追っている）ときは確信 0.7 以上
+#    今まで正解から落ちていた難しい形のコマを学ぶため（落ちていたコマで、目が人を見落とし・別の名前にしていた）
 #  使い方（作業場で）：python sam2label.py <sam2 の結果のフォルダ> rec… [--sheet=<フォルダ>]  → sf2/<rec>/s2.json（frames：{コマ: [[x,y,w,h,名前,元], …]}）
 import json, os, sys, random, statistics
 from PIL import Image, ImageDraw
 args = [a for a in sys.argv[1:] if not a.startswith('--')]; opt = dict(a[2:].split('=', 1) for a in sys.argv[1:] if a.startswith('--') and '=' in a)
-SD, recs, W = args[0], args[1:], '/home/claude/work'
+SD, recs, W = args[0], args[1:], '/home/claude/work'; CLS = '--cls' in sys.argv
 NAMES = ['RYU', 'E.HONDA', 'BLANKA', 'GUILE', 'KEN', 'CHUN LI', 'ZANGIEF', 'DHALSIM']
 def iou(a, b):
     ix = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])); iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])); i = ix * iy
     return i / (a[2] * a[3] + b[2] * b[3] - i + 1e-9)
+def inside(a, b):  # a（SAM 2 の切り抜きの枠）のうち b（目の枠）に入っている割合
+    ix = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])); iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])); return ix * iy / max(1, a[2] * a[3])
 tot = {}; samples = []
 for rec in recs:
     S = json.load(open(f'{SD}/sam2_{rec}.json')); I = json.load(open(f'{W}/sf2/{rec}/id.json')); D = json.load(open(f'{W}/sf2/{rec}/det_actor7id.onnx.json'))
     if not I.get('names'): print(rec, '名前が無い（id.json）'); continue
     cur = {int(k): {b[4]: b[:4] for b in v} for k, v in I['frames'].items()}
-    out = {}; st = dict(det=0, sam=0, skip_conflict=0, skip_box=0, skip_lost=0, seg_skip=0)
+    out = {}; st = dict(det=0, sam=0, cls=0, skip_conflict=0, skip_box=0, skip_lost=0, seg_skip=0)
     for sg in S['segments']:
         fr = {int(k): v for k, v in sg.get('frames', {}).items()}
         if not fr: continue
@@ -53,12 +59,17 @@ for rec in recs:
             v = fr[k]; dets = [b for b in D[ks] if b[4] >= 0.3]; lab = []
             for o in ('1', '2'):
                 sb = v.get(o)
-                if not sb: st['skip_lost'] += 1; lab = None; break
-                best = max(dets, key=lambda b: iou(b, sb[:4]), default=None)
-                if best and iou(best, sb[:4]) >= 0.5: box, src = [round(x) for x in best[:4]], 'det'
+                one = [b for b in dets if b[5] == NAMES.index(m[o]) and b[4] >= (0.5 if sb and inside(sb, b) >= 0.5 else 0.7) and b[3] >= 40] if CLS else []
+                one = [round(x) for x in one[0][:4]] if len(one) == 1 and all(iou(one[0], q[:4]) < 0.5 for q in lab) else None
+                if not sb and one: box, src = one, 'cls'
+                elif not sb: st['skip_lost'] += 1; lab = None; break
+                else: best = max(dets, key=lambda b: iou(b, sb[:4]), default=None)
+                if not sb: pass
+                elif best and iou(best, sb[:4]) >= 0.5: box, src = [round(x) for x in best[:4]], 'det'
                 else:
                     fill = sb[4] / max(1, sb[2] * sb[3]); ar = sb[2] * sb[3]
                     if fill >= 0.35 and sb[3] >= 40 and med[o] and 0.4 * med[o] <= ar <= 1.8 * med[o]: box, src = sb[:4], 'sam'
+                    elif one: box, src = one, 'cls'
                     else: st['skip_box'] += 1; lab = None; break
                 c = cur.get(k, {}).get(m[o])
                 if c and iou(c, box) < 0.3: st['skip_conflict'] += 1; lab = None; break
@@ -66,7 +77,7 @@ for rec in recs:
             if lab:
                 out[ks] = lab
                 for b in lab: st[b[5]] += 1
-                if opt.get('sheet') and random.random() < 0.02: samples.append((rec, k, lab, cur.get(k, {})))
+                if opt.get('sheet') and (random.random() < 0.02 if not CLS else any(b[5] == 'cls' for b in lab) and random.random() < 0.05): samples.append((rec, k, lab, cur.get(k, {})))
     json.dump({'names': I['names'], 'frames': out}, open(f'{W}/sf2/{rec}/s2.json', 'w'))
     n_old = len(I['frames']); print(rec, f'正解のコマ {len(out)}（今の正解 {n_old}）', st, flush=True)
     for a, b in st.items(): tot[a] = tot.get(a, 0) + b
@@ -77,6 +88,6 @@ if opt.get('sheet') and samples:  # 見本：目の枠＝緑・SAM 2 の枠＝�
     for i, (rec, k, lab, c) in enumerate(samples):
         im = Image.open(f'{W}/sf2/{rec}/f{k:05d}.png').convert('RGB'); d = ImageDraw.Draw(im)
         for b in c.values(): d.rectangle([b[0], b[1], b[0] + b[2], b[1] + b[3]], outline=(255, 0, 255), width=1)
-        for b in lab: d.rectangle([b[0], b[1], b[0] + b[2], b[1] + b[3]], outline=(0, 255, 0) if b[5] == 'det' else (255, 255, 0), width=3); d.text((b[0] + 3, b[1] + 3), b[4], fill=(255, 255, 255))
+        for b in lab: d.rectangle([b[0], b[1], b[0] + b[2], b[1] + b[3]], outline={'det': (0, 255, 0), 'sam': (255, 255, 0), 'cls': (0, 200, 255)}[b[5]], width=3); d.text((b[0] + 3, b[1] + 3), b[4], fill=(255, 255, 255))
         d.text((4, h - 14), f'{rec} {k}', fill=(255, 255, 255)); o.paste(im, ((i % 4) * w, (i // 4) * h))
     os.makedirs(opt['sheet'], exist_ok=True); o.resize((w * 2, h * 2)).save(f"{opt['sheet']}/s2.png")

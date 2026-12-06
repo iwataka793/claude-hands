@@ -5,8 +5,12 @@
 import json, os, sys, time, numpy as np, onnxruntime as ort
 from PIL import Image
 args = [a for a in sys.argv[1:] if not a.startswith('--')]; force = '--force' in sys.argv
+# --all（2026-12-06 朝）：体力の帯が見えないコマ（ラウンドの切り替わりの暗転など）にもかける → det_all_<目>.json。ゲームを動かしながらの目は帯に関係なく毎回かけるので、その形で試すため
+ALL = '--all' in sys.argv
 so = ort.SessionOptions(); so.intra_op_num_threads = os.cpu_count() or 2
-S = ort.InferenceSession(args[0], so); NAME = os.path.basename(args[0]); Z = S.get_inputs()[0].shape[2]  # 入力の大きさ（416・256 など）
+S = ort.InferenceSession(args[0], so); NAME = os.path.basename(args[0])
+# 準備を中に入れた目（rgbaeye.py・入力 rgba）：コマの RGBA をそのまま渡す（縮め方は PIL の BILINEAR と同じ・埋めは上下 16）
+RGBA = S.get_inputs()[0].name == 'rgba'; Z = 256 if RGBA else S.get_inputs()[0].shape[2]  # 入力の大きさ（416・256 など）
 def prep(im):
     w, h = im.size; s = min(Z/w, Z/h); nw, nh = round(w*s), round(h*s); c = Image.new('RGB', (Z, Z), (114, 114, 114)); px = (Z-nw)//2; py = (Z-nh)//2
     c.paste(im.resize((nw, nh), Image.BILINEAR), (px, py)); return np.asarray(c, dtype=np.float32).transpose(2, 0, 1)[None]/255., s, px, py
@@ -23,13 +27,15 @@ def bars(a):
     ok = lambda r: (((r[:, 0] > 230) & (r[:, 1] > 200) & (r[:, 2] < 60)) | ((r[:, 0] > 230) & (r[:, 1] < 100) & (r[:, 2] < 40))).mean()
     return ok(L) > 0.3 and ok(R) > 0.3
 for d in args[1:]:
-    cpath = f'{d}/det_{NAME}.json'
+    cpath = f'{d}/det_{"all_" if ALL else ""}{NAME}.json'
     if os.path.exists(cpath) and not force: print(d, 'もうある'); continue
     n = len([f for f in os.listdir(d) if f.endswith('.png')]); F = {}; t0 = time.time(); runs = 0
     for k in range(0, n, 3):
         im = Image.open(f'{d}/f{k:05d}.png').convert('RGB'); a = np.asarray(im)
-        if not bars(a.astype(int)): continue
-        x, s, px, py = prep(im); o = S.run(None, {'images': x})[0][0]; runs += 1
+        if not ALL and not bars(a.astype(int)): continue
+        if RGBA: o = S.run(None, {'rgba': np.asarray(im.convert('RGBA'))})[0][0]; s, px, py = 0.5, 0, (Z - im.size[1] // 2) // 2
+        else: x, s, px, py = prep(im); o = S.run(None, {'images': x})[0][0]
+        runs += 1
         nc = o.shape[0] - 4; cl = o[4:].argmax(0) if nc > 1 else np.zeros(o.shape[1], int); cf = o[4:].max(0)
         idx = np.where(cf > 0.05)[0]
         bx = nms([[(o[0, i]-o[2, i]/2-px)/s, (o[1, i]-o[3, i]/2-py)/s, o[2, i]/s, o[3, i]/s, float(cf[i])] + ([int(cl[i])] if nc > 1 else []) for i in idx])
