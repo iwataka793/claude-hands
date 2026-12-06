@@ -26,12 +26,12 @@
   const M = { MV, table: [], log: [] };
   const L = () => root.SF2LIVE_L, SF = () => root.SF;
   const meBox = r => { const bs = r[3].filter(b => b[5] === 0); return bs.sort((a, c) => c[4] - a[4])[0] || null; };
-  // 試合の外が 4 秒続いたら（2P 対戦が終わって選ぶ画面）：1P・2P とも今のキャラで決めて、面もそのままで始める
+  // 試合の外が 12 秒続いたら（ラウンドの間は 6〜8 秒）（2P 対戦が終わって選ぶ画面）：1P・2P とも今のキャラで決めて、面もそのままで始める
   async function waitFight() {
     const s = SF(), P = root.REC2P; let t0 = performance.now();
     while (!s.fight) {
       await sleep(300);
-      if (performance.now() - t0 > 4000 && P) { M.log.push('選び直し'); P.side(1); await sleep(300); await P.press('lp', 150); await sleep(700); P.side(2); await sleep(300); await P.press('lp', 150); await sleep(2500); P.side(1); await sleep(300); await P.press('start', 150); await sleep(6000); t0 = performance.now(); }
+      if (performance.now() - t0 > 12000 && P) { M.log.push('選び直し'); P.side(1); await sleep(300); await P.press('lp', 150); await sleep(700); P.side(2); await sleep(300); await P.press('lp', 150); await sleep(2500); P.side(1); await sleep(300); await P.press('start', 150); await sleep(6000); t0 = performance.now(); }
     }
     await sleep(1500);
   }
