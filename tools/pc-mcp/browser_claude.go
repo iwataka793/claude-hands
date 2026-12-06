@@ -89,7 +89,11 @@ func launchClaudeChrome(ctx context.Context) (int, error) {
 	setClaudeChromePrefs(dir)
 	args := []string{"--user-data-dir=" + dir, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
 		"--no-first-run", "--no-default-browser-check", "--disable-sync", "--new-window",
-		"--disable-features=Translate", "--hide-crash-restore-bubble", "--no-startup-window"}
+		"--disable-features=Translate", "--hide-crash-restore-bubble", "--no-startup-window",
+		// ほかの窓に隠れても止めない（2026-12-06）：Chrome は窓が隠れると中のページを「見えていない」にして、
+		// 絵の更新（requestAnimationFrame）を 0 にする＝ゲームが止まる。カオルの PC で確かめた（Claude 用の窓を
+		// YouTube の窓の後ろに完全に隠すと、visibilityState が hidden・1 秒の絵の更新が 60 → 0）。後ろで動かすのが前提なので止めない
+		"--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding", "--disable-background-timer-throttling"}
 	if extra := env("PC_CLAUDE_CHROME_ARGS", ""); extra != "" {
 		args = append(args, strings.Fields(extra)...)
 	}
