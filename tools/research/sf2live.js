@@ -7,7 +7,7 @@
 //   （白の割合で見る形は、ブランカの明るい肌を白と数えて疑いが 9% も出たのでやめた）
 // 記録：L.rows（答えごと：[SF のコマ, 自分 x, 自分の下, 相手 x, 相手の下, 名前の並び, 自分の体力, 相手の体力, 白(自分), 白(相手)]）
 //   （白(自分)・白(相手) の所は、名札の差×100：自分の名の枠が「相手の名札までの近さ − 自分の名札までの近さ」・相手の名の枠はその逆。負＝取り違えの疑い。測れないコマは null）
-//   L.starts（ラウンドの始め：[コマ, 左の名前, 右の名前]）・L.sus（疑いのコマの番号）・L.shots（疑いのコマの絵：256×224 の JPEG・最大 120 枚）・L.report()
+//   L.starts（ラウンドの始め：[コマ, 左の名前, 右の名前]）・L.sus（疑いのコマの番号）・L.shots（疑いのコマの絵：256×224 の JPEG・10 コマおき・最大 400 枚）・L.report()
 (function (root) {
   const Y0 = 150; // player-sf2.js の帯の上（op.low・op.top はここからの高さ）
   function tagOf(ctx, b) {
@@ -54,11 +54,12 @@
         if (mb && ob && L.tagMe && iou(mb, ob) < 0.05) { const a = tagOf(gx, mb), c = tagOf(gx, ob); if (a && c) { wm = Math.round((tdist(a, L.tagOp) - tdist(a, L.tagMe)) * 100); wo = Math.round((tdist(c, L.tagMe) - tdist(c, L.tagOp)) * 100); } }
         L.rows.push([SF.f, mb ? L.me : -1, mb ? Math.round(mb[1] + mb[3]) : -1, ob ? L.op.x : -1, ob ? Math.round(ob[1] + ob[3]) : -1, bs.map(b => b[5]).sort().join(','), SF.life[0], SF.life[1], wm, wo]);
         if (L.rows.length > 200000) L.rows.shift();
-        // 疑い：自分の名の枠が相手の名札に近い・相手の名の枠が自分の名札に近い（どちらも離れて見えているコマ）・RYU が 2 つ
+        // 疑い：入れ替えた方が名札に合う（自分の名の枠と相手の名の枠を入れ替えたときの色の違いの合計が小さい。どちらも離れて見えているコマ）・RYU が 2 つ
+        //   （片方だけで見る形は、相手の構えが変わるだけで 15% のコマに出たのでやめた）
         const two = bs.filter(b => b[5] === ME).length >= 2;
-        if ((wm !== null && (wm < 0 || wo < 0)) || two) {
+        if ((wm !== null && wm + wo < 0) || two) {
           L.sus.push(SF.f);
-          if (L.shots.length < 120 && (!L.lastShot || SF.f - L.lastShot > 30)) {
+          if (L.shots.length < 400 && (!L.lastShot || SF.f - L.lastShot > 10)) {
             L.lastShot = SF.f; tx.drawImage(cv, 0, 0, 256, 224); tx.lineWidth = 2;
             for (const b of bs) { tx.strokeStyle = b[5] === ME ? '#0f0' : '#f0f'; tx.strokeRect(b[0] / 2, b[1] / 2, b[2] / 2, b[3] / 2); }
             L.shots.push([SF.f, th.toDataURL('image/jpeg', 0.7)]);
