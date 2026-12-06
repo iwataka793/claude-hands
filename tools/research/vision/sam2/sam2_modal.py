@@ -3,6 +3,7 @@
 #   python -m modal volume put hands-data <録画>.tar /rec/<録画>.tar --force   … 録画の tar（PC の sf2-rec にある物）
 #   python -m modal volume put hands-data prompts.json /sam2/prompts.json --force
 #   python -m modal run sam2_modal.py --recs rec11,recv04,recv14,recv12 [--model large]
+#   → 切り抜き（マスク）は Volume の sam2/masks/<録画>.npz（コマ_番号 → np.packbits した 448×512。2026-12-06〜）
 #   → ここに sam2_<録画>.json（コマごとの 1P・2P の枠と、切り抜きの面積・確からしさ）と sam2_time.json（1 本ごとの秒数）ができる
 #  PC を切ってもよい形（2026-12-05 夜）：python -m modal deploy sam2_modal.py → python sam2_modal.py rec11,recv04,…（呼びっぱなし）
 #   → 結果は Volume の sam2/out/sam2_<録画>.json にもできる。`python -m modal volume get hands-data sam2/out .` で取り出す
@@ -21,7 +22,8 @@ def track(rec: str, model: str = 'large'):
     import os, tarfile, shutil, numpy as np, torch
     from PIL import Image
     from sam2.sam2_video_predictor import SAM2VideoPredictor
-    t0 = time.time(); P = json.load(open('/data/sam2/prompts.json'))[rec]
+    vol.reload()   # 受付口から送った直後の録画も見えるように（2026-12-06：送った直後の呼び出しが FileNotFoundError になった）
+    t0 = time.time(); P = json.load(open('/data/sam2/prompts.json'))[rec]; masks = {}
     src = f'/tmp/{rec}'; shutil.rmtree(src, ignore_errors=True); os.makedirs(src)
     with tarfile.open(f'/data/rec/{rec}.tar') as tf: tf.extractall(src)
     pred = SAM2VideoPredictor.from_pretrained(CK[model]); t_load = time.time() - t0
@@ -43,6 +45,7 @@ def track(rec: str, model: str = 'large'):
                     k = sg['from'] + fi; r = res.setdefault(k, {})
                     for oid, lg in zip(oids, logits):
                         m = (lg[0] > 0).cpu().numpy(); a = int(m.sum())
+                        if a: masks[f'{k}_{oid}'] = np.packbits(m)   # 切り抜きそのもの（2026-12-06：枠の決め方をそろえるため。448×512 を 1 ビットずつ）
                         if a == 0: r[str(oid)] = None; continue
                         ys, xs = np.nonzero(m); sc = float(torch.sigmoid(lg[0].max().float()).item())   # 確からしさ（切り抜きのいちばん強い所）
                         r[str(oid)] = [int(xs.min()), int(ys.min()), int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1), a, round(sc, 3)]
@@ -51,7 +54,8 @@ def track(rec: str, model: str = 'large'):
                                 'sec': round(time.time() - t1, 1), 'n': sg['to'] - sg['from'] + 1})
         shutil.rmtree(jd, ignore_errors=True)
     out['sec_total'] = round(time.time() - t0, 1); out['sec_load'] = round(t_load, 1)
-    os.makedirs('/data/sam2/out', exist_ok=True); json.dump(out, open(f'/data/sam2/out/sam2_{rec}.json', 'w')); vol.commit()
+    os.makedirs('/data/sam2/out', exist_ok=True); json.dump(out, open(f'/data/sam2/out/sam2_{rec}.json', 'w'))
+    os.makedirs('/data/sam2/masks', exist_ok=True); np.savez_compressed(f'/data/sam2/masks/{rec}.npz', **masks); vol.commit()
     return out
 
 @app.local_entrypoint()
