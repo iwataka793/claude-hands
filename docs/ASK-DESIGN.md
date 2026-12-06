@@ -60,7 +60,7 @@
 | 入れ直し用（インストーラー） | PC に置かない（**2026-12-05 変えた**） | OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/installers/` に置き、使うときだけ落とす |
 | シミュレーターで作ったもの（画面・録画・アプリ） | PC に置かない（**2026-12-05 足した**） | Ubuntu の中で作ったら、OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/sim/` へ直接送る（rclone）。作るときの作業くずは作業の終わりに消す |
 | Ubuntu（WSL・x86sim と xtool） | 80 GB（.wslconfig の defaultVhdSize）（**2026-12-05 足した**） | 作業くずは作業の終わりに消す。中で消した分は Windows に自動では戻らない（sparseVhd は WSL 2.6.3 では無効）ので、5 GB 以上たまったら fstrim → `wsl --shutdown` → diskpart の compact vdisk で C に戻す（管理者・カオルの許可の窓） |
-| OneDrive の鍵（rclone の設定 %APPDATA%\rclone\rclone.conf） | — | PC の中だけ。repo・箱・記録に入れない。鍵の中身は表示しない |
+| OneDrive の鍵（rclone の設定。本当の場所は `AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\rclone\rclone.conf`。OPERATIONS 3-5d） | — | PC の中だけ。repo・箱・記録に入れない。鍵の中身は表示しない |
 | 一時ファイル（道具が %TEMP% に作るもの） | 1 日 | 点検が消す（名前に claude-hands の印を付けて作る） |
 | iPhone の操作の画面（7 番） | 1 GB・14 日 | 古い日から消す |
 | 箱（Sandboxie。5 番） | 5 GB | 試し終わったら空にする。超えたら空にして知らせる |

@@ -5,6 +5,15 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
+
+- 家のスマートリモコン（RS-WFIREX4）の記録を OneDrive に移すとき、`rclone` が「Config file … not found」と言い、`%APPDATA%\rclone` が空に見えた。Claude は「鍵が無くなった・サインインし直しが要る」とカオルに言ってしまった（**間違い**）
+- 本当は：rclone の設定は最初から Claude のアプリ（ストア版）の振り分け先 `AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\rclone\rclone.conf` にあった。今朝から PC の道具が振り分けの外で動くので見えないだけ。同じ日の別のセッション（操作研究）でも同じ取り違えをして、そちらで原因を突き止めていた（stage/research-1 の OPERATIONS 7-0）が、main の 3-5d には書いていなかったので、また間違えた
+- 直したこと：OPERATIONS 3-5d に本当の場所と「必ず `--config` を付ける・サインインし直さない」を書いた。ASK-DESIGN の鍵の表も直した。`--config` を付けて copy・check（0 differences）が通るのを確かめた
+- **まだ確かめていないこと（カオルと決める）**：
+  - pc-88 の「14 日たった devkit\downloads を OneDrive へ」（capacity.go の rcloneHasOneDrive）は `%APPDATA%\rclone\rclone.conf` を見ているので、今は OneDrive に送れず取り置きに回っているはず
+  - box-closed.ps1 で箱から見えなくしたのは `%APPDATA%` の方。振り分け先（LocalCache\Roaming）の鍵が箱から見えないかは確かめていない
+
 ## 2026-12-05 夜：md 類を整理した（新しいセッションが迷わないように）
 
 - カオル「md 類を整理して。新しいセッションがちゃんと理解できるように」

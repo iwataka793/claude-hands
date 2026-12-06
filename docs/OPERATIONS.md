@@ -190,12 +190,13 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 
 ### 3-5d. OneDrive に直接置く・動かす（rclone・2026-12-05 入れた）
 
-- 道具：rclone v1.76.0（winget の Rclone.Rclone。本体は `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Rclone.Rclone_…\rclone-v1.76.0-windows-amd64\rclone.exe`）。設定（鍵）は `%APPDATA%\rclone\rclone.conf`（PC の中だけ。表示しない・repo と箱に入れない）。名前は `onedrive:`
+- 道具：rclone v1.76.0（winget の Rclone.Rclone。本体は `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Rclone.Rclone_…\rclone-v1.76.0-windows-amd64\rclone.exe`）。設定（鍵）は **`C:\Users\iwata\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\rclone\rclone.conf`**（PC の中だけ。表示しない・repo と箱に入れない）。名前は `onedrive:`
+- **設定の場所に注意（2026-12-06）**：入れたときは `%APPDATA%\rclone\rclone.conf` に書いたつもりだったが、Claude のアプリ（ストア版）から動いた道具の `AppData\Roaming` への書き込みは、上の振り分け先に入っていた。2026-12-06 朝から PC の道具が振り分けの外で動くようになり、`%APPDATA%\rclone` は空に見える（`rclone` は「Config file … not found」「didn't find section in config file ("onedrive")」と言う）。**消えていない。つなぎ直し（サインイン）もしない**。必ず `--config <上の場所>` を付けて呼ぶ（振り分けの中でも外でも使える）。同じ日に別のセッションで 2 回「鍵が無くなった」と取り違えた
 - つなぎ方：`rclone config create onedrive onedrive config_type=onedrive` → Chrome に Microsoft のサインイン → カオルがサインインして許可。**この OneDrive には隠れた領域（driveId が b! で始まるもの）が 4 つあり、rclone が最初にそれを選んで「ObjectHandle is Invalid」で失敗した**。Graph の `/me/drive` で本体の id（16 桁）を確かめ、`rclone config update onedrive drive_id=<本体の id> drive_type=personal` で直した（id は記録に書かない）
 - OneDrive のいちばん上は 2 つに分ける（2026-12-05 夜に今の形にした）：`1_バックアップ（PC の控え）`（PC にあるものの控え。中に `PC-Backup`。PC に出すのはこれだけ）と `2_移したデータ（本体はクラウドだけ）`（PC から移したもの・クラウドにしか無いもの。`01_仕事`〜`05_電子書籍`・`Videos`・`ドキュメント`・`claude-hands`）。claude-hands の分は `2_移したデータ（本体はクラウドだけ）/claude-hands/`（datasets・installers・sim・downloads-auto）。ほかに一番上に残るのは Microsoft のアプリが使う決まった場所（個人用 Vault・アプリ・Attachments・Microsoft File Share・Microsoft Copilot Chat ファイル。動かさない）と「OneDrive をクラウドで開く.url」
 - 見るとき：PC の OneDrive のフォルダ（%USERPROFILE%\OneDrive）の「OneDrive 移したデータを開く.url」（カオルの頼みでデスクトップではなくここ。ブラウザの OneDrive で `2_移したデータ（本体はクラウドだけ）` が開く。URL は `https://onedrive.live.com/?id=<フォルダの id>&cid=<ドライブの id>`。id は `rclone lsjson --dirs-only onedrive:` の ID 欄の「#」の右と左。id は記録に書かない）。中身の大きさは `rclone size "onedrive:<フォルダ>"`
 - 移す手順：`rclone copy <PC の元> onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/<先>` → `rclone check <元> <先> --one-way` で「0 differences」を確かめる → カオルに聞いてから PC の元を消す（大きいものは取り置きに入らないので、取り置きを通さずに消す。控えは OneDrive と OneDrive のごみ箱 30 日）
-- pc_powershell から呼ぶとき：**`real: true` で、名前だけ `rclone …` と書く**（PATH に入っている。`& $変数` で呼ぶと「中身が決まっていない呼び出し」で ALLOW が要る・real を付けないと箱で動いて鍵が見えず失敗する・`WinGet\Links\rclone.exe` は無い）。2026-12-05 夜にこの 3 つで 3 回やり直した
+- pc_powershell から呼ぶとき：**`real: true` で、名前だけ `rclone …` と書き、`--config` を付ける**。台本の頭で `$cf='C:\Users\iwata\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\rclone\rclone.conf'` として、`rclone lsd "onedrive:…" --config $cf` の形（2026-12-06 に、スマートリモコンの記録を移すのに使って通った）。（PATH に入っている。`& $変数` で呼ぶと「中身が決まっていない呼び出し」で ALLOW が要る・real を付けないと箱で動いて鍵が見えず失敗する・`WinGet\Links\rclone.exe` は無い）。2026-12-05 夜にこの 3 つで 3 回やり直した
 - クラウドの中だけで動かす：`rclone move onedrive:A onedrive:B`（PC には落ちない）。大きさは `rclone size`、一覧は `rclone lsd`
 - 同期のフォルダ（%USERPROFILE%\OneDrive）は通さないので、PC とクラウドの二重にはならない
 
