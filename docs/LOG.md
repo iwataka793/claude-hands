@@ -51,6 +51,11 @@
 - **18:06〜18:08 WDA がいなくなる理由をログで突き止めた（iPhone を USB にもつなぎ、`ios.exe syslog` を USB で取り続けた。devkit\downloads\probe\syslog-usb.txt 13.6 MB）**：probe-72 で Wi-Fi のトンネルから WDA を起こし（Tailscale の口）、40 秒後に probe だけ終わらせた（止める合図なし）→ WDA は 18:07:25 まで Tailscale 越しに 200 → 18:07:26 に iPhone の testmanagerd が「XCTDHarnessSession's DTXSocketTransport for socket 5 disconnected」「Closing harness session」「**Control session closed, will disconnect from matching testing client**」「Tearing down XCTestSession pid（WDA）」「Disabling Automation Mode」→ 同じ秒に runningboardd が WDA を生かしていた「assertion」を外し、「Set jetsam priority to 0」「**Suspending task**」「**Shutdown sockets**」→ 8100 に届かなくなった（落ちた記録は残らない）
   - わかったこと：WDA を動かし続けているのは iOS の testmanagerd の「テストの集まり（セッション）」。PC（ホスト）からの操作のつながり（control session）が切れると、testmanagerd は集まりを閉じて、WDA を眠らせ（サスペンド）、窓口を閉じる。PC が切れてから気づくまで約 28 秒（TCP が切れたと分かるまで）。タップなどの操作もこの集まり（Automation Mode）を通るので、WDA だけ生かしても画面は動かせない
   - 次に試す見込みのある道：開発のトンネル（lockdown 62078 → CoreDeviceProxy）を、家の Wi-Fi の住所ではなく **iPhone の Tailscale の住所**に張る（Wi-Fi のときは Tailscale の住所でも 62078 が開いていた）。Tailscale は回線が Wi-Fi からモバイルに替わっても同じ住所のまま続くので、張ったあとに Wi-Fi を切っても、つながりと集まりが残るかを見る。Apple のサービス（usbmux）は Wi-Fi の住所につなぐので、lockdown に直接つなぐ作り（pymobiledevice3 の TCP の lockdown など）で試す
+- **18:15〜18:17 開発のつながりを Tailscale の住所で張る試し（probe-73 `-viaip`。usbmux の前に中継を置き、Wi-Fi の端末への Connect を決めた住所へ直接つなぐ）**：
+  - 家の Wi-Fi の住所へ直接（`-viaip <家の住所>`）→ lockdown・CoreDeviceProxy のトンネル・画面まで **0.5 秒で通った**（中継の作りは正しい。iPhone のログでも lockdownd が en0 で受けて CoreDeviceProxy を起こした）
+  - **iPhone の Tailscale の住所へ直接 → 62078 の TCP はつながるが、最初の頼み（StartSession）の直後に iPhone 側が切る（EOF・強制切断）**。2 回とも同じ。lockdownd は何もログを出さない。同じ道具・同じ鍵で、違いは iPhone に入ってくる口（Wi-Fi＝en0 か Tailscale＝utun か）だけ → iOS の開発の入口は、Wi-Fi（か USB）の口から来たつながりしか受け付けない（VPN の口から来たものは黙って切る）と見ている
+  - **結論**：開発の仕組み（lockdown → トンネル → testmanagerd → WDA）は、PC から iPhone の Wi-Fi の口へ直接届くときだけ使える。Tailscale を iPhone に入れて上からつなぐ形では、家でも外でも使えない。外で使うには、iPhone から見て「ふつうの Wi-Fi」で、その Wi-Fi 自体が家とつながっている形（持ち歩くルーターが VPN を受け持ち、家のネットとつなぐ。iPhone には Tailscale も要らない）が要る。これは機械が無いのでまだ試せない
+  - 後片付け：ios.exe syslog と probe を止めた。WDA は Tailscale の口で答えていない（閉じている）。ログ syslog-usb.txt・syslog-usb2.txt は devkit\downloads\probe（試しが済んだら片付ける）
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
