@@ -71,8 +71,8 @@
   - 画面でホームに戻ったかは確かめていない（台本に画面を撮る仕組みがなく、モバイル回線では新しいつながりを張れないので別の道からも撮れない）
   - 見つかった不具合：長い待ち（Start-Sleep 240）の pc_powershell を途中で止めると、そのあと約 15 分、pc_powershell が 140 秒で時間切れになり続けた（pc_status・pc_files は動いた。19:22 に戻った）
 - **19:17 カオルの判断でここでやめた**：外から使うには家の Wi-Fi でつながりを張ってから出る必要があり、切れたら外から張り直せない。車につながるかも分からないので、メリットが無い。**残すのは今までどおりの家の Wi-Fi での操作だけ**
-  - 片付け（19:23〜19:25。カオルの了承）：PC の試しの台本と記録（devkit\pymd3-tests）・試し用の道具（devkit\downloads\probe）・RemotePairing の合鍵（.pymobiledevice3 の remote_….plist）を取り置きへ。PC の Tailscale はログアウトしてアンインストール（%LOCALAPPDATA%\Tailscale と入れたときの記録も取り置きへ。C:\ProgramData\Tailscale は管理者だけの場所で中身を動かせず残った）
-  - このセッションからは GitHub のブランチ・リリースを消せない（403）→ ブランチ `stage/wda-tailscale` とリリース probe-71〜73 は残っている。iPhone の Tailscale のアプリはカオルが消す
+  - 片付け（19:23〜19:25。カオルの了承）：PC の試しの台本と記録（devkit\pymd3-tests）・試し用の道具（devkit\downloads\probe）・RemotePairing の合鍵（.pymobiledevice3 の remote_….plist）を取り置きへ。PC の Tailscale はログアウトしてアンインストール（%LOCALAPPDATA%\Tailscale と入れたときの記録も取り置きへ。C:\ProgramData\Tailscale は管理者だけの場所で、道具からは動かせなかった）
+  - このセッションからは GitHub のブランチ・リリース・タグを消せない（403）→ Claude が PC のブラウザにページを開き、カオルが消した（19:26〜19:29。ブランチ `stage/wda-tailscale`・リリースとタグ probe-71〜73。ls-remote で残りなしを確かめた）。C:\ProgramData\Tailscale も管理者の窓からカオルがごみ箱へ（消えたのを確かめた）。iPhone の Tailscale のアプリはカオルが消す
   - 分かったことで残す価値があるもの：PC の起こし方・寝かせ方（上）、Wi-Fi に入り直したあと Apple のサービスが iPhone を見失ったら Appleデバイス のアプリを開き直す、ロック中でも道具は止まらない
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
