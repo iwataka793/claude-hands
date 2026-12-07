@@ -59,6 +59,12 @@
 - 18:31 カオル：持ち歩き用のルーターの案はいったんやめ（重視していない）。外の iPhone を動かす件はここで止めておく
 - **18:35 同じことをしている人を調べた**：Mac の Xcode の無線デバッグを Tailscale 越しに使う道具がいくつもある（RoamRun・xbridge・Nuticast）。どれも iPhone の **RemotePairing（49152 の入口）** の通信を Tailscale で中継する形で、**iPhone が別の Wi-Fi にいれば動くが、モバイル回線では動かない**と書いている。Tailscale 越しに pymobiledevice3 でタップ・スワイプまでする道具（exrector/ios-remote-control。Mac で試しただけ）もある。→ 今日の「Tailscale の上からは使えない」は lockdown（62078）の入口で確かめたことで、RemotePairing の入口ではまだ試していない（直す）。モバイル回線では入口が閉じるのは、ほかの人の結果とも同じ
 - **18:40 カオル「iPhone を区切ると、外で PC を動かせても意味がない」**：回線は 1 つ（iPhone のモバイル回線）のまま、2 つ目の回線は持たない前提。調べ直した：StikJIT（iPhone の中だけで開発の入口を使う道具）の作者も「lockdown は使える口がモバイル回線だけのときは、つながりを断る」と書いている（iPhone の中からつないでも同じ）→ モバイル回線だけで iPhone の画面を動かす道は、iOS の決まりで無い。目的（車の状態を見る・設定する）に直接届く道を探す：①ホンダのサービスが PC（Web）から使えるか（Honda リモート操作のページに「利用できるツール：スマホ・パソコン・クルマ」とあるが、PC で何ができるかは書かれていない）②iPhone のショートカットを外から動かす（公式の仕組み・モバイル回線でも動く。ホンダのアプリが動作を出しているかは未確認）。どちらも、買うフィットに Honda CONNECT が付いているかが先
+- **18:41〜18:47 RemotePairing の入口なら Tailscale 越しに通り、張ったつながりはモバイル回線に替わっても続いた（大きな前進）**：
+  - pymobiledevice3 11.69.1（devkit\pymd3）の `lockdown remotepairing --pair` で、USB の lockdown を使って RemotePairing の鍵を作った（iPhone の確認なし。`%USERPROFILE%\.pymobiledevice3\remote_….plist`。カオルの了承）
+  - devkit\pymd3-tests\rp_test.py：RemotePairing（49152）に家の住所でも **Tailscale の住所でも照合（pair-verify）とトンネルまで通った**（lockdown 62078 は Tailscale からだと切られた。入口によって違う）
+  - devkit\pymd3-tests\rp_hold.py：`UserspaceRsdTunnel(remotepairing_address=(Tailscale の住所, 49152))` で張り、5 秒ごとに DVT で画面（約 227 KB）→ **カオルが Wi-Fi を切っても（Tailscale の道が携帯の IPv6 に替わり、家の住所には届かない状態）画面を撮り続けた**（切り替わりのとき 1 回 10 秒あいただけ）
+  - ただし **モバイル回線のときに新しくつなぐのは拒否**（ConnectionRefused）。家の Wi-Fi にいるうちに張っておけば、外に出ても続く。切れたら Wi-Fi に戻るまで張り直せない
+  - 次に確かめること：この道で WDA（testmanagerd の集まり）を起こして、外でも画面を押せるか／iPhone をロックしたとき・長い時間でも切れないか
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
