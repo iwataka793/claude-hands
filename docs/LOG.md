@@ -22,6 +22,7 @@
   - 画面が消えて寝る（Kernel-Power 506 Idle Timeout／Screen Off Request）→ 507 Input Mouse／Keyboard で起きる。キーボード・マウスで起きる
   - **シャットダウン**（Kernel-Power 187 SetSuspendState・Winlogon のログオフ → 42「Application API」TargetState=6（シャットダウン）EffectiveState=5（休止）＝高速スタートアップで休止）→ 起きるのは 507 Power Button だけ（Wake Source: Unknown・時刻を時計と合わせ直す）。12-01〜12-06 に 13 回。**キーボードで起きなかったのはこちら**。12-06 19:47 のシャットダウンから 12-07 16:12 まで止まっていたので、11:22 に Claude から届かなかった
   - → 遠くから起こすには、PC を「シャットダウン」でなく「スリープ（画面を消す）」で止めておく必要がある。「パソコン消して」はスリープにする
+- **16:38 ロック中の試し（カオルが Win+L）**：LogonUI が動いている（ロック中）状態で、pc_status・pc_powershell（読む台本）は普通に動いた。pc_screenshot は撮れるが、写るのはロック画面の絵だけ（デスクトップは見えない）。iPhone は挿していなかったので未確認（iphone_status はスイッチがオフ）。Security の 4800／4801 はこの台本では読めなかった（管理者が要る見込み）
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
