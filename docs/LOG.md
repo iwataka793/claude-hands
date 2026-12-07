@@ -23,6 +23,7 @@
   - **シャットダウン**（Kernel-Power 187 SetSuspendState・Winlogon のログオフ → 42「Application API」TargetState=6（シャットダウン）EffectiveState=5（休止）＝高速スタートアップで休止）→ 起きるのは 507 Power Button だけ（Wake Source: Unknown・時刻を時計と合わせ直す）。12-01〜12-06 に 13 回。**キーボードで起きなかったのはこちら**。12-06 19:47 のシャットダウンから 12-07 16:12 まで止まっていたので、11:22 に Claude から届かなかった
   - → 遠くから起こすには、PC を「シャットダウン」でなく「スリープ（画面を消す）」で止めておく必要がある。「パソコン消して」はスリープにする
 - **16:38 ロック中の試し（カオルが Win+L）**：LogonUI が動いている（ロック中）状態で、pc_status・pc_powershell（読む台本）は普通に動いた。pc_screenshot は撮れるが、写るのはロック画面の絵だけ（デスクトップは見えない）。iPhone は挿していなかったので未確認（iphone_status はスイッチがオフ）。Security の 4800／4801 はこの台本では読めなかった（管理者が要る見込み）
+- **16:42 スリープのキーの試し（代わりの試し）**：PC の中から keybd_event で VK_SLEEP（0x5F）を押して離した（16:42:18。devkit\sleepkey-test.txt）→ **寝なかった**（Kernel-Power 506 が出ない）。スリープ ボタンの設定は AC・DC とも「スリープ」（1）、keepawake は動いていない（awake.flag は 12-05 から on のまま）。プログラムが作った仮のキーは Windows の電源の入口（ACPI Sleep Button・HID-compliant system controller）を通らないため、と見ている → **AtomS3U の本物の HID のスリープ（System Control の Sleep）が効くかは、この試しでは分からない。部品で確かめる**。寝かせる別の道（道具の SC_MONITORPOWER → スタンバイ）は 11-25 に確かめ済み
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
