@@ -65,6 +65,15 @@
   - devkit\pymd3-tests\rp_hold.py：`UserspaceRsdTunnel(remotepairing_address=(Tailscale の住所, 49152))` で張り、5 秒ごとに DVT で画面（約 227 KB）→ **カオルが Wi-Fi を切っても（Tailscale の道が携帯の IPv6 に替わり、家の住所には届かない状態）画面を撮り続けた**（切り替わりのとき 1 回 10 秒あいただけ）
   - ただし **モバイル回線のときに新しくつなぐのは拒否**（ConnectionRefused）。家の Wi-Fi にいるうちに張っておけば、外に出ても続く。切れたら Wi-Fi に戻るまで張り直せない
   - 次に確かめること：この道で WDA（testmanagerd の集まり）を起こして、外でも画面を押せるか／iPhone をロックしたとき・長い時間でも切れないか
+- **18:54〜19:16 RemotePairing のトンネルの上で WDA を起こし、モバイル回線でも 15 分動いた**：
+  - pymobiledevice3 の `XCUITestService(rsd).run(TestConfig.create_for(rsd, runner_bundle_id=WDA))` で起こすと XCTest のエラー 104（テストの本体が見つからない）。SideStore で入れた WDA は本体がアプリの一番上（`App.app/WebDriverAgentRunner`、.xctest なし）にあるので、環境の `XCTestBundlePath` と構成の `testBundleURL` をそこに向けて直すと起きた（5 秒）。WDA の `USE_IP` をトンネルの iPhone 側の住所にして、トンネルの口だけで待たせた。WDA への HTTP は `rsd.create_service_connection(8100)` で送る（pymobiledevice3 の WdaServiceClient は RSD でも usbmux を使うので使えない）
+  - 19:02 カオルが Wi-Fi を切った（`tailscale ping` が携帯の IPv6 に替わり、家の住所の 62078 は届かない）→ 19:03:20 WDA からホームボタンを押した返事は 200。10 秒ごとの見張り（WDA の status・XCTest で画面の大きさ・testmanagerd）は 19:16:57 に台本が終わるまで全部 200（モバイル回線で約 15 分）
+  - 画面でホームに戻ったかは確かめていない（台本に画面を撮る仕組みがなく、モバイル回線では新しいつながりを張れないので別の道からも撮れない）
+  - 見つかった不具合：長い待ち（Start-Sleep 240）の pc_powershell を途中で止めると、そのあと約 15 分、pc_powershell が 140 秒で時間切れになり続けた（pc_status・pc_files は動いた。19:22 に戻った）
+- **19:17 カオルの判断でここでやめた**：外から使うには家の Wi-Fi でつながりを張ってから出る必要があり、切れたら外から張り直せない。車につながるかも分からないので、メリットが無い。**残すのは今までどおりの家の Wi-Fi での操作だけ**
+  - 片付け（19:23〜19:25。カオルの了承）：PC の試しの台本と記録（devkit\pymd3-tests）・試し用の道具（devkit\downloads\probe）・RemotePairing の合鍵（.pymobiledevice3 の remote_….plist）を取り置きへ。PC の Tailscale はログアウトしてアンインストール（%LOCALAPPDATA%\Tailscale と入れたときの記録も取り置きへ。C:\ProgramData\Tailscale は管理者だけの場所で中身を動かせず残った）
+  - このセッションからは GitHub のブランチ・リリースを消せない（403）→ ブランチ `stage/wda-tailscale` とリリース probe-71〜73 は残っている。iPhone の Tailscale のアプリはカオルが消す
+  - 分かったことで残す価値があるもの：PC の起こし方・寝かせ方（上）、Wi-Fi に入り直したあと Apple のサービスが iPhone を見失ったら Appleデバイス のアプリを開き直す、ロック中でも道具は止まらない
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
