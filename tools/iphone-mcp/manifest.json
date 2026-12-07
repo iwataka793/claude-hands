@@ -67,6 +67,10 @@
       "description": "iCloud バックアップの時刻を読む・1 日より古ければ今すぐ作る／PC のバックアップを取って中（ショートカットなど）を読む"
     },
     {
+      "name": "iphone_autolock",
+      "description": "作業の間「なし」にした自動ロックを元に戻す"
+    },
+    {
       "name": "iphone_lc_install",
       "description": "LiveContainer の中のアプリを入れ替える"
     },

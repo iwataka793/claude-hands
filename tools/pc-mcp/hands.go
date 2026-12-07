@@ -342,6 +342,8 @@ func (a *Agent) handsStart(ctx context.Context, title string) Reply {
 	if t := currentTask(); t != nil {
 		r := a.handsDone(ctx)
 		pre = append(pre, "（前の作業「"+t.Title+"」が開いたままだったので閉じた）", r.Text, "")
+	} else if m := iphoneAutoLockRestore(ctx); m != "" {
+		pre = append(pre, "（前の作業で iPhone の自動ロックが「なし」のまま残っていた）", m, "")
 	}
 	if strings.TrimSpace(title) == "" {
 		title = "（題名なし）"
@@ -365,6 +367,7 @@ func (a *Agent) handsDone(ctx context.Context) Reply {
 	if t == nil {
 		return errText("始めた作業がありません（hands action=start title=…）")
 	}
+	al := iphoneAutoLockRestore(ctx) // 作業の間「なし」にした iPhone の自動ロックを戻す（作業を閉じる前に。戻した記録もこの作業に入る）
 	t.End = time.Now()
 	if t.Before != "" {
 		if h, err := gitSnapshot(ctx, t.ID+" 後："+t.Title); err == nil {
@@ -373,6 +376,9 @@ func (a *Agent) handsDone(ctx context.Context) Reply {
 	}
 	appendTimeline(tlEntry{T: t.End, Hand: "pc", Tool: "hands", Args: "done " + t.Title, OK: true, Task: t.ID})
 	rep := a.report(ctx, t)
+	if al != "" {
+		rep += "\n" + al
+	}
 	_ = saveTaskFile(filepath.Join(doneDir(), t.ID+".json"), t)
 	_ = os.WriteFile(filepath.Join(doneDir(), t.ID+".txt"), []byte(strings.ReplaceAll(rep, "\n", "\r\n")), 0o644)
 	_ = os.Remove(taskFile())
@@ -642,4 +648,21 @@ func (a *Agent) restoreGit(ctx context.Context, before, after string) []string {
 		out = append(out, "  作ったファイルを取り置きへ："+oneLine(r.Text, 400))
 	}
 	return out
+}
+
+// iphoneAutoLockRestore：iPhone の道具が作業の間「なし」にした自動ロック（devkit\iphone-mcp\autolock.json）が
+// あれば、連動の口から iphone_autolock action=restore を呼んで戻す。何も無ければ空（2026-12-07。iphone-mcp/autolock.go）。
+// 戻せなくても作業は閉じる（なしのまま、と返す。LIVE の窓の CHECK にも出る）。
+func iphoneAutoLockRestore(ctx context.Context) string {
+	if _, err := os.Stat(filepath.Join(iphoneStateDir(), "autolock.json")); err != nil {
+		return ""
+	}
+	r := callIPhoneLink(ctx, "iphone_autolock", map[string]any{"action": "restore"})
+	if r.IsError {
+		if strings.Contains(r.Text, "なし」のまま") {
+			return r.Text
+		}
+		return "iPhone の自動ロックを戻せなかった。「なし」のまま：" + clip(r.Text, 300)
+	}
+	return r.Text
 }

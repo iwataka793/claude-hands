@@ -73,59 +73,12 @@ func main() {
 	if wdaIdleMin <= 0 {
 		wdaIdleMin = 5
 	}
-	// 見張り：スイッチがオフになった／しばらく使われていない → 全部切る
+	// 見張り：スイッチがオフになった／しばらく使われていない → 全部切る。
+	// iPhone の画面は動かさない（自動ロックを戻すのは hands done・iphone_autolock の中だけ。autolock.go。2026-12-07）
 	go func() {
-		restoreFails := 0
-		var lastTry time.Time // つながっていないときに、戻すためにつなぎに行った時刻（2 分に 1 回まで）
 		for range time.Tick(15 * time.Second) {
 			a.phone.StopWDAIfIdle(time.Duration(wdaIdleMin) * time.Minute)
-			expired := a.sw.IdleExpired()
-			mode := a.sw.Current()
-			pending := false
-			if mode == ModeOperate {
-				restoreFails = 0
-			}
-			// 自動ロックを戻すのは、操作も可でなくなったとき、または 5 分使っていないとき（2026-12-04：12/2 10:29 に「なし」に
-			// したまま iPhone が外れ、12/4 まで 2 日戻らなかった。操作中だけ「なし」にして、使っていない間は元に戻しておく）
-			idleLong := mode == ModeOperate && a.sw.IdleFor() >= autoLockIdle
-			if mode != ModeOperate || idleLong {
-				resetAutoLockCheck()
-				// 道具が「なし」にした自動ロックを元に戻す（autolock.go）。ロック中なら、外れるまでつないだまま 15 秒ごとに試す
-				// つながっていなくても（道具を入れ直した・つながる前にスイッチを切った）、戻すものが残っていればつなぎに行く
-				connected := a.phone.Connected()
-				if _, ok := a.alLoad(); ok && restoreFails < 3 && (connected || time.Since(lastTry) >= 2*time.Minute) {
-					ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-					done, why := false, ""
-					if !connected {
-						lastTry = time.Now()
-						if err := a.phone.Ensure(ctx); err != nil {
-							why = "つなげない"
-							slog.Info("autolock: restore waits (cannot connect)", "error", err)
-						}
-					}
-					if why == "" {
-						done, why = a.restoreAutoLock(ctx)
-					}
-					cancel()
-					switch {
-					case why == "つなげない":
-						// iPhone が外れている・PC が眠っていた。数えずに 2 分後にまた試す
-					case done:
-						restoreFails = 0
-					case why == "ロック中":
-						pending = true // 外れたら戻す（ロック中を確かめるのは軽い）
-					default:
-						// 画面の操作でうまくいかないときは、カオルの iPhone を 15 秒ごとに設定へ飛ばし続けないよう 3 回まで
-						restoreFails++
-						pending = restoreFails < 3
-						slog.Warn("autolock: restore failed", "why", why, "fails", restoreFails)
-						if !pending {
-							appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを元に戻せなかった（設定で戻してください）", OK: false, Res: oneLine(why, 200)})
-						}
-					}
-				}
-			}
-			if (expired || mode == ModeOff) && !pending {
+			if a.sw.IdleExpired() || a.sw.Current() == ModeOff {
 				if a.phone.Connected() {
 					a.phone.Disconnect()
 				}
@@ -140,14 +93,21 @@ func main() {
 	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		slog.Error("server", "error", err)
 	}
-	if _, ok := a.alLoad(); ok && a.phone.Connected() { // 閉じる前に自動ロックを戻す（ロック中なら次につないだときに戻す）
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		if done, why := a.restoreAutoLock(ctx); !done {
-			slog.Info("autolock: restore at exit failed", "why", why)
-		}
-		cancel()
-	}
 	a.phone.Disconnect()
+}
+
+type autoLockIn struct {
+	whyArg
+	Action string `json:"action,omitempty" jsonschema:"restore（戻す）"`
+}
+
+// withNote：手の結果の頭に一行（自動ロックを「なし」にした、など）を添える。
+func withNote(r *mcp.CallToolResult, note string) *mcp.CallToolResult {
+	if note == "" || r == nil {
+		return r
+	}
+	r.Content = append([]mcp.Content{&mcp.TextContent{Text: note}}, r.Content...)
+	return r
 }
 
 func text(s string) *mcp.CallToolResult {
@@ -497,10 +457,11 @@ func (a *app) register(s *mcp.Server) {
 				}
 				return text(m), nil, nil
 			}
-			if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+			note, err := a.keepAwake(ctx) // 作業の間は自動ロックを止める・ロック中なら待つ（autolock.go）
+			if err != nil {
 				return fail("%v", err), nil, nil
 			}
-			return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opApp(ctx, in.Action, in.Bundle, in.URL) }), nil, nil
+			return withNote(a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.opApp(ctx, in.Action, in.Bundle, in.URL) }), note), nil, nil
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "iphone_backup", Description: "iPhone のバックアップ。PC のバックアップ（action=local_*）は画面を使わずに中を読むため：local で取り始め（iPhone でカオルがパスコードを入れる。約 6 分）、local_status で様子、local_shortcuts・local_files・local_cat で読む（見るだけで使える）。iCloud バックアップ（守る用は iCloud に任せる。docs/MCP.md）：read で「最後に作成されたバックアップ」を読む。ensure は大きめの iPhone の操作（設定をまとめて変える・アプリを消す・入れ替える）の前に使う：1 日より古いときだけ「今すぐバックアップを作成」を押し、取れたかを読み直す（押すかは道具の決まりで決まる）。取れなければ CHECK の窓で知らせるので、大きめの操作には進まずカオルに聞く。入れるもの・自動のバックアップ・消す・容量はカオルが決める。設定の画面を押して進むので操作も可のときだけ"},
@@ -534,10 +495,11 @@ func (a *app) register(s *mcp.Server) {
 				if r := a.gate(ModeOperate); r != nil {
 					return r, nil, nil
 				}
-				if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+				note, err := a.keepAwake(ctx) // 作業の間は自動ロックを止める・ロック中なら待つ（autolock.go）
+				if err != nil {
 					return fail("%v", err), nil, nil
 				}
-				return a.runScript(ctx, in), nil, nil
+				return withNote(a.runScript(ctx, in), note), nil, nil
 			}
 			need := ModeView
 			for _, st := range in.Steps {
@@ -552,10 +514,13 @@ func (a *app) register(s *mcp.Server) {
 			if w := stepsFinal(in.Steps); w != "" { // E：戻せない操作の最後のボタン
 				return fail("E（戻せない操作の最後の一押し）：iPhone の「%s」は Claude は押しません。ここまで進めた画面をカオルに見せて、押すのはカオル", w), nil, nil
 			}
+			awakeNote := ""
 			if need == ModeOperate {
-				if err := a.keepAwake(ctx); err != nil { // 自動ロックを止める・ロック中なら待つ（autolock.go）
+				note, err := a.keepAwake(ctx) // 作業の間は自動ロックを止める・ロック中なら待つ（autolock.go）
+				if err != nil {
 					return fail("%v", err), nil, nil
 				}
+				awakeNote = note
 			}
 			if len(in.Steps) == 1 {
 				// 1 手だけ：前の 1 つずつの道具と同じ（前後の画面を比べて、変わったときだけ画面を付ける）
@@ -578,9 +543,27 @@ func (a *app) register(s *mcp.Server) {
 					}
 					return text(m), nil, nil
 				}
-				return a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.runStep(ctx, st) }), nil, nil
+				return withNote(a.act(ctx, afterOpts{Show: in.Show, Log: in.Log}, func() (string, error) { return a.runStep(ctx, st) }), awakeNote), nil, nil
 			}
-			return a.runSteps(ctx, in), nil, nil
+			return withNote(a.runSteps(ctx, in), awakeNote), nil, nil
+		})
+
+	mcp.AddTool(s, &mcp.Tool{Name: "iphone_autolock", Description: "iPhone の自動ロックを、道具が作業の間「なし」にする前の値に戻す（action=restore）。ふつうは PC の道具の hands done が呼ぶ。iphone_status に「なしのまま残っている」と出たとき、Claude が戻すのにも使う。設定の画面を開いて戻すので操作も可のときだけ"},
+		func(ctx context.Context, req *mcp.CallToolRequest, in autoLockIn) (*mcp.CallToolResult, any, error) {
+			if in.Action != "" && in.Action != "restore" {
+				return fail("action は restore だけ"), nil, nil
+			}
+			if _, ok := a.alLoad(); !ok {
+				return text("iPhone の自動ロック：戻すものはない（道具は変えていない）"), nil, nil
+			}
+			if r := a.gate(ModeOperate); r != nil {
+				return r, nil, nil
+			}
+			m, ok := a.autoLockRestoreTool(ctx)
+			if !ok {
+				return fail("%s", m), nil, nil
+			}
+			return text(m), nil, nil
 		})
 
 	mcp.AddTool(s, &mcp.Tool{Name: "iphone_lc_install", Description: "GitHub の claude-hands の Releases から IPA を取り、LiveContainer の中のアプリを上書きする（前の中身は PC に控え）。LiveContainer を終わらせてから入れる。入れた後は iphone_app activate → iphone_tap_text「実行」で起動。操作も可のときだけ"},

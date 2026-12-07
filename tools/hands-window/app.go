@@ -156,7 +156,7 @@ var toolWords = map[string]string{
 	"pc_powershell": "PowerShell を動かした", "pc_trash": "消した（取り置きへ）", "pc_open": "開いた", "pc_ui_do": "窓の部品を押した",
 	"pc_keys": "キーを打った", "pc_ui": "窓の部品を読んだ", "pc_screenshot": "画面を撮った", "pc_files": "ファイルを読んだ",
 	"pc_disk": "容量を調べた", "pc_problems": "不具合の記録を読んだ", "pc_processes": "動いているものを見た", "pc_apps": "アプリを見た",
-	"pc_windows": "窓の一覧を見た", "hands": "作業の区切り",
+	"pc_windows": "窓の一覧を見た", "hands": "作業の区切り", "iphone_autolock": "iPhone の自動ロックを戻した",
 	"browser_tabs": "タブ", "browser_read": "ページを読んだ", "browser_do": "ページを操作した", "browser_js": "ページで台本を動かした", "browser_screenshot": "ページを撮った",
 	"iphone_do": "動かした", "iphone_tap": "押した", "iphone_tap_text": "押した", "iphone_type": "打った", "iphone_swipe": "なぞった", "iphone_steps": "まとめて操作した",
 	"iphone_app": "アプリを開いた・閉じた", "iphone_screenshot": "画面を撮った", "iphone_elements": "画面の部品を読んだ", "iphone_info": "中の様子を見た",
@@ -298,7 +298,35 @@ func checkNotes() ([]string, string) {
 			}
 		}
 	}
+	if n, w := autoLockLeftover(); n != "" { // iPhone の自動ロックが「なし」のまま残っている（2026-12-07）
+		notes = append(notes, n)
+		if w > when {
+			when = w
+		}
+	}
 	return notes, when
+}
+
+// autoLockLeftover：iPhone の道具が作業の間「なし」にした自動ロック（devkit\iphone-mcp\autolock.json）が、
+// その作業が閉じたあとも残っていれば知らせの一行（iphone-mcp/autolock.go。戻すのは hands done・start か iphone_autolock）
+func autoLockLeftover() (string, string) {
+	b, err := os.ReadFile(filepath.Join(home(), "devkit", "iphone-mcp", "autolock.json"))
+	if err != nil {
+		return "", ""
+	}
+	var st struct {
+		Prev      string    `json:"prev"`
+		At        time.Time `json:"at"`
+		Task      string    `json:"task"`
+		TaskTitle string    `json:"task_title"`
+	}
+	if json.Unmarshal(b, &st) != nil || st.Prev == "" {
+		return "", ""
+	}
+	if t := currentTask(); t != nil && t.ID == st.Task {
+		return "", "" // 作業の途中（hands done で戻す）
+	}
+	return fmt.Sprintf("iPhone の自動ロックが「なし」のまま（元は %s。作業「%s」で戻せなかった）。次の作業の始めに Claude が戻す。急ぐなら設定で戻してよい", st.Prev, st.TaskTitle), st.At.Format("2006-01-02 15:04")
 }
 
 // checkClosedOn：カオルが CHECK を閉じた日（yyyy-mm-dd）

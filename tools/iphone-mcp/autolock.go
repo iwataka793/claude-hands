@@ -2,12 +2,19 @@ package main
 
 // 自動ロックを止める（2026-12-02。カオル「開発のとき、ロックしているのに気づかずにエージェントが止まっているのが嫌」）
 //
-// スイッチが「操作も可」で画面を動かす手を最初に使うとき、設定の「自動ロック」を「なし」にして、元の値を
-// %USERPROFILE%\devkit\iphone-mcp\autolock.json に控える。スイッチが「操作も可」でなくなったら
-// （カオルが切った・30 分使わずに自動でオフ・見るだけ）か、操作も可のままでも 5 分使わなかったら（2026-12-04 から）、
-// 控えの値に戻してから控えを消す。次に画面を動かす手を使うと、また「なし」にする。
-// 戻すときに iPhone がロック中なら、つながっている間は 15 秒ごとに試し、外れたときに戻す。
-// 道具が止まるとき（Claude デスクトップを閉じた）も戻す。戻せずに残った控えは、次につないだときに戻す。
+// 2026-12-07 に作り直した（カオル「Claude への指示に関係なく動いている部分がある」→「処理をするときに止めて、終わったら戻す」）：
+// iPhone の画面を動かすのは、Claude の指示か、作業の区切り（hands start・done）の中だけ。道具が裏で勝手に設定を開かない。
+//
+//   - 「なし」にする：作業（%USERPROFILE%\devkit\hands\task.json）が開いていて、Claude が画面を動かす手を
+//     その作業で最初に使うとき。元の値と作業の番号を %USERPROFILE%\devkit\iphone-mcp\autolock.json に控え、
+//     その手の結果に「なしにした」と出す。作業を開かずに動かすときは触らない
+//   - 戻す：iphone_autolock action=restore。PC の道具の hands done（と、前の控えが残っているときの hands start）が
+//     連動の口から呼び、DONE の報告に結果を載せる。Claude が戻し忘れを戻すときにも使う
+//   - 戻せなかったとき（ロック中・スイッチが足りない・Claude デスクトップが閉じた）は、勝手には戻さない。
+//     iphone_status と LIVE の窓（CHECK）に「なしのまま」と出し、次の作業の始めか iphone_autolock で戻す
+//   - 前にあった「5 分使わなければ戻す」「スイッチが切れたら戻す」「閉じるときに戻す」は消した
+//     （20:41 に作業の途中で戻ってロックがかかり、23:17 にカオルが使っている最中に設定へ飛んだため）
+//
 // 道具は控えのある間だけ「自分が変えた」と扱い、カオルがはじめから「なし」にしていたものは触らない。
 // 設定の場所（iOS 27.2.1 で確かめた）：設定 → 検索「自動ロック」→「自動ロック、画面表示と明るさ」→
 // 30秒・1分・2分・3分・4分・5分・なし の行。今の値は「checkmark」の部品と同じ高さの行。
@@ -28,21 +35,37 @@ import (
 
 const prefsBundle = "com.apple.Preferences"
 
-// autoLockIdle：操作も可のままでも、これだけ使わなければ自動ロックを元に戻す
-const autoLockIdle = 5 * time.Minute
-
 var autoLockOptions = []string{"30秒", "1分", "2分", "3分", "4分", "5分", "なし"}
 
 type autoLockState struct {
-	Prev string    `json:"prev"` // 道具が変える前の値
-	At   time.Time `json:"at"`
+	Prev      string    `json:"prev"` // 道具が変える前の値
+	At        time.Time `json:"at"`
+	Task      string    `json:"task,omitempty"`       // 「なし」にした作業の番号（hands start）
+	TaskTitle string    `json:"task_title,omitempty"` // その題名（LIVE の窓・iphone_status に出す）
 }
 
 var (
-	alMu      sync.Mutex
-	alChecked bool      // この「操作も可」の間に、もう確かめた（はじめから「なし」だったときも）
-	alTried   time.Time // うまくいかなかったときに、すぐ何度も試さない
+	alMu        sync.Mutex
+	alNoneTask  string    // この作業では、はじめから「なし」だった（カオルの設定。もう確かめない）
+	alTried     time.Time // うまくいかなかったときに、すぐ何度も試さない
+	alTriedTask string
 )
+
+// openTask：いま開いている作業（PC の道具の hands start〜done。task.json）。無ければ ok=false。
+func openTask() (id, title string, ok bool) {
+	b, err := os.ReadFile(filepath.Join(handsUserDir(), "task.json"))
+	if err != nil {
+		return "", "", false
+	}
+	var t struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if json.Unmarshal(b, &t) != nil || t.ID == "" {
+		return "", "", false
+	}
+	return t.ID, t.Title, true
+}
 
 func (a *app) alFile() string { return filepath.Join(a.stateDir, "autolock.json") }
 
@@ -57,61 +80,74 @@ func (a *app) alLoad() (autoLockState, bool) {
 
 // AutoLockNote は iphone_status に出す一行。
 func (a *app) AutoLockNote() string {
-	if st, ok := a.alLoad(); ok {
-		return fmt.Sprintf("道具が「なし」にしている（元は %s。%s から。スイッチが操作も可でなくなるか、5 分使わなければ戻す）", st.Prev, st.At.Format("01/02 15:04"))
+	st, ok := a.alLoad()
+	if !ok {
+		return "道具は変えていない"
 	}
-	return "道具は変えていない"
+	id, _, open := openTask()
+	if open && id == st.Task {
+		return fmt.Sprintf("道具が「なし」にしている（元は %s。%s から。作業「%s」の間だけ。hands done で戻す）", st.Prev, st.At.Format("01/02 15:04"), st.TaskTitle)
+	}
+	return fmt.Sprintf("「なし」のまま残っている（元は %s。%s から。作業「%s」で戻せなかった）。iphone_autolock action=restore か、次の hands start で戻す", st.Prev, st.At.Format("01/02 15:04"), st.TaskTitle)
 }
 
-// keepAwake：画面を動かす手の前に呼ぶ。この「操作も可」の間にまだなら、自動ロックを「なし」にする。
-// ロック中なら外れるのを待ち、外れなければそのエラーを返す（ほかのうまくいかなかったことは記録だけ）。
-func (a *app) keepAwake(ctx context.Context) error {
+// keepAwake：画面を動かす手の前に呼ぶ。作業が開いていて、その作業でまだなら、自動ロックを「なし」にする。
+// 「なし」にしたら、手の結果に添える一行を返す。ロック中なら外れるのを待ち、外れなければそのエラーを返す
+// （ほかのうまくいかなかったことは記録と一行だけ）。
+func (a *app) keepAwake(ctx context.Context) (string, error) {
 	if strings.EqualFold(env("IPHONE_MCP_KEEP_AWAKE", "on"), "off") {
-		return nil
+		return "", nil
+	}
+	id, title, open := openTask()
+	if !open {
+		return "", nil // 作業の区切りが無いときは触らない
 	}
 	alMu.Lock()
 	defer alMu.Unlock()
-	if alChecked {
-		return nil
+	if st, ok := a.alLoad(); ok {
+		if st.Task != id { // 前の作業の控えが残っている：この作業が引き継ぐ（hands done で戻す）
+			st.Task, st.TaskTitle = id, title
+			b, _ := json.Marshal(st)
+			_ = os.WriteFile(a.alFile(), b, 0o644)
+		}
+		return "", nil
 	}
-	if _, ok := a.alLoad(); ok {
-		alChecked = true // もう「なし」にしてある（控えあり）
-		return nil
+	if alNoneTask == id {
+		return "", nil
 	}
-	if !alTried.IsZero() && time.Since(alTried) < 5*time.Minute {
-		return nil
+	if alTriedTask == id && time.Since(alTried) < 5*time.Minute {
+		return "", nil
 	}
 	if err := a.phone.ensureAwake(ctx, lockWaitMax); err != nil {
 		if isLockErr(err) {
-			return err
+			return "", err
 		}
-		return nil // つながらないなら、あとの手が同じエラーを返す
+		return "", nil // つながらないなら、あとの手が同じエラーを返す
 	}
-	alTried = time.Now()
+	alTried, alTriedTask = time.Now(), id
 	prev, err := a.setAutoLock(ctx, "なし")
 	if err != nil {
 		slog.Warn("autolock: could not set", "error", err)
 		appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを「なし」にできなかった", OK: false, Res: oneLine(err.Error(), 200)})
-		return nil
+		return "（iPhone の自動ロックを「なし」にできなかった：" + oneLine(err.Error(), 120) + "。ロックで止まるかもしれない）", nil
 	}
-	alChecked = true
 	if prev == "なし" {
+		alNoneTask = id
 		slog.Info("autolock: already none (Kaoru's setting). leave it")
-		return nil
+		return "", nil
 	}
-	st := autoLockState{Prev: prev, At: time.Now()}
+	st := autoLockState{Prev: prev, At: time.Now(), Task: id, TaskTitle: title}
 	b, _ := json.Marshal(st)
 	_ = os.WriteFile(a.alFile(), b, 0o644)
-	slog.Info("autolock: set none", "prev", prev)
-	appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを「なし」にした（元は " + prev + "。スイッチを切ると戻す）", OK: true})
-	return nil
+	slog.Info("autolock: set none", "prev", prev, "task", id)
+	appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを「なし」にした（元は " + prev + "。hands done で戻す）", OK: true})
+	return "（作業の間、iPhone の自動ロックを「なし」にした。元は " + prev + "。hands done で戻す）", nil
 }
 
-// restoreAutoLock：控えがあれば元の値に戻して控えを消す。ロック中なら何もせず false。
+// restoreAutoLock：控えがあれば元の値に戻して控えを消す。ロック中なら何もせず false と「ロック中」。
 func (a *app) restoreAutoLock(ctx context.Context) (bool, string) {
 	alMu.Lock()
 	defer alMu.Unlock()
-	alChecked = false
 	st, ok := a.alLoad()
 	if !ok {
 		return true, ""
@@ -126,16 +162,30 @@ func (a *app) restoreAutoLock(ctx context.Context) (bool, string) {
 	}
 	_ = os.Remove(a.alFile())
 	slog.Info("autolock: restored", "value", st.Prev)
-	appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを元（" + st.Prev + "）に戻した", OK: true})
+	e := tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを元（" + st.Prev + "）に戻した", OK: true}
+	appendTimeline(e)
 	return true, ""
 }
 
-// resetAutoLockCheck：スイッチが「操作も可」でなくなったら、次に操作も可になったときにもう一度確かめる。
-func resetAutoLockCheck() {
-	alMu.Lock()
-	alChecked = false
-	alTried = time.Time{}
-	alMu.Unlock()
+// autoLockRestoreTool：iphone_autolock action=restore の中身（Claude の指示か、hands done・start から呼ばれる）。
+func (a *app) autoLockRestoreTool(ctx context.Context) (string, bool) {
+	st, ok := a.alLoad()
+	if !ok {
+		return "iPhone の自動ロック：戻すものはない（道具は変えていない）", true
+	}
+	if err := a.phone.Ensure(ctx); err != nil {
+		return fmt.Sprintf("iPhone の自動ロックを戻せなかった（iPhone につなげない：%s）。「なし」のまま（元は %s）", oneLine(err.Error(), 120), st.Prev), false
+	}
+	done, why := a.restoreAutoLock(ctx)
+	switch {
+	case done:
+		return fmt.Sprintf("iPhone の自動ロックを元（%s）に戻した", st.Prev), true
+	case why == "ロック中":
+		return fmt.Sprintf("iPhone がロック中なので自動ロックを戻せなかった。「なし」のまま（元は %s）。外れたら iphone_autolock action=restore", st.Prev), false
+	default:
+		appendTimeline(tlEntry{T: time.Now(), Hand: "iphone", Tool: "iPhone の自動ロックを元に戻せなかった", OK: false, Res: oneLine(why, 200)})
+		return fmt.Sprintf("iPhone の自動ロックを戻せなかった（%s）。「なし」のまま（元は %s）", oneLine(why, 160), st.Prev), false
+	}
 }
 
 // frontBundle：いま前に出ているアプリの bundle id（WDA）。

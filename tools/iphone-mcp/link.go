@@ -34,6 +34,7 @@ import (
 var linkTools = map[string]bool{
 	"iphone_app": true, "iphone_clipboard": true, "iphone_do": true, "iphone_wait": true, "iphone_elements": true,
 	"iphone_info": true, "iphone_logs": true, "iphone_backup": true,
+	"iphone_autolock": true, // hands done・start が、作業の間「なし」にした自動ロックを戻す（autolock.go。2026-12-07）
 	"iphone_screenshot": true, // COMPARE（PC と iPhone の画面を並べる。常駐役が画像を受け取る）
 }
 
