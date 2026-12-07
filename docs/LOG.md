@@ -39,6 +39,7 @@
 - 17:30 iPhone に Tailscale を入れた（App Store・前に入手済みの無料アプリで認証なし）。開いて最初の画面まで。サインインと VPN の許可はカオル
 - **17:36 Tailscale を PC と iPhone に入れた**：iPhone は App Store → 通知を許可 → VPN 構成を追加（許可・パスコードはカオル）→ Log In はカオル（Gmail のアカウント）→ Connected。PC は winget の Tailscale.Tailscale 1.106.4（公式の msi・ハッシュ確認済み・コード 0）、サインインはカオル（同じアカウント）。`tailscale status` で PC と iPhone の 2 台。Tailscale を入れたあとも claude-hands は Wi-Fi で iPhone を動かせた
 - **17:38 Tailscale 越しに iPhone の同期の口（62078）に届いた**（iPhone はまだ家の Wi-Fi）：`tailscale ping` は 5 ms（家の IPv6 で直接）。iPhone の Tailscale の住所で 62078 が開いている＝iOS は VPN 側でも同期の口を受け付ける。次：iPhone の Wi-Fi を切ってモバイル回線だけで同じことを試す
+- **17:39 iPhone をモバイル回線だけにした（Wi-Fi オフ・Tailscale オン）**：`tailscale ping` は届く（東京の中継 DERP(tok) で 42〜67 ms → すぐ携帯の IPv6 で直接 41 ms）。**でも同期の口 62078 は Tailscale の IPv4・IPv6 どちらでも 4 回とも届かない** → iOS の同期の口（lockdown の Wi-Fi 同期）は、iPhone が Wi-Fi にいるときしか開かない。今の claude-hands のつなぎ方（同期の口 → CoreDeviceProxy のトンネル）は外では使えない。次に試す：iOS 17 からの別の入口 RemotePairing（`_remotepairing._tcp`。Xcode の無線のつなぎ方）が、Wi-Fi なしでも VPN 側で開くか（Wi-Fi に戻して mDNS で口の番号を取る → Wi-Fi を切って Tailscale 越しにその番号へ）
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
