@@ -43,6 +43,8 @@
 - **17:41〜17:46 もう 1 つの入口 RemotePairing も試した**：家の Wi-Fi で mDNS の SRV を読むと `_remotepairing._tcp` は 49152、`_apple-mobdev2._tcp` は 32498（32498 は開いていない。同期の口は 62078）。Wi-Fi のときは 49152・62078 とも家の住所・Tailscale の住所の両方で開いている → **Claude がコントロールセンターから Wi-Fi を切ると（17:45）、Tailscale は届く（携帯の IPv6 で直接 41 ms）のに 49152・62078 とも 3 回とも届かない**。iOS は Wi-Fi にいないとき、開発用の入口をどちらも閉じる
   - 同じときに分かったこと：**iPhone が Wi-Fi を離れて戻ると、Apple のサービス（AppleMobileDeviceProcess）の一覧が空のまま戻らない**（17:42。iPhone は Wi-Fi で 62078 が開いているのに一覧が空 →「iPhone がロックされています」と出た。カオルはロックを外していた）。「Appleデバイス」を開き直すと一覧に出た（17:44）。16:12 のときも同じ原因の見込み → 道具の手直しの案：一覧が空で 62078 に届くときは「Appleデバイス」を開き直す（カオルに聞いてから）
   - 次の案（カオルと決める）：A）外でも iPhone をどこかの Wi-Fi（車の Wi-Fi・ポケット Wi-Fi など）につなげば入口が開くか試す（家以外の Wi-Fi で Tailscale の住所へ届くか）。B）iPhone の中で動く WDA を Tailscale の口でだけ待たせて、開発用の入口を使わずに操作する（安全の作りを先に決める。今は家の Wi-Fi から届かないようトンネルの口だけで待たせている）
+- **17:55 WDA を Tailscale の口だけで待たせた（試しの道具 probe-71・ブランチ stage/wda-tailscale・カオルの許可）**：`probe.exe -conn network -shots 0 -wda -wdaip <iPhone の Tailscale の住所> -keep` → WDA は USE_IP にした Tailscale の住所の 8100 番で 3.1 秒で答えた（PC から Tailscale 越しに直接。トンネルを通さない）。そのあと testmanagerd のつながりを切ると、go-ios が自分から「Killing test runner」を送って WDA を止めた（その後は 8100 が拒否）＝これは go-ios の止め方で、Wi-Fi が急に切れたときに WDA が残るかはまだ分からない → probe に -hold（切らずに見張る）を足して試す
+  - Wi-Fi が戻るたびに Apple のサービスが iPhone を見失う件は 17:51 にもう一度起きた（「Appleデバイス」を開き直して直った）
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
