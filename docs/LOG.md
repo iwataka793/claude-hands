@@ -45,6 +45,8 @@
   - 次の案（カオルと決める）：A）外でも iPhone をどこかの Wi-Fi（車の Wi-Fi・ポケット Wi-Fi など）につなげば入口が開くか試す（家以外の Wi-Fi で Tailscale の住所へ届くか）。B）iPhone の中で動く WDA を Tailscale の口でだけ待たせて、開発用の入口を使わずに操作する（安全の作りを先に決める。今は家の Wi-Fi から届かないようトンネルの口だけで待たせている）
 - **17:55 WDA を Tailscale の口だけで待たせた（試しの道具 probe-71・ブランチ stage/wda-tailscale・カオルの許可）**：`probe.exe -conn network -shots 0 -wda -wdaip <iPhone の Tailscale の住所> -keep` → WDA は USE_IP にした Tailscale の住所の 8100 番で 3.1 秒で答えた（PC から Tailscale 越しに直接。トンネルを通さない）。そのあと testmanagerd のつながりを切ると、go-ios が自分から「Killing test runner」を送って WDA を止めた（その後は 8100 が拒否）＝これは go-ios の止め方で、Wi-Fi が急に切れたときに WDA が残るかはまだ分からない → probe に -hold（切らずに見張る）を足して試す
   - Wi-Fi が戻るたびに Apple のサービスが iPhone を見失う件は 17:51 にもう一度起きた（「Appleデバイス」を開き直して直った）
+- **17:59 Wi-Fi が急に切れても WDA が残るか（probe-72 `-hold 150 -keep`）→ 残らない**：WDA は Tailscale の住所で 35 秒まで 200 → カオルが Wi-Fi を切る → 39.9 秒に testmanagerd が「lost connection」→ そのあとも 50 秒（約 10〜15 秒）までは Tailscale 越しに 200 → **57 秒から 8100 が拒否（WDA が iOS に止められた）**。Tailscale の道は生きたまま（拒否＝届いているが待つ人がいない）。iOS は操作をはじめたつながり（testmanagerd）が切れると、十数秒でテストの係（WDA）を終わらせる。開発の入口は Wi-Fi のときしか開かないので、**モバイル回線だけで iPhone の画面を動かす道（開発用の仕組みを使う形）はここで行き止まり**
+  - 残る道（カオルと決める）：自分専用の安全な Wi-Fi（ポケット Wi-Fi・車内 Wi-Fi）に iPhone をつなぐ／画面を動かさずに頼む形（ホンダのアプリのショートカット〈Siri〉の動作を、外から合図で動かす）
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
