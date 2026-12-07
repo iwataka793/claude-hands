@@ -58,6 +58,7 @@
   - 後片付け：ios.exe syslog と probe を止めた。WDA は Tailscale の口で答えていない（閉じている）。ログ syslog-usb.txt・syslog-usb2.txt は devkit\downloads\probe（試しが済んだら片付ける）
 - 18:31 カオル：持ち歩き用のルーターの案はいったんやめ（重視していない）。外の iPhone を動かす件はここで止めておく
 - **18:35 同じことをしている人を調べた**：Mac の Xcode の無線デバッグを Tailscale 越しに使う道具がいくつもある（RoamRun・xbridge・Nuticast）。どれも iPhone の **RemotePairing（49152 の入口）** の通信を Tailscale で中継する形で、**iPhone が別の Wi-Fi にいれば動くが、モバイル回線では動かない**と書いている。Tailscale 越しに pymobiledevice3 でタップ・スワイプまでする道具（exrector/ios-remote-control。Mac で試しただけ）もある。→ 今日の「Tailscale の上からは使えない」は lockdown（62078）の入口で確かめたことで、RemotePairing の入口ではまだ試していない（直す）。モバイル回線では入口が閉じるのは、ほかの人の結果とも同じ
+- **18:40 カオル「iPhone を区切ると、外で PC を動かせても意味がない」**：回線は 1 つ（iPhone のモバイル回線）のまま、2 つ目の回線は持たない前提。調べ直した：StikJIT（iPhone の中だけで開発の入口を使う道具）の作者も「lockdown は使える口がモバイル回線だけのときは、つながりを断る」と書いている（iPhone の中からつないでも同じ）→ モバイル回線だけで iPhone の画面を動かす道は、iOS の決まりで無い。目的（車の状態を見る・設定する）に直接届く道を探す：①ホンダのサービスが PC（Web）から使えるか（Honda リモート操作のページに「利用できるツール：スマホ・パソコン・クルマ」とあるが、PC で何ができるかは書かれていない）②iPhone のショートカットを外から動かす（公式の仕組み・モバイル回線でも動く。ホンダのアプリが動作を出しているかは未確認）。どちらも、買うフィットに Honda CONNECT が付いているかが先
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
