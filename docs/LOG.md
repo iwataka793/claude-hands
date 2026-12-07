@@ -34,6 +34,7 @@
 - **17:25 VPN をどうするか（調べた）**：家のネットは 100.64.1.0/22（出口 100.64.1.1）で、IPv6 の全体の住所もある。PC に VPN のアプリは入っていない
   - 第 1 候補は Tailscale（ルーターを触らない・外に口を開けない・家の回線がどんな形でも通る・Windows と iOS の公式アプリ）。気をつけること：Tailscale の住所も 100.64.0.0/10 なので家のネットと重なる（家の /22 の方が細かいので普通は家のほうへ流れる。困ったら Tailscale を IPv6 だけにする手が公式にある）／iPhone は VPN を 1 つしか使えないので、21:00 の DevKitRefresh6 で LocalDevVPN に切り替えて戻す作りが要る／アカウントを作るのはカオル
   - いちばんの山場：claude-hands の Wi-Fi のつなぎ方は家の Wi-Fi で iPhone を探して（iTunes の Wi-Fi 同期の口）トンネルを張る。VPN 越しにはこの探し方が届かないので、iPhone の Tailscale の住所を直接指してつなげるか、iOS がその口を VPN 側でも受けるかを試す（道具の手直しが要る見込み）
+- **17:30 iPhone が Wi-Fi で見つからない（調べ中）**：カオルの iPhone は家の Wi-Fi（100.64.1.25・62078 が開いている）。PC から mDNS で聞くと、iPhone は `_apple-mobdev2._tcp`・`_remotepairing._tcp` を出していた（名前は Skyline-Link。PC の Bluetooth の「Skyline-Link」もこの iPhone）。**なのに Apple のサービス（AppleMobileDeviceProcess・16:12:56 に起動）の一覧は空**（go-ios の list が `{"deviceList":[]}`）→ 道具は「iPhone が見つかりません」。Apple の mDNS は有線（100.64.1.15）と WSL の仮の口（172.31.240.1）で待っている。PC の Wi-Fi は切れていた。Wi-Fi でつながった 12-04 のあと、12-05 に WSL（仮のネットの口）を入れたのが変わった点。次に試す：Apple のサービスを起動し直して一覧に出るか（カオルの許可）→ 出なければ WSL の口を止めて比べる
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
