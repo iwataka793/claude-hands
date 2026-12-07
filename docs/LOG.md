@@ -56,6 +56,7 @@
   - **iPhone の Tailscale の住所へ直接 → 62078 の TCP はつながるが、最初の頼み（StartSession）の直後に iPhone 側が切る（EOF・強制切断）**。2 回とも同じ。lockdownd は何もログを出さない。同じ道具・同じ鍵で、違いは iPhone に入ってくる口（Wi-Fi＝en0 か Tailscale＝utun か）だけ → iOS の開発の入口は、Wi-Fi（か USB）の口から来たつながりしか受け付けない（VPN の口から来たものは黙って切る）と見ている
   - **結論**：開発の仕組み（lockdown → トンネル → testmanagerd → WDA）は、PC から iPhone の Wi-Fi の口へ直接届くときだけ使える。Tailscale を iPhone に入れて上からつなぐ形では、家でも外でも使えない。外で使うには、iPhone から見て「ふつうの Wi-Fi」で、その Wi-Fi 自体が家とつながっている形（持ち歩くルーターが VPN を受け持ち、家のネットとつなぐ。iPhone には Tailscale も要らない）が要る。これは機械が無いのでまだ試せない
   - 後片付け：ios.exe syslog と probe を止めた。WDA は Tailscale の口で答えていない（閉じている）。ログ syslog-usb.txt・syslog-usb2.txt は devkit\downloads\probe（試しが済んだら片付ける）
+- 18:31 カオル：持ち歩き用のルーターの案はいったんやめ（重視していない）。外の iPhone を動かす件はここで止めておく
 - 作る前に確かめること：PC がロック中でも claude-hands が動くか（上）・VPN 越しに iPhone につながるか・Claude が作業している間 PC が寝ないか・外から家の中へ入る安全な通り道
 
 ## 2026-12-06 昼：OneDrive の鍵（rclone の設定）を「無くなった」と取り違えた → 手順書に本当の場所を書いた
