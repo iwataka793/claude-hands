@@ -5,6 +5,18 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-12 夕：SideStore の更新がときどき止まる本当の理由（anisette のサーバーが遅い）→ jkcoxson に替えた
+
+- カオル「またリフレッシュできなくなった」「毎回ケーブルをつないで調べてもらうと動く感じ。また起きそう」→ ケーブルを外し、Wi-Fi だけで調べて直した（道具の読む・撮る・押すは全部 Wi-Fi で動いた）
+- SideStore の記録（ConsoleLogs。PC に取ってアカウントの行を除いて読み、読み終わってから取り置きへ）：
+  - 失敗した回（12/9 19:10・12/10 03:49・12/12 15:16・15:17）は全部同じ：Refresh を押す →「Authenticating Apple ID with tokens」→ ちょうど 10 秒後に `Authentication failed with token … The request timed out`（相手は new.ani.sidestore.io）→ 更新の本体まで進まない
+  - 成功した回も、サーバーが見つかるまで 5 秒かかっていた（12/12 16:05）。ぎりぎり 10 秒に間に合ったかどうかの差
+  - **ケーブルとの関係は無い**（「つないで調べると動く」に見えたのは、時間をおいて押し直した回がたまたま間に合っただけ）
+- PC から測った（新しくつなぎ直して 12 回）：new.ani.sidestore.io と ani.sidestore.io（同じ 1 台）は、つなぐのは 0.2 秒だが TLS に毎回 6〜9 秒。ほかは mac-ani.jkcoxson.com 0.4 秒・ani3.stikstore.app 0.1 秒・github.com 0.2 秒 → **サーバー側が遅い**（PC の失効確認を切っても同じ）
+- カオルの OK で、SideStore の設定 → Anisette Servers を **jkcoxson（mac-ani.jkcoxson.com）** に替えた（Claude が Wi-Fi で操作）。すぐ Refresh All → サーバーが 0.3 秒で見つかり、WDA・LiveContainer とも更新できた（失敗 0）。jkcoxson は SideStore の一覧に入っているもので、iloader・xtool も使う。Apple ID のパスワードは anisette のサーバーを通らない
+- 自動更新（DevKitRefresh6・毎日 21:00）は SideStore の同じ設定を使うので、これで直る。失敗しても日付が書かれず次の日にやり直す作りは前のまま
+- 手順書：OPERATIONS.md 6 章に、使うサーバーと確かめ方を書いた
+
 ## 2026-12-07 夜：iPhone の自動ロックを、作業の区切り（hands start〜done）の間だけ「なし」にする作りに変えた
 
 - カオル「スマホが勝手に動いて自動ロックを 4 分にしたぞ」「Claude への指示に関係なく動いている部分がある」→「処理をするときに止めて、終わったら戻すようにしたい」

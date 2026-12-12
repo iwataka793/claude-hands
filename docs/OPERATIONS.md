@@ -250,6 +250,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 - 自動更新：ショートカット DevKitRefresh6 の先頭の時刻「21:00 に・毎日」（iOS 27 のオートメーション。ショートカットを消すと一緒に消える）。前の更新から 6 日たっていて Wi-Fi があるときだけ、LocalDevVPN に接続して Refresh All。前の更新の日は iCloud Drive のショートカットのフォルダの `devkit-refresh-last.txt`（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\`）
 - 更新に PC は要らない。要るのは LocalDevVPN のオンと **Wi-Fi**（モバイル回線だけだと「not connected to Wi-Fi, Bridge or a Wired network」で止まる。LOG 2026-12-02）
 - 更新がうまくいかないときは、まず記録（ConsoleLogs）の `AppManager.log(): error` と `Failed to Refresh` の行を見る（アカウントの行は除いて絞る）
+- **anisette のサーバー（SideStore の設定 → Anisette Servers）は jkcoxson（`https://mac-ani.jkcoxson.com`）**（2026-12-12 に替えた）。前の SideStore (New)（new.ani.sidestore.io）は TLS のつなぎに毎回 7〜9 秒かかり、SideStore は 10 秒であきらめるので、ときどき「Authentication failed with token … The request timed out」で更新が止まっていた（ケーブルとは関係ない）。記録の `Found working server:` の行で、どのサーバーを使ったかと、押してから見つかるまでの秒数が分かる。遅いと思ったら PC から `curl.exe -s -o NUL -w "%{time_appconnect}" <サーバー>` で TLS の秒数を測って比べる（1 秒を超えるものは使わない）
 - LocalDevVPN の Tunnel IP は `10.7.0.0`（SideStore は Tunnel IP + 1 に話しかける）。SideStore の Health Check がすべて緑なら OK
 - Anisette サーバーは「SideStore (New)」
 - 無料 Apple ID の制限：有効なアプリ 3 つまで、App ID は 7 日で 10 個まで（My Apps の下に残り数）、証明書は 1 年
