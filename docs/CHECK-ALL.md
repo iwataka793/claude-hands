@@ -6,7 +6,7 @@
 ## A. 日にちが決まっているもの
 
 - 12/6 朝 4 時半ごろ：容量の点検（pc-90）が、OneDrive の新しい名前（`2_移したデータ（本体はクラウドだけ）/claude-hands/downloads-auto`）で動いたか。`pc_status` の「容量の点検」の時刻と、14 日たった devkit\downloads があればその行き先（LOG.md の 12-05 夜）
-- 12/8 21:00：iPhone の自動更新（ショートカット DevKitRefresh6。毎日 21:00 のオートメーション）が、画面ロック中でも Refresh All まで動くか。前の更新の日（`devkit-refresh-last.txt`）と SideStore の記録で確かめる（LOG.md の 12-02 朝 2）
+- 次に家の Wi-Fi につながったとき：DevKitRefresh6 の Wi-Fi のきっかけで動くか（iPhone のログの `Starting shortcut run … DevKitRefresh6` の automationType）。前の更新が 12/12 なので、実際に更新するのは 12/16 以降の最初の帰宅か 21:00（LOG.md の 12-13 朝）
 
 ## B. 前から残っているもの
 
