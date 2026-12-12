@@ -16,6 +16,11 @@
 - 確かめ：中身の並び（Wi-Fi → ファイル → 日付 → ファイルがあれば日数 → 4 より小さければ停止 → VPN → Refresh All → 日付を保存）を画面で、そのまま動かして 1 日なら「停止」で終わるのをログで見た。更新まで通るのは 12/12 に確かめた形のまま（日数の数字だけ変えた）
 - 確かめられなかったこと：PC から iCloud Drive の日付のファイルを 12-10 に書いても、iPhone が 6 分たっても古い中身のままだった（PC の iCloud が 08:21 に起きたばかり）。戻して 12-12 にした。Wi-Fi のきっかけが本当に動くかは、次の帰宅のとき（CHECK-ALL A）
 - CHECK-ALL の「12/8 21:00 の自動更新」は、12/12 に記録で済んでいたので外した（12/8 21:00:11 に日付を書き、SideStore も成功）
+- **Wi-Fi のきっかけで更新まで通るのを確かめた（08:45〜08:46。カオル「まず動くか確認してから」）**：
+  - iPhone のファイルのアプリで `Shortcuts/devkit-refresh-last.txt` を iCloud Drive の一番上へ「移動」（消さずに外す。ファイルが無いときは日数を見ずに更新する作り）
+  - USB でつないだまま、コントロールセンターで Wi-Fi をオフ → 5 秒 → オン。08:46:15 に 52159932-5G につながり、その 1 秒後に `Starting shortcut run … DevKitRefresh6 … runSource: trigger … automationType: WFWifiTrigger`
+  - VPN → Refresh All → 日付を保存まで通った。SideStore の記録：jkcoxson が 0.3 秒・WDA と LiveContainer の両方 `misagent_install succeeded`・失敗 0
+  - 新しい日付は 2026-12-13（次の更新は 12/17 以降の最初の帰宅か 21:00）。前のファイル（中身 2026-12-12）は iCloud Drive の一番上に残っている
 
 ## 2026-12-12 夕：SideStore の更新がときどき止まる本当の理由（anisette のサーバーが遅い）→ jkcoxson に替えた
 
