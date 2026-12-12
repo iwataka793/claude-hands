@@ -16,6 +16,10 @@
 - カオルの OK で、SideStore の設定 → Anisette Servers を **jkcoxson（mac-ani.jkcoxson.com）** に替えた（Claude が Wi-Fi で操作）。すぐ Refresh All → サーバーが 0.3 秒で見つかり、WDA・LiveContainer とも更新できた（失敗 0）。jkcoxson は SideStore の一覧に入っているもので、iloader・xtool も使う。Apple ID のパスワードは anisette のサーバーを通らない
 - 自動更新（DevKitRefresh6・毎日 21:00）は SideStore の同じ設定を使うので、これで直る。失敗しても日付が書かれず次の日にやり直す作りは前のまま
 - 手順書：OPERATIONS.md 6 章に、使うサーバーと確かめ方を書いた
+- **ショートカット DevKitRefresh6 でも確かめた（16:17〜16:19・ケーブルなし・Wi-Fi だけ）**：
+  - そのまま（前の日 12/08・4 日）→ Wi-Fi・ファイル・日数を見て「止める」で終わった（正しい）
+  - 前の日を 2026-12-05 にして（PC の iCloud Drive で書き換え → iPhone のファイルのアプリで開いて新しい中身にしてから）→ VPN に接続 → Refresh All（4.5 秒）→ 今日の日付を保存、まで通った。SideStore の記録でも jkcoxson が 0.3 秒で見つかり、WDA・LiveContainer とも更新（失敗 0）。日付は 2026-12-12 になったので、次の自動更新は 12/18 21:00
+  - 動いたかは、iPhone のログの BackgroundShortcutRunner の手の行（`is.workflow.actions.*` と `RefreshAllIntent`）で追える
 
 ## 2026-12-07 夜：iPhone の自動ロックを、作業の区切り（hands start〜done）の間だけ「なし」にする作りに変えた
 
