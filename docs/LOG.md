@@ -5,6 +5,14 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-13 夜 6：スマホで頼みに答える仕組み（pc-96・mcp-76・handskey-2）
+
+- 作った（設計は REMOTE-DESIGN.md の 4 に書き直した）：スイッチの窓に PHONE（つなぐコード・登録の頼み・指紋・UAC で keys\phone.pub）と CLAUDE MODE のボタン。中継は ntfy.sh の 3 つの話題（q・a は暗号、n は通知の短い文）。スマホの許可・スイッチを入れる・Claude モードは署名（毎回 Face ID）が合うものだけ。ALLOW は予定のタスク \claude-hands\PhoneAllow（SYSTEM）が署名を確かめ直して書く
+- 窓の時間切れ：スマホを登録しているときは 170 秒。道具（pc-mcp・iphone-mcp）は最大 180 秒待つ（前は 60・90 秒）
+- 試験（remote_core_test.go。CI でも回す）：暗号の行き来・署名なし・違う鍵・中身や種類の書き換え・使い回し・古い・先の時刻・番号なし・登録なし・ALLOW の使い回しを全部はじく
+- まだ：pc-96 を入れる（pc-setup.bat・UAC）・つなぐ・実機で一通り（ntfy の通知を押して HandsKey が開くか＝`livecontainer://livecontainer-launch?bundle-name=HandsKey.app` を確かめる・カオルの権限で PhoneAllow を起こせるか・道具が 3 分待っても Claude アプリの側で切れないか）
+
+
 ## 2026-12-13 夜 5：承認アプリ HandsKey の最小版（鍵と Face ID）
 
 - REMOTE-DESIGN.md の 4（スマホで頼みに答える）の土台。Swift で作る（カオル「パイソニスタよりスイフトの方が良くない？」）。`HandsKey/`（XcodeGen）と `.github/workflows/handskey.yml`（署名なしの IPA → Releases `handskey-N`）。無料の枠が埋まっているので LiveContainer の中に入れる（最初の 1 回は `livecontainer://install?url=…` で入れた）
