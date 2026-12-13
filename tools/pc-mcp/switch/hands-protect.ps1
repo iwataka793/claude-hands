@@ -3,7 +3,7 @@
 #   %ProgramData%\claude-hands\status   毎日の点検の結果（読むだけ）
 #   %ProgramData%\claude-hands\bin      毎日の点検の台本（読むだけ）
 #   %ProgramData%\claude-hands\git      作業の前後の Git の記録（常駐役が書く）
-#   %ProgramData%\claude-hands\keys     頼みの署名の合言葉（request.key。管理者だけが作れる・カオルの権限では読むだけ）
+#   %ProgramData%\claude-hands\keys     頼みの署名の合言葉（request.key）・スマホの鍵（phone.pub。登録はスイッチの窓から UAC）。管理者だけが作れる・カオルの権限では読むだけ
 #   予定のタスク \claude-hands\RestorePoint（SYSTEM・毎日 12:00）：復元ポイント・30 日たった取り置きを消す・結果を status に書く
 param([Parameter(Mandatory)][string]$User)
 $ErrorActionPreference = 'Stop'
@@ -53,6 +53,27 @@ try {
   Register-ScheduledTask -TaskPath '\claude-hands\' -TaskName 'RestorePoint' -Action $act -Trigger $trg -Settings $set -Principal $pri -Description 'claude-hands：毎日 1 回、復元ポイント・30 日たった取り置きを消す・結果を status\daily.txt に' -Force | Out-Null
   Start-ScheduledTask -TaskPath '\claude-hands\' -TaskName 'RestorePoint'
   "OK 守りの場所：$H"
+
+  # スマホ（HandsKey）の ALLOW（2026-12-13。docs/REMOTE-DESIGN.md の 4）：予定のタスク \claude-hands\PhoneAllow（SYSTEM）。
+  #   スイッチの窓（カオルの権限）が起こすと、bin の hands-phone-allow.exe が devkit\requests\phone-allow.json を読み、
+  #   keys\phone.pub（登録したスマホの鍵）で署名を自分で確かめてから allow.txt を書く。窓の側からは中身を変えられない（bin・keys は読むだけ）
+  $sw = Join-Path $PSScriptRoot 'claude-hands-switch.exe'
+  if (Test-Path -LiteralPath $sw) {
+    Copy-Item -LiteralPath $sw -Destination "$H\bin\hands-phone-allow.exe" -Force
+    $uhome = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($usr.Value)").ProfileImagePath
+    $req = Join-Path $uhome 'devkit\requests\phone-allow.json'
+    $pa = New-ScheduledTaskAction -Execute "$H\bin\hands-phone-allow.exe" -Argument "/phone-allow `"$req`""
+    $ps = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
+    $pp = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    Register-ScheduledTask -TaskPath '\claude-hands\' -TaskName 'PhoneAllow' -Action $pa -Settings $ps -Principal $pp -Description 'claude-hands：スマホの署名を確かめて ALLOW を書く（スイッチの窓が起こす）' -Force | Out-Null
+    # カオルの権限でも「起こす」だけはできるようにする（読む・動かす。中身は変えられない）
+    $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+    $t = $svc.GetFolder('\claude-hands').GetTask('PhoneAllow')
+    $t.SetSecurityDescriptor("D:(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;$($usr.Value))", 0)
+    "OK スマホの ALLOW の仕事（\claude-hands\PhoneAllow）"
+  } else {
+    "注意 claude-hands-switch.exe が無いので、スマホの ALLOW の仕事は入れなかった"
+  }
 
   # 箱（Sandboxie-Plus。2026-11-28）：Claude 用の箱 ClaudeBox を決まりどおりにする。
   #   設定を書くのは Sandboxie のサービスだけで、「設定のパスワード」（EditPassword。カオルが SandMan で入れる・iCloud パスワードの「Sandboxie 設定（PC）」）が

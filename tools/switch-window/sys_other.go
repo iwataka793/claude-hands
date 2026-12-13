@@ -13,6 +13,10 @@ func agentRunning() bool           { return false }
 func startAgent(exe string) error  { return nil }
 func grantAllow() (bool, string)   { return false, "Windows でない" }
 func winReport(path, shown string) {}
+func runClaudeMode() error                      { return nil }
+func runPhoneAllowTask() error                  { return nil }
+func registerPhonePub(pub string) (bool, string) { return false, "Windows でない" }
+func phoneAllowMain(file string) int            { return 1 }
 
 type trayHandlers struct {
 	open   func()

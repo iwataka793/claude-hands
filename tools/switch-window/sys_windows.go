@@ -205,8 +205,11 @@ icacls $A /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F
 `
 
 // grantAllow：UAC（管理者の確認）を通って ALLOW を書く。終わるまで待つ。返り値：書けたか・書けなかった理由
-func grantAllow() (bool, string) {
-	u := utf16.Encode([]rune(allowScript))
+func grantAllow() (bool, string) { return runElevated(allowScript) }
+
+// runElevated：PowerShell の台本を UAC（管理者の確認）を通って動かし、終わるまで待つ
+func runElevated(script string) (bool, string) {
+	u := utf16.Encode([]rune(script))
 	b := make([]byte, len(u)*2)
 	for i, c := range u {
 		b[2*i], b[2*i+1] = byte(c), byte(c>>8)

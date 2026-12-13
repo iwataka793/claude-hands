@@ -31,6 +31,10 @@ const (
 )
 
 func main() {
+	// 管理者の仕事（予定のタスク \claude-hands\PhoneAllow が SYSTEM で動かす）：スマホの署名を確かめて ALLOW を書くだけで終わる
+	if len(os.Args) >= 3 && os.Args[1] == "/phone-allow" {
+		os.Exit(phoneAllowMain(os.Args[2]))
+	}
 	winRemember() // 起動する前にいちばん前だった窓（Wails が取るので、あとで返す）
 	app := newApp()
 	data := os.Getenv("LOCALAPPDATA")

@@ -128,6 +128,10 @@ func readAnswer(kind string) string {
 
 const deniedMsg = "カオルが断りました。同じ操作をやり直さず、チャットでカオルに聞いてください"
 
+// askWait：頼みの返事を待つ最大の時間。決めるのは窓（スマホがつながっていなければ 55〜80 秒、つながっていれば 170 秒で「時間切れ」を書く）。
+// 道具はそれより少し長く待ち、窓の「時間切れ」で終わる（2026-12-13 スマホで答えるため 60・90 秒から延ばした）
+const askWait = 180 * time.Second
+
 // waitKaoru は ok() が true になるまで最大 d 待つ。窓で断られた・時間切れになったら、そこで終わる。
 // 返り値：通ったか、通らなかったときの理由（断った・返事が無い）
 func waitKaoru(kind string, d time.Duration, ok func() bool) (bool, string) {

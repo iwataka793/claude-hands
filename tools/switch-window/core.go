@@ -235,9 +235,13 @@ func ifAllowed(kind string) string {
 
 type pending struct {
 	askRequest
+	ID       string // 頼みの番号（スマホの返事の署名に入る）
 	Deadline time.Time
 	Total    int
 }
+
+// phoneOn：スマホ（HandsKey）が登録されていて、つなぐコードがある（remote.go が入れる。試験では false）
+var phoneOn = func() bool { return false }
 
 // nextRequest：いちばん古い頼みを取り出す（ファイルは消す）。古い・知らない種類は捨てる
 func nextRequest() (*pending, int) {
@@ -293,6 +297,9 @@ func nextRequest() (*pending, int) {
 		if kinds[kind].Mode == "allow" {
 			total = allowSecs
 		}
+		if phoneOn() {
+			total = phoneAskSecs // スマホで答えるには 1 分は短い（通知を見る・Face ID）
+		}
 		left := total - int(age.Seconds())
 		if left <= 5 {
 			writeAnswer(kind, "timeout")
@@ -301,7 +308,7 @@ func nextRequest() (*pending, int) {
 		if r.What == "" {
 			r.What = defaultWhat(kind)
 		}
-		return &pending{askRequest: r, Deadline: time.Now().Add(time.Duration(left) * time.Second), Total: total}, len(fs) - i - 1
+		return &pending{askRequest: r, ID: newID(), Deadline: time.Now().Add(time.Duration(left) * time.Second), Total: total}, len(fs) - i - 1
 	}
 	return nil, 0
 }
@@ -342,6 +349,10 @@ func logAsk(p *pending, answer string) {
 	if strings.HasPrefix(answer, "捨てた") || answer == "timeout" {
 		by = "スイッチの窓（自動）"
 	}
+	logAskBy(p, answer, by)
+}
+
+func logAskBy(p *pending, answer, by string) {
 	_ = os.MkdirAll(handsDir(), 0o755)
 	b, _ := json.Marshal(map[string]any{"t": time.Now(), "kind": p.Kind, "what": p.What, "why": p.Why, "task": p.Task, "tool": p.Tool, "from": p.From, "answer": answer, "by": by})
 	f, err := os.OpenFile(filepath.Join(handsDir(), "asks.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
@@ -503,6 +514,7 @@ type View struct {
 	Live      LiveView  `json:"live"`
 	Msg       string    `json:"msg"`
 	Version   string    `json:"version"`
+	Phone     PhoneView `json:"phone"`
 }
 
 func devViews() []DevView {

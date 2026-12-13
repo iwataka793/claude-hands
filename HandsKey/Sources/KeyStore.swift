@@ -1,22 +1,26 @@
 import Foundation
 import Security
 import CryptoKit
-import os
+import LocalAuthentication
 
 // 鍵：Secure Enclave の P-256。秘密の鍵はチップの外に出ない。署名のたびに Face ID（biometryCurrentSet）。
-let log = Logger(subsystem: "io.github.iwataka793.handskey", category: "HANDSKEY")
 
 enum KeyStore {
     static let tag = "io.github.iwataka793.handskey.sign".data(using: .utf8)!
 
-    static func find() -> SecKey? {
-        let q: [String: Any] = [kSecClass as String: kSecClassKey,
+    static func find(reason: String? = nil) -> SecKey? {
+        var q: [String: Any] = [kSecClass as String: kSecClassKey,
                                 kSecAttrApplicationTag as String: tag,
                                 kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
                                 kSecReturnRef as String: true]
+        if let reason {
+            let ctx = LAContext()
+            ctx.localizedReason = reason // Face ID の窓に出る文
+            q[kSecUseAuthenticationContext as String] = ctx
+        }
         var item: CFTypeRef?
         let st = SecItemCopyMatching(q as CFDictionary, &item)
-        log.info("HANDSKEY find status=\(st, privacy: .public)")
+        Log.w("find status=\(st)")
         guard st == errSecSuccess, let it = item else { return nil }
         return (it as! SecKey)
     }
@@ -35,10 +39,10 @@ enum KeyStore {
                                                                     kSecAttrAccessControl as String: ac]]
         guard let k = SecKeyCreateRandomKey(attrs as CFDictionary, &err) else {
             let e = "\(err!.takeRetainedValue())"
-            log.error("HANDSKEY create failed \(e, privacy: .public)")
+            Log.w("create failed \(e)")
             return (nil, "鍵を作れない：\(e)")
         }
-        log.info("HANDSKEY created")
+        Log.w("created")
         return (k, "作った")
     }
 
@@ -52,16 +56,25 @@ enum KeyStore {
         return SHA256.hash(data: d).prefix(4).map { String(format: "%02X", $0) }.joined(separator: "-")
     }
 
+    // reason：Face ID の窓に出る文
     static func sign(_ k: SecKey, _ text: String) -> (String?, String) {
         var err: Unmanaged<CFError>?
         let t0 = Date()
         guard let sig = SecKeyCreateSignature(k, .ecdsaSignatureMessageX962SHA256, Data(text.utf8) as CFData, &err) as Data? else {
             let e = "\(err!.takeRetainedValue())"
-            log.error("HANDSKEY sign failed \(e, privacy: .public)")
+            Log.w("sign failed \(e)")
             return (nil, "署名できない：\(e)")
         }
         let ms = Int(Date().timeIntervalSince(t0) * 1000)
-        log.info("HANDSKEY signed bytes=\(sig.count) ms=\(ms)")
+        Log.w("signed bytes=\(sig.count) ms=\(ms)")
         return (sig.base64EncodedString(), "署名した（\(ms) ミリ秒）")
+    }
+}
+
+extension KeyStore {
+    // 文に署名する（Face ID）。reason は Face ID の窓に出る
+    static func signText(_ text: String, reason: String) -> (String?, String) {
+        guard let k = find(reason: reason) else { return (nil, "鍵が無い（つなぎ直してください）") }
+        return sign(k, text)
     }
 }

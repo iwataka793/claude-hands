@@ -44,6 +44,7 @@ func (a *App) domReady(ctx context.Context) {
 		a.ShowPanel()
 	}
 	go a.loop()
+	go a.remoteLoop()
 }
 
 func (a *App) beforeClose(ctx context.Context) bool {
@@ -95,6 +96,7 @@ func (a *App) tick() {
 			a.mu.Unlock()
 			a.place()
 			playSound()
+			go a.remoteAsk(p)
 			a.mu.Lock()
 		}
 	} else {
@@ -105,6 +107,7 @@ func (a *App) tick() {
 			a.mu.Unlock()
 			logAsk(p, "timeout")
 			writeAnswer(p.Kind, "timeout")
+			go a.remoteDone(p.ID, "timeout", "auto")
 			a.place()
 			a.mu.Lock()
 		}
@@ -159,7 +162,7 @@ func (a *App) place() {
 // State：画面が 0.5 秒ごとに読む
 func (a *App) State() View {
 	devs := devViews()
-	v := View{Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version, Auto: readAuto()}
+	v := View{Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version, Auto: readAuto(), Phone: phoneView()}
 	v.Last = v.Live.Last
 	a.mu.Lock()
 	v.Ask = askView(a.ask, a.others)
@@ -320,8 +323,10 @@ func (a *App) Answer(kind string, allow bool) string {
 	if !allow {
 		logAsk(p, "deny")
 		writeAnswer(kind, "deny")
+		go a.remoteDone(p.ID, "deny", "pc")
 		return "断りました"
 	}
+	go a.remoteDone(p.ID, "allow", "pc") // PC の画面で答えた（スマホの頼みの表示を消す）
 	k := kinds[kind]
 	if k.Mode == "allow" {
 		logAsk(p, "allow")

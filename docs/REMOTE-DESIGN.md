@@ -21,35 +21,43 @@
 - スイッチ・許可・取り置きのファイルは Claude が触らない（今まで通り）。スマホの許可も、押すのはカオルだけ
 - 自動サインインのパスワードは Claude が見ない・入れない
 
-## 4 の設計：スマホで頼みに答える（案・12-13。カオルの OK を待つ）
+## 4 の設計：スマホで頼みに答える（12-13 カオルの OK：Swift・スマホでも ALLOW・ntfy で始める）
 
-今の仕組み（tools/switch-window）：Claude のツールが `devkit\requests` に頼み（署名つき）を置く → 窓が PC の画面に WHAT・WHY を出す → カオルが［ALLOW］［DENY］→ 窓が答えを書く。スイッチの頼みは mode.txt を書き、ALLOW の頼みは UAC（管理者の確認）を通って allow.txt を書く。ツールは 60 秒待つ。前に作った外からの入口（iCloud の stop.py・status.py）は「止める」「見る」だけで、スマホからスイッチを入れる口は作らない決まりだった → **今回カオルの判断で、スマホからも頼みに答えられるようにする**
+今の仕組み（tools/switch-window）：Claude のツールが `devkit\requests` に頼み（署名つき）を置く → 窓が PC の画面に WHAT・WHY を出す → カオルが［ALLOW］［DENY］→ 窓が答えを書く。**これに、スマホの承認アプリ HandsKey（Swift。LiveContainer の中）からも答えられる道を足す**。PC の画面の窓はそのまま使える（どちらで答えてもよい。先に答えた方が通る）
 
-### 流れ
-1. 窓が頼みを受けたら、今まで通り PC の画面に出すのと同時に、**頼みの写し**（番号・何を・なぜ・期限）を中継へ送る → スマホに通知
-2. カオルが通知を押す → iPhone の Pythonista の「承認」画面が開き、頼みの中身を出す → **Face ID** → ［許可］［断る］
-3. スマホの中の鍵で「頼みの番号・答え・時刻」に署名して中継へ返す
-4. 窓が返事を読み、署名が合えば、PC の画面で押したのと同じ処理をする（記録の by は phone）
+### つなぎ方（最初に 1 回。PC の前で）
+1. PC のスイッチの窓の **PHONE**［つなぐ］→ 16 文字の**つなぐコード**が出る（`devkit\hands\remote.json`）
+2. スマホの HandsKey にコードを打つ →［登録の頼みを送る（Face ID）］→ スマホの中で鍵を作り（Secure Enclave の P-256）、確かめる側の鍵を PC へ送る
+3. PC の窓に「登録しますか？」と**指紋**が出る → スマホの画面の指紋と同じなら［登録する］→ **UAC** → `%ProgramData%\claude-hands\keys\phone.pub`（管理者だけが書ける）
+4. 通知：ntfy のアプリで n の話題を受ける（HandsKey に話題の名前が出る）
+
+### 中継（ntfy.sh）と中身
+- 話題は 3 つ。名前はつなぐコードから作る：**q**（PC→スマホ：頼み・終わり・様子・結果）・**a**（スマホ→PC：返事・命令）・**n**（通知。短い文だけ：「Claude の頼み · OPERATE」と WHAT）
+- q・a の中身は**暗号**（AES-GCM。鍵はつなぐコードから作る）。WHY などは暗号の中だけ
+- 窓は a を読み続ける（ntfy の流れ。数秒おきに聞きに行かない）。スマホのアプリは開いている間 q を読み続け、開いたときに 10 分前からの分を読み直す（通知が抜けても頼みは見える）
 
 ### 鍵（Claude が答えを作れないこと）
-- 鍵はスマホで作る（公開鍵の仕組み）。**秘密の鍵は iPhone のキーチェーンだけ**（取り出すのに Face ID）。PC には確かめる側の鍵だけ置く（ProgramData の keys。今の request.key と同じ守り）
-- Claude は iPhone のキーチェーンを読めない。PC の鍵を読めても署名は作れない
-- 頼みの番号と時刻を署名に入れる：同じ返事の使い回し・古い返事は捨てる。頼みは 5 分で捨てる
-
-### 中継
-- 最初は ntfy（ランダムな話題を 2 つ：頼み用・返事用）。載せるのは頼みの文と署名だけ（パスワードなどは載らない）
-- 通知が抜けても困らないように、スマホの承認画面を開けば今の頼みを中継から読みに行く。窓は返事を数秒おきに読みに行く
-- 12-13 に ntfy.sh から iPhone への通知が続けて送ると止まったので、抜けが出たら中継を Bark（自分の Google Cloud に置く）に替える。替えやすい作りにする
+- 秘密の鍵は iPhone の **Secure Enclave の中だけ**（取り出せない）。**署名のたびに Face ID**（顔を登録し直すと鍵は使えなくなる → つなぎ直し）
+- 署名する文に「頼みの番号（窓が毎回作る）・種類・答え・時刻」を入れる → 窓は登録した鍵で確かめ、**署名なし・違う鍵・書き換え・使い回し・5 分より古い**ものを捨てる（記録 `devkit\hands\phone.jsonl`）
+- つなぐコードはカオルの権限の場所にある（Claude も読める）。読まれてできるのは、害のないものだけ：**様子を聞く・全部オフ・スイッチをオフ・ALLOW の取り消し・断る**。入れる側（スイッチを VIEW・OPERATE・許可・ALLOW・Claude モード）は必ず署名
+- 登録の頼みは窓に出すだけ。登録はカオルが PC で指紋を見比べて UAC
 
 ### ALLOW（パスワード・セキュリティ・お金の 10 分）
-- 今は UAC を通る。スマホからは UAC を押せないので、「スマホの署名が合ったら allow.txt を書く」だけをする小さな管理者の仕事（タスクスケジューラ。pc-setup.bat で入れる）を作る
-- → ALLOW の守りが「PC の前で UAC」から「スマホの Face ID＋署名」に変わる。**ここはカオルが決める**
+- スマホの許可が合ったら、窓が返事を `devkit\requests\phone-allow.json` に置き、予定のタスク **\claude-hands\PhoneAllow**（SYSTEM）を起こす
+- タスクは `%ProgramData%\claude-hands\bin\hands-phone-allow.exe`（窓と同じ exe。bin は管理者だけが書ける）で、**自分でもう一度スマホの署名を確かめて**から allow.txt を書く。使った番号は keys\phone-used.txt。結果は `status\phone-allow.txt`
+- 窓（カオルの権限）からは「起こす」だけができる（タスクの権限：カオルは読む・動かすだけ）
+- → ALLOW の守りが「PC の前で UAC」に「スマホの Face ID＋署名」が加わる（カオルが決めた）
 
-### ツールの待ち時間
-- スマホで答えるには 60 秒は短いので、スマホの道が入っているときは 3 分にする
+### 待ち時間
+- スマホが登録されているときは、窓の時間切れを 170 秒にする（今まで 55 秒・ALLOW 80 秒）。道具は最大 180 秒待ち、窓の「時間切れ」で終わる
 
-### 作るもの
-- tools/switch-window：頼みの写しを送る・返事を読む・署名を確かめる（pc-96）
-- iPhone：Pythonista の承認の台本（鍵を作る・Face ID・署名・送る）・ショートカット
-- pc-setup.bat：確かめる側の鍵を置く場所・ALLOW の管理者の仕事
-- 試験：偽の返事（署名なし・違う鍵・使い回し・期限切れ）を全部捨てるか
+### スマホからできること（HandsKey）
+- 頼み：WHAT・WHY・IF ALLOWED・残り秒 →［断る］［許可する（Face ID）］
+- 様子：iPhone・PC・WEB のスイッチ（OFF・VIEW・OPERATE を切り替え。入れるときは Face ID）・ALLOW の残り（取り消し）・LIVE・最後の動き
+- **CLAUDE MODE**（Face ID）：PC の `claude-mode.ps1`（アプリを閉じ、ロックして画面を消す）。PC のスイッチの窓にも同じボタン
+- ALL OFF
+
+### 作ったもの
+- `tools/switch-window`：remote_core.go（決まり・暗号・署名の確かめ・試験 remote_core_test.go）・remote.go（中継・窓とのつなぎ）・sys_phone_windows.go・画面の PHONE と CLAUDE MODE
+- `tools/pc-mcp/switch/hands-protect.ps1`：PhoneAllow のタスクと bin の exe
+- `HandsKey/`：Swift のアプリ（.github/workflows/handskey.yml → Releases `handskey-N`）

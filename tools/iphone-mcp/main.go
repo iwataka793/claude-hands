@@ -138,7 +138,7 @@ func (a *app) gate(need Mode) *mcp.CallToolResult {
 		if !askKaoru(kind, iphoneWhat(need)) {
 			return fail("スイッチが足りません（いま：%s）。カオルに「%s」にしてもらってください（切り替えはカオルだけ。%s）", a.sw.Current().String(), what, a.sw.Path())
 		}
-		if ok, why := waitKaoru(kind, 60*time.Second, enough); !ok {
+		if ok, why := waitKaoru(kind, askWait, enough); !ok {
 			return fail("スイッチが足りません（いま：%s。iPhone を「%s」にする頼み）。%s", a.sw.Current().String(), what, why)
 		}
 	}

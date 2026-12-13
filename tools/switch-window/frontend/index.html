@@ -76,6 +76,14 @@
   .sbtn b { font-size:11px; font-weight:800; letter-spacing:.04em; } .sbtn span { font-size:10px; color:var(--sub); }
   .strip.live .sbtn { border-color:var(--off); background:rgba(242,85,90,.08); color:var(--off); }
   .strip.live .sbtn b { font-size:12px; letter-spacing:.06em; } .strip.live .sbtn span { color:var(--off); }
+  .phonebox.paired { border-color:rgba(167,139,250,.45); }
+  .phonebox .abtn { background:rgba(167,139,250,.12); border-color:rgba(167,139,250,.5); color:var(--why); }
+  .phonebox .abtn.cancel { background:transparent; border-color:#3A3A44; color:var(--view); }
+  .code { font-family:"Cascadia Mono","Consolas",monospace; font-size:20px; font-weight:700; letter-spacing:.08em; color:var(--text); text-align:center; padding:6px 0 2px; user-select:text; }
+  .pnote { font-size:11px; color:var(--sub); line-height:1.6; }
+  .offer { border:1px solid rgba(255,138,61,.55); border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
+  .offer b { font-family:"Cascadia Mono","Consolas",monospace; font-size:16px; letter-spacing:.06em; }
+  .cmbox .abtn { background:rgba(199,199,209,.10); border-color:rgba(199,199,209,.4); color:var(--view); }
   .msg { font-size:11px; color:var(--allow); } .msg:empty { display:none; }
   #devs { display:flex; flex-direction:column; gap:6px; }
 
@@ -146,6 +154,36 @@
     <div id="allowon" class="hidden">
       <div class="bar"><i id="allowbar"></i></div>
       <div class="allowfoot jp" style="margin-top:4px"><span id="allowleft"></span><span>切り替えると取り消し</span></div>
+    </div>
+  </div>
+  <div class="allowbox cmbox" id="cmbox">
+    <div class="allowrow">
+      <div class="allowname">
+        <span style="color:var(--view);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span>
+        <div><b>CLAUDE MODE</b><span class="jp">アプリを閉じ、ロックして画面を消す（Claude は動いたまま）</span></div>
+      </div>
+      <button class="abtn" id="cmbtn" title="Claude モードにする（スリープ・シャットダウンの代わり）">START</button>
+    </div>
+  </div>
+  <div class="allowbox phonebox" id="phonebox">
+    <div class="allowrow">
+      <div class="allowname">
+        <span style="color:var(--why);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
+        <div><b>PHONE</b><span class="jp" id="phonesub">スマホ（HandsKey）で頼みに答える</span></div>
+      </div>
+      <button class="abtn" id="phonebtn">つなぐ</button>
+    </div>
+    <div id="phonecode" class="hidden">
+      <div class="code" id="codetext"></div>
+      <div class="pnote jp">スマホの HandsKey に、このコードを打ってください。届くと、ここに「登録しますか？」が出ます。</div>
+    </div>
+    <div id="phoneoffer" class="offer hidden">
+      <span class="pnote jp">スマホから登録の頼みが来ました。スマホの画面の指紋と同じなら登録（UAC が出ます）。</span>
+      <b id="offerfp"></b>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="abtn cancel" id="offerno">捨てる</button>
+        <button class="abtn" id="offeryes" style="background:rgba(255,138,61,.14);border-color:rgba(255,138,61,.55);color:var(--allow)">登録する</button>
+      </div>
     </div>
   </div>
   <div class="msg jp" id="msg"></div>
@@ -242,6 +280,32 @@ $('allowbtn').onclick = async () => {
   refresh();
 };
 
+$('cmbtn').onclick = async () => { await A().ClaudeMode(); refresh(); };
+let phoneShowCode = false;
+$('phonebtn').onclick = async () => {
+  if (phoneShowCode) { phoneShowCode = false; refresh(); return; }
+  if (!lastPhone.code) await A().PhoneNewCode();
+  phoneShowCode = true;
+  refresh();
+};
+$('offeryes').onclick = async () => { await A().PhoneRegister(); phoneShowCode = false; refresh(); };
+$('offerno').onclick = async () => { await A().PhoneDiscard(); refresh(); };
+let lastPhone = {};
+function renderPhone(p) {
+  lastPhone = p || {};
+  const paired = !!lastPhone.paired;
+  $('phonebox').classList.toggle('paired', paired);
+  $('phonesub').textContent = paired
+    ? `登録済み · 指紋 ${lastPhone.fp}` + (lastPhone.conn ? ` · ${lastPhone.conn}` : '')
+    : (lastPhone.code ? 'コードを作りました · まだ登録していない' : 'スマホ（HandsKey）で頼みに答える');
+  $('phonebtn').textContent = phoneShowCode ? '閉じる' : (paired ? 'コード' : 'つなぐ');
+  $('phonebtn').classList.toggle('cancel', phoneShowCode);
+  $('phonecode').classList.toggle('hidden', !phoneShowCode || !lastPhone.code);
+  $('codetext').textContent = lastPhone.code || '';
+  $('phoneoffer').classList.toggle('hidden', !lastPhone.offerFp);
+  $('offerfp').textContent = lastPhone.offerFp ? `${lastPhone.offerFp}　${lastPhone.offerWho || ''}` : '';
+}
+
 let askKind = '', askShownAt = 0;
 $('deny').onclick = () => answer(false);
 $('yes').onclick = () => answer(true);
@@ -307,6 +371,7 @@ async function refresh() {
     $('allowbar').style.width = Math.round(v.allowSecs / 6) + '%';
     $('allowleft').textContent = `あと ${Math.floor(v.allowSecs / 60)}:${String(v.allowSecs % 60).padStart(2, '0')}`;
   }
+  renderPhone(v.phone);
   $('msg').textContent = v.msg || '';
   // 下の帯
   const L = v.live || {};

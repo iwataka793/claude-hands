@@ -146,7 +146,7 @@ func forward[T any](tool string, timeout time.Duration) func(context.Context, *m
 			if !asked {
 				return errResult(offMsg), nil, nil
 			}
-			if ok, why := waitKaoru(kind, 60*time.Second, func() bool { _, e := callAgent(ctx, "pc_status", noIn{}, 5*time.Second); return e == nil }); !ok {
+			if ok, why := waitKaoru(kind, askWait, func() bool { _, e := callAgent(ctx, "pc_status", noIn{}, 5*time.Second); return e == nil }); !ok {
 				return errResult(offMsg + "。" + why), nil, nil
 			}
 			rep, err = callAgent(ctx, tool, in, timeout)
@@ -161,7 +161,7 @@ func forward[T any](tool string, timeout time.Duration) func(context.Context, *m
 			if asked, need := askFor(kind, tool, actionOf(tool), in); need != "" {
 				rep.Text += "\n（" + need + "）"
 			} else if asked {
-				if ok, why := waitKaoru(kind, 60*time.Second, func() bool { return st.Mode() >= want }); ok {
+				if ok, why := waitKaoru(kind, askWait, func() bool { return st.Mode() >= want }); ok {
 					rep, err = callAgent(ctx, tool, in, timeout)
 				} else {
 					rep.Text += "\n（" + why + "）"
@@ -173,7 +173,7 @@ func forward[T any](tool string, timeout time.Duration) func(context.Context, *m
 			if asked, need := askFor("pc-operate", tool, actionOf(tool), in); need != "" {
 				rep.Text += "\n（" + need + "）"
 			} else if asked {
-				if ok, why := waitKaoru("pc-operate", 60*time.Second, func() bool { return st.Mode() == ModeOperate }); ok {
+				if ok, why := waitKaoru("pc-operate", askWait, func() bool { return st.Mode() == ModeOperate }); ok {
 					rep, err = callAgent(ctx, tool, in, timeout)
 				} else {
 					rep.Text += "\n（" + why + "）"
@@ -185,7 +185,7 @@ func forward[T any](tool string, timeout time.Duration) func(context.Context, *m
 			if asked, need := askFor("pc-allow", tool, allowWhat(tool, rep), in); need != "" {
 				rep.Text += "\n（" + need + "）"
 			} else if asked {
-				if ok, w := waitKaoru("pc-allow", 90*time.Second, func() bool { ok, _ := st.Allowed(); return ok }); ok {
+				if ok, w := waitKaoru("pc-allow", askWait, func() bool { ok, _ := st.Allowed(); return ok }); ok {
 					rep, err = callAgent(ctx, tool, in, timeout)
 				} else {
 					rep.Text += "\n（" + w + "）"
@@ -225,7 +225,7 @@ func browserForward(ctx context.Context, tool string, in any, timeout time.Durat
 			}
 			return toResult(rep), nil, nil
 		}
-		ok, why := waitKaoru(kind, 60*time.Second, func() bool {
+		ok, why := waitKaoru(kind, askWait, func() bool {
 			if bst.Mode() < want {
 				return false
 			}
@@ -243,7 +243,7 @@ func browserForward(ctx context.Context, tool string, in any, timeout time.Durat
 		if asked, need := askFor("pc-allow", tool, allowWhat(tool, rep), in); need != "" {
 			rep.Text += "\n（" + need + "）"
 		} else if asked {
-			if ok, w := waitKaoru("pc-allow", 90*time.Second, func() bool { ok, _ := st.Allowed(); return ok }); ok {
+			if ok, w := waitKaoru("pc-allow", askWait, func() bool { ok, _ := st.Allowed(); return ok }); ok {
 				rep, err = callAgent(ctx, tool, in, timeout)
 			} else {
 				rep.Text += "\n（" + w + "）"
