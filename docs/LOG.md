@@ -5,6 +5,13 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-13 夜 5：承認アプリ HandsKey の最小版（鍵と Face ID）
+
+- REMOTE-DESIGN.md の 4（スマホで頼みに答える）の土台。Swift で作る（カオル「パイソニスタよりスイフトの方が良くない？」）。`HandsKey/`（XcodeGen）と `.github/workflows/handskey.yml`（署名なしの IPA → Releases `handskey-N`）。無料の枠が埋まっているので LiveContainer の中に入れる（最初の 1 回は `livecontainer://install?url=…` で入れた）
+- 21:19 実機で確かめた：LiveContainer の中でも **Secure Enclave の P-256 の鍵を作れた**（指紋 04-58-94-77）。署名を押すと **Face ID が動いて（coreauthd の FaceID・Match）署名できた**（4.1 秒）。鍵は `.privateKeyUsage` と `.biometryCurrentSet`：署名のたびに顔が要る・顔を登録し直すと鍵は使えなくなる
+- アプリの Logger の行は iPhone のログに出なかった（LiveContainer の中のため？）。確かめは coreauthd・LocalAuthentication の行で取れた。次の版から結果を画面と Documents のファイルにも残す
+
+
 ## 2026-12-13 夜 4：スマホから家の PC を使う形にする（REMOTE-DESIGN.md）
 
 - カオル「スマホで遠隔で同じことをしたい」「PC は動いていて見た目止まっているならずっと動いていてもいい」。決めたこと：Claude 専用の状態で起動・再起動のあとは自動でサインイン・スイッチと許可の窓をスマホにも出す（作り直し）。設計と段階は [REMOTE-DESIGN.md](REMOTE-DESIGN.md)
