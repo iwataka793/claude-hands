@@ -23,6 +23,7 @@
 | `docs/LINK-DESIGN.md` | 3 つの手の連動の設計（作った）・iPhone を中から扱う | 連動・iPhone の中を扱うとき |
 | `docs/IPHONE-API-DESIGN.md` | iPhone を外から API で呼ぶ設計（一部作った） | iPhone の台本・API の続きのとき |
 | `docs/RESEARCH-DESIGN.md` | 操作研究の設計（**新しい版はブランチ stage/research-1**） | 操作研究の続きのとき（そのブランチで） |
+| `docs/REMOTE-DESIGN.md` | スマホから家の PC の claude-hands を使う設計（作っている途中）・PC の電源と自動起動の決まり | 遠隔で使う形・PC の電源の話のとき |
 | `docs/CAPABILITY-MAP.md` | iPhone で何と何を組み合わせると何ができるか（調べた一覧・★確かめ済み ☆まだ）。アプリどうしをつなぐ・疑似 API の前に読む | iPhone の連携・自動化を考えるとき |
 | `docs/GOBAT.md` | 道具が無いときの古いやり方（go.bat・plan.json） | iPhone の道具が使えないときだけ |
 | `README.md` | repo の中身（フォルダの役割） | 人向け。Claude は読まなくてよい |
