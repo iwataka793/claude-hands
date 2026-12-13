@@ -14,8 +14,12 @@
 - 気づき：設定のアプリを開くと、自動ロックの「なし」の画面や「自動ロック」の検索が残っていた（道具が自動ロックを変えた名残。8 章の件で一緒に見る）
 - **疑似 API の確かめ（15:24）**：乗り換えの検索の問い合わせを、PC からアプリを通さずに送り直したら、同じ検索結果（約 100KB の JSON・時刻が画面と同じ）が返った。ログインの鍵（Authorization）は付けない。項目 `userpass` は定期券の切り替えで、1 だとログインが要る・0 なら要らない（記録係が「pass」の字で伏せていた → 伏せる名前の決め方は見直す）。アプリの内部の口なので、ふだん使いは規約の判断をカオルがする。送ったのは確かめの 3 回だけ
 - **iPhone だけ（ProxyPin 1.4.1）でも読めた（15:30）**：ProxyPin の証明書を入れて信頼（カオル）・HTTPS を読む設定をオン・読み取りを開始（VPN 構成の追加はカオルのパスコード）。乗り換えの検索の JSON（19 KB）が ProxyPin の一覧に出た。PC は要らない。ProxyPin には MCP の口・台本（Scripts）・書き出しもある → 次に、読んだ出力をショートカット・a-Shell へ渡す道を調べる
+- **iPhone の中だけで「アプリの出力 → 通知」まで通った（15:36〜15:48）**：ProxyPin の台本（Config → Scripts。URL `navi-transit.yahooapis.jp/v3/naviSearch*`・名前 chands-transit）で、検索結果の JSON から駅名と発着の時刻を取り出し、`fetch` で ntfy.sh の話題（ランダムな名前。PC の記録だけに置く）へ送る → ntfy のアプリ（オープンソース・App Store。入れたときの本人確認はカオル）が iPhone の通知として出した。iPhone のログに `[io.heckel.ntfy] Delivered user visible push notification`（15:48:31）。届いた中身の例：「新宿>大宮(埼玉県)>久喜 DepartureDatetime=16:09 ArrivalDatetime=16:38 …」
+  - ProxyPin の台本で使えるもの（アプリの Use Guide で確かめた）：`fetch`・`md5`・`File`（書けるのは ProxyPin の中の Application Support だけ。ほかのアプリからは読めない）・`console.log`
+  - 台本の入れ方のつまずき：エディタが括弧と引用符を自動で閉じるので、WDA で打つと閉じが重なる → **台本を 1 行で打ち、最後に ` //` を打って後ろのごみを注釈にする**。中身はエディタのコピーのボタン → iphone_clipboard で確かめる。Flutter の入力欄は、名前の欄に続けて打ちがち → 欄の入力の場所（URL は y=258）を押してから打つ
+  - 時刻の項目名は `DepartureDatetime`・`ArrivalDatetime`（Time で終わらない）。最初は別の項目（更新の時刻など）を拾っていた
 - 記録係の住所は 300 字で切っていた → 4000 字にした（mitmdump は台本を直すと自動で読み直す）
-- **今の状態（後で戻すもの）**：iPhone の Wi-Fi のプロキシ＝15:24 にオフへ戻した。証明書＝mitmproxy と ProxyPin CA の 2 つを入れて信頼済み。ProxyPin の VPN＝読み取り中（LocalDevVPN は外れている。DevKitRefresh6 は自分で LocalDevVPN を入れるので困らないはず）。PC の mitmdump＝起動中・壁の決まりあり。試験が終わったら、証明書のプロファイルを消す・読み取りを止める・PC の mitmdump を止める（カオルに確かめてから）
+- **今の状態（後で戻すもの）**：iPhone の Wi-Fi のプロキシ＝15:24 にオフへ戻した。証明書＝mitmproxy と ProxyPin CA の 2 つを入れて信頼済み。ProxyPin の VPN＝読み取り中（台本 chands-transit が有効・ntfy を入れて話題を購読）（LocalDevVPN は外れている。DevKitRefresh6 は自分で LocalDevVPN を入れるので困らないはず）。PC の mitmdump＝起動中・壁の決まりあり。試験が終わったら、証明書のプロファイルを消す・読み取りを止める・PC の mitmdump を止める（カオルに確かめてから）
 
 ## 2026-12-13 昼：「何と何で何ができるか」を調べた（CAPABILITY-MAP.md）
 
