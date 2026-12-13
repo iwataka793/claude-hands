@@ -1,0 +1,26 @@
+# claude-hands の承認アプリ（HandsKey）。スマホから claude-hands の頼みに答える・様子を見る（docs/REMOTE-DESIGN.md の 4）。
+# XcodeGen の設定。Actions の Mac でこのファイルから Xcode のプロジェクトを作る。
+name: HandsKey
+options:
+  bundleIdPrefix: io.github.iwataka793
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  HandsKey:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.iwataka793.handskey
+        PRODUCT_NAME: HandsKey
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: HandsKey
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSFaceIDUsageDescription: claude-hands の頼みに答えるとき、本人かを確かめます
