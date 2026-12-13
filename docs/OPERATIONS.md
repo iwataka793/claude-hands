@@ -159,6 +159,8 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 - 道具が見えない・答えないとき：PC が寝ている／Claude デスクトップアプリが閉じている／常駐役が止まっている。何が足りないかをカオルに言う
 - iPhone は USB でつなぎ、ロックを外してもらう（ロック中はつながらないことがある）
 
+- **道具が急に「常駐役が動いていない」「別の iPhone の道具が使っている」「署名が確かめられない」と言い出し、スイッチの窓は OPERATE のまま**（2026-12-13、Windows Update の再起動のあと）：Windows が口の番号を予約して、claude-hands の口（60204・60205・60210・60230）を使えなくしていた。`devkit\pc-agent\agent.log` に `bind: An attempt was made to access a socket in a way forbidden by its access permissions` が出る。`netsh interface ipv4 show excludedportrange protocol=tcp` で 60200 前後が予約に入っているかを見る。直し方（管理者のコマンドプロンプトで 1 行ずつ）：`net stop winnat` → `netsh int ipv4 add excludedportrange protocol=tcp startport=60200 numberofports=40 store=persistent` → `net start winnat`。60200〜60239 を claude-hands 用に取っておく登録で、再起動しても残る（12-13 に入れ済み）。そのあとスイッチの窓で PC を OFF → OPERATE
+
 ### 3-2〜3-5. 古いやり方（go.bat・plan.json）
 
 道具（iphone_・pc_）が無いときだけ使う。手順は [GOBAT.md](GOBAT.md) に移した（2026-12-05）。DevKit の入れ替えは今は `iphone_lc_install`

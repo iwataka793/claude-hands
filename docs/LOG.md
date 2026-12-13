@@ -5,6 +5,13 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-13 夜：Windows Update のあと claude-hands がつながらなかった（口の予約）
+
+- 18:44〜 PC の道具は「常駐役が動いていない」、iPhone の道具は「別の iPhone の道具が使っている」、PC の頼みは「署名が確かめられず捨てた」。スイッチの窓は iPhone・PC とも OPERATE なのに食い違った。Claude アプリの起動し直しでは直らなかった
+- カオルの OK で Claude デスクトップの機能（フォルダを読むだけ・画面を見るだけ）で調べた：`devkit\pc-agent\agent.log` に 16:36 の停止のあと、18:44〜18:59 に `listen tcp 127.0.0.1:60210: bind: An attempt was made to access a socket in a way forbidden by its access permissions`。カオルが `netsh interface ipv4 show excludedportrange protocol=tcp` を打ち、**60149〜60248 が予約**（60049〜60148 なども）。claude-hands の口 60204（iPhone の札）・60205（トンネル）・60210（常駐役）・60230（箱の中継）が全部その中。Windows Update の再起動で winnat（WSL・Hyper-V の仕組み）が取り直した予約の範囲に入った
+- 直した（カオルが管理者のコマンドプロンプトで）：`net stop winnat` → `netsh int ipv4 add excludedportrange protocol=tcp startport=60200 numberofports=40 store=persistent`（OK）→ `net start winnat`（2 行が 1 行につながって 1 回失敗し、打ち直して開始）。19:09 に iPhone の道具が iPhone まで届いた（ロック中と返った＝札の口が開けた）。常駐役はスイッチの OFF → OPERATE で起き直す
+- 手順は OPERATIONS 3-1 に書いた。版のずれ（iPhone 0.1.68・PC 0.1.93 で、mcp-75・pc-95 が未入れ）は今回の原因ではない（16 時台まで同じ版で動いていた）
+
 ## 2026-12-13 夕：シフトに合わせて掃除機を動かす（調べ始め）
 
 - カオル：今日の仕組みで便利な連携を 1 つ作る → 「シフトに合わせて掃除機を動かす」を選んだ（家のロボット掃除機・eufy Clean のアプリ。毎日正午の設定はあるが、仕事でいない時間に動かしたい。3 直の日は朝 7 時。12 日周期。memory の家電の件と同じ）
