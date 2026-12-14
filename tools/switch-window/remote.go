@@ -17,7 +17,7 @@ import (
 )
 
 // clickURL：通知を押したら開くもの（LiveContainer の中の HandsKey）
-const clickURL = "livecontainer://livecontainer-launch?bundle-name=HandsKey.app"
+const clickURL = "livecontainer://livecontainer-launch?bundle-name=io.github.iwataka793.handskey.app" // LiveContainer の「起動 URL をコピー」で確かめた形（2026-12-14）
 
 type pairOffer struct {
 	Pub  string

@@ -5,6 +5,16 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-14 朝 3：スマホのアイコンと「Claude 連携」フォルダ
+
+- 確かめた（phone.jsonl・asks.jsonl）：10:03:29 pc-allow もスマホの許可で通った（by「カオル（スマホ）」）。10:03:31 カオルがスマホから Claude モード、10:09 全部オフ、10:11 iPhone・PC を OPERATE（どれも動いた。Claude モードで PC がロックされ、ブリッジが切れた）
+- LiveContainer の一覧の HandsKey のアイコンが白かったのは、iphone_lc_install（ファイルの上書き）だとアイコンの覚えが更新されないため。`livecontainer://install?url=…` で入れ直し（「置き換え」）たら出た。データ・鍵・登録はそのまま
+- ホーム画面：LiveContainer の［ホーム画面に追加］→［アプリクリップを作成］→ オリジナル → プロファイル（中身はウェブクリップだけ・カオルがパスコードで入れた）。押すと HandsKey が直接開く
+- LiveContainer の「起動 URL をコピー」で分かった正しい形：`livecontainer://livecontainer-launch?bundle-name=io.github.iwataka793.handskey.app`（＋container-folder-name）。窓の通知の Click を直した（次の pc の版で入る。今の pc-98 は bundle-name=HandsKey.app で違う）
+- ホーム画面に「Claude 連携」フォルダを作り、ProxyPin・ntfy・HandsKey・WebDriverAgent・LiveContainer・LocalDevVPN をまとめた（フォルダの中の並べ替えは WDA のドラッグでは動かなかった）。SideStore はアプリライブラリのまま
+- 注意：クリップボードを読んだとき、カオルが貼ったつなぐコードが入っていた（Claude が見た）
+
+
 ## 2026-12-14 朝 2：スマホで頼みに答える・実機で動いた
 
 - カオルが pc-98・mcp-76 を入れた（PhoneAllow のタスク OK）。HandsKey handskey-4 を LiveContainer に入れた
