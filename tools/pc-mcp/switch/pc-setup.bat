@@ -27,6 +27,9 @@ powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='po
 taskkill /im claude-hands-switch.exe /f >nul 2>&1
 timeout /t 1 >nul
 copy /y "%~dp0claude-hands-switch.exe" "%H%\claude-hands-switch.exe" >nul || echo スイッチの窓を置けませんでした
+rem Claude モードの台本（スイッチの窓の CLAUDE MODE・スマホの HandsKey から動かす）
+if not exist "%USERPROFILE%\devkit\claude-mode" mkdir "%USERPROFILE%\devkit\claude-mode"
+copy /y "%~dp0claude-mode.ps1" "%USERPROFILE%\devkit\claude-mode\claude-mode.ps1" >nul || echo Claude モードの台本を置けませんでした
 rem デスクトップには窓のショートカットだけを置く（.bat は zip の中に予備として残す）
 powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Claude 操作スイッチ.lnk'); $s.TargetPath=$env:USERPROFILE+'\devkit\hands\claude-hands-switch.exe'; $s.Arguments=''; $s.WorkingDirectory=$env:USERPROFILE+'\devkit\hands'; $s.IconLocation=$env:USERPROFILE+'\devkit\switch-app\devkit-switch.ico,0'; $s.Description='iPhone・PC・ブラウザの Claude 操作スイッチ'; $s.Save()"
 rem LIVE の窓（右下の「Claude が動いています」。Windows の起動のたびに動かす）

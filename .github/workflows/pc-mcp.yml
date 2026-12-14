@@ -83,6 +83,8 @@ jobs:
           (cd ../hands-window && go mod tidy && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags desktop,production -ldflags "-s -w -H windowsgui -X main.version=$V" -o ../pc-mcp/sw/claude-hands-live.exe .)
           # スイッチと「許可しますか？」の窓（同じく Go ＋ Wails）。先に中身（頼みの受け付け）の試験
           (mkdir -p /tmp/swc && cp ../switch-window/core.go ../switch-window/core_test.go ../switch-window/remote_core.go ../switch-window/remote_core_test.go /tmp/swc/ && cd /tmp/swc && printf 'package main\n\nvar version = "t"\n\nfunc main() {}\n' > stub.go && printf 'module swc\n\ngo 1.24\n' > go.mod && go test -v . )
+          # アイコン（winres/icon.ico。絵は winres/draw-icon.py で描いた）を exe に入れる
+          (cd ../switch-window && go install github.com/tc-hib/go-winres@latest && "$(go env GOPATH)/bin/go-winres" make --in winres/winres.json --arch amd64 && ls -la *.syso)
           (cd ../switch-window && go mod tidy && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -tags desktop,production -ldflags "-s -w -H windowsgui -X main.version=$V" -o ../pc-mcp/sw/claude-hands-switch.exe .)
           cp ../switch-app/devkit-switch.ps1 ../switch-app/devkit-switch.vbs ../switch-app/devkit-switch.ico sw/
           ls -la pkg/server sw

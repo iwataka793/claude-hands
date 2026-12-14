@@ -5,6 +5,13 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-14 朝：窓を 1 つに・Claude デスクトップは Claude モードで開く・新しいアイコン
+
+- カオルが決めた：PC の窓は 1 つにまとめる（スイッチの窓の中に CLAUDE MODE・PHONE。今の作り）。デスクトップのショートカットは最後は「Claude 操作スイッチ」1 つ（「Claude モード.lnk」は pc-97 を入れたあとごみ箱へ）
+- カオルが決めた：Claude デスクトップはふだんの起動では開かない。Claude モードになったときに開く → スタートアップの「Claude（自動起動）.lnk」を外し、claude-mode.ps1 が Claude デスクトップを開く（動いていなければ。30 秒待つ）。台本は repo に入れた（tools/pc-mcp/switch/claude-mode.ps1。pc-setup.bat が devkit\claude-mode に置く）
+- アイコン：カオルの頼みで新しく描いた（藍の角丸に、オレンジの開いた手・手のひらに星・右上に緑の点）。絵は `tools/switch-window/winres/draw-icon.py`。使う所：スイッチの窓の exe（go-winres で埋める）・「Claude 操作スイッチ」のショートカット（devkit-switch.ico）・HandsKey（AppIcon）。通知領域の点は今までどおり（スイッチの色を出すため）
+
+
 ## 2026-12-13 夜 6：スマホで頼みに答える仕組み（pc-96・mcp-76・handskey-2）
 
 - 作った（設計は REMOTE-DESIGN.md の 4 に書き直した）：スイッチの窓に PHONE（つなぐコード・登録の頼み・指紋・UAC で keys\phone.pub）と CLAUDE MODE のボタン。中継は ntfy.sh の 3 つの話題（q・a は暗号、n は通知の短い文）。スマホの許可・スイッチを入れる・Claude モードは署名（毎回 Face ID）が合うものだけ。ALLOW は予定のタスク \claude-hands\PhoneAllow（SYSTEM）が署名を確かめ直して書く
