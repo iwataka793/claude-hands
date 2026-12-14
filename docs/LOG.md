@@ -5,6 +5,15 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-14 朝 2：スマホで頼みに答える・実機で動いた
+
+- カオルが pc-98・mcp-76 を入れた（PhoneAllow のタスク OK）。HandsKey handskey-4 を LiveContainer に入れた
+- 10:02 つないだ：PHONE［つなぐ］→ コード（カオルが打った）→ 登録の頼み（Face ID）→ PC で指紋 04-58-94-77 を見比べて［登録する］（UAC）。スマホに PC の様子（スイッチ・LIVE・最後の Claude モード）が出た。中継「つながっている」
+- 10:02:58 browser-view の頼みがスマホへ → 10:03:02 スマホの許可で通った（asks.jsonl の by が「カオル（スマホ）」）
+- ALLOW の頼みも出して、台本は最後まで動いた（ALLOW は書かれた）。スマホと PC のどちらで許可されたかは、記録を読む前に PC とのつながりが切れて未確認（phone.jsonl・status\phone-allow.txt を見る）
+- 残り：ALLOW がスマホから通ったかの確かめ／通知（ntfy のアプリで n の話題を受ける。HandsKey に話題の名前と登録ボタンを出す）／通知を押して HandsKey が開くか／LiveContainer の一覧のアイコンが白いまま（IPA の中には AppIcon が入っている）／デスクトップの「Claude モード.lnk」を取り置きへ／スマホから Claude モード
+
+
 ## 2026-12-14 朝：窓を 1 つに・Claude デスクトップは Claude モードで開く・新しいアイコン
 
 - カオルが決めた：PC の窓は 1 つにまとめる（スイッチの窓の中に CLAUDE MODE・PHONE。今の作り）。デスクトップのショートカットは最後は「Claude 操作スイッチ」1 つ（「Claude モード.lnk」は pc-98 を入れたあと取り置きへ）
