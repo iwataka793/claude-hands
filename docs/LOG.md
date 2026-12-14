@@ -7,9 +7,10 @@
 
 ## 2026-12-14 朝：窓を 1 つに・Claude デスクトップは Claude モードで開く・新しいアイコン
 
-- カオルが決めた：PC の窓は 1 つにまとめる（スイッチの窓の中に CLAUDE MODE・PHONE。今の作り）。デスクトップのショートカットは最後は「Claude 操作スイッチ」1 つ（「Claude モード.lnk」は pc-97 を入れたあとごみ箱へ）
+- カオルが決めた：PC の窓は 1 つにまとめる（スイッチの窓の中に CLAUDE MODE・PHONE。今の作り）。デスクトップのショートカットは最後は「Claude 操作スイッチ」1 つ（「Claude モード.lnk」は pc-98 を入れたあと取り置きへ）
+- 09:22 スタートアップの「Claude（自動起動）.lnk」は取り置きへ移した（holding\\20261214-092217-229）
 - カオルが決めた：Claude デスクトップはふだんの起動では開かない。Claude モードになったときに開く → スタートアップの「Claude（自動起動）.lnk」を外し、claude-mode.ps1 が Claude デスクトップを開く（動いていなければ。30 秒待つ）。台本は repo に入れた（tools/pc-mcp/switch/claude-mode.ps1。pc-setup.bat が devkit\claude-mode に置く）
-- アイコン：カオルの頼みで新しく作った。最初に Claude がコードで描いた案 → カオル「キャンバを使ってもっと完成度をあげて」→ Canva の画像生成で作り直し（藍の背景・つやのあるオレンジの開いた手・手のひらに白い 6 本の光）。Claude のロゴを入れる案は、ロゴは使わずオリジナルの光の印にした。Canva の書き出しで緑の点が消えたので、右上の緑の点は Claude が足した（角丸で欠けないよう少し内側）。元の絵は `tools/switch-window/winres/icon-source.png`（Canva：デザイン DAHdqG6yHFE・画像 MAHdqJa6hSw）。使う所：スイッチの窓の exe（go-winres で埋める）・「Claude 操作スイッチ」のショートカット（devkit-switch.ico）・HandsKey（AppIcon）。通知領域の点は今までどおり（スイッチの色を出すため）
+- アイコン：カオルの頼みで新しく作った。最初に Claude がコードで描いた案 → カオル「キャンバを使ってもっと完成度をあげて」→ Canva の画像生成で作り直し（藍の背景・つやのあるオレンジの開いた手・手のひらに白い 6 本の光）。Claude のロゴを入れる案は、ロゴは使わずオリジナルの光の印にした。Canva の書き出しで緑の点が消えたので、右上の緑の点は Claude が足した（角丸で欠けないよう少し内側）。元の絵は `tools/switch-window/winres/icon-source.png`（Canva：デザイン DAHdqG6yHFE・画像 MAHdqJa6hSw）。版：pc-98（スイッチの窓・CLAUDE MODE・PHONE・新しいアイコン・Claude モードの台本）・mcp-76・handskey-4。使う所：スイッチの窓の exe（go-winres で埋める）・「Claude 操作スイッチ」のショートカット（devkit-switch.ico）・HandsKey（AppIcon）。通知領域の点は今までどおり（スイッチの色を出すため）
 
 
 ## 2026-12-13 夜 6：スマホで頼みに答える仕組み（pc-96・mcp-76・handskey-2）
