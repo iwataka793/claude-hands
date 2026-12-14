@@ -241,6 +241,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
   - LiveContainer の中ではなく iPhone 本体に入る（LiveContainer の中では動かない）
 - 更新：SideStore の 7 日更新（Refresh）に任せる。PC 側の自動更新はやめた
 - 形：テスト本体は `アプリ/WebDriverAgentRunner`（PlugIns の外。PlugIns は空）。道具（iphone-mcp）の既定のテスト本体の名前は `../WebDriverAgentRunner`（環境変数 `IPHONE_MCP_WDA_TEST` で変えられる）。PlugIns に何か入った形だと SideStore の更新が毎回断られる（6 章）
+- **ショートカットのエディタで画面を動かすときは、swipe を duration 0.01 のはじきだけにする**（duration 0.3 の swipe と script の scroll() は長押しのドラッグになり、アクションの並びが変わる。12-13・12-15 に 2 回起きた）。ずれたら「取り消す」を何度も押さない（前の動きまで戻って崩れる）：やり直すで開いた時の形に戻し、ずれた 1 つだけをドラッグで戻して、全部の並びを画面で確かめる
 - 使う API（go.ps1 の中）：`/status`、`POST /session`、`/session/{id}/wda/apps/activate`、`/session/{id}/window/size`、`/session/{id}/wda/dragfromtoforduration`、`/session/{id}/wda/tap`、`/session/{id}/source`
 
 ---

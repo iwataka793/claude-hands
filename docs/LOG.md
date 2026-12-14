@@ -5,6 +5,12 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-15 0 時：DevKitRefresh6 が「Wi-Fi をつけただけでは動かない」の確かめ
+
+- カオル「Wi-Fi つけただけじゃ動かない」→ 中身を確かめた：きっかけ（21:00・52159932-2.4G／5G に接続）・日数の条件 **4**・VPN → Refresh All → 日付を保存、の並びは 12-13 に直した形のまま。日付のファイル（iCloud Drive の Shortcuts）は **2026-12-13**＝今日まで 2 日なので、つながっても「4 日より小さい」で止まって何もしないのが作りどおり（通知はオフなので見えない）。次に更新まで進むのは 12/17 以降の最初の帰宅か 21:00
+- **やってしまったこと**：エディタで iphone_do の swipe（duration 0.3）と script の scroll('down') を使ったら、また長押しのドラッグになり、「このショートカットを停止」が If の外へ出た（毎回すぐ止まる形）。取り消すを押すと前の会話の動きまで戻って余計に崩れたので、やり直すで開いた時の形に戻し、「If 文の終了」を「停止」の下へドラッグして直した。全部の並びを画面で確かめた（00:18）。**エディタで画面を動かすのは duration 0.01 のはじきだけ。scroll() も使わない**（12-13 と同じつまずき。OPERATIONS に書く）
+- 詳細の画面の「このショートカットは：」の説明は古いまま（「6 日未満なら中断」と出る）。本物の条件はエディタの 4
+
 ## 2026-12-14 朝 4：HandsKey はショートカットで開く・ショートカットの整理
 
 - カオル：LiveContainer のウェブクリップだと 2 つ起動してしまうので、iPhone のショートカットで開きたい → ショートカット「HandsKey」（CoatPulse Swift を複製：「URL を開く」`livecontainer://livecontainer-launch?bundle-name=io.github.iwataka793.handskey.app&container-folder-name=…`）。アイコンは LiveContainer の［アプリアイコンを保存］（LiveContainer のフォルダの HandsKey Icon.png）を「ファイルを選択」で。ホーム画面に置いた（最初の 1 回だけ「LiveContainer を開くことを許可」）。押すと 1 回で HandsKey が開いた
