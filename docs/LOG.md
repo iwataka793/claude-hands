@@ -5,6 +5,13 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-14 朝 4：HandsKey はショートカットで開く・ショートカットの整理
+
+- カオル：LiveContainer のウェブクリップだと 2 つ起動してしまうので、iPhone のショートカットで開きたい → ショートカット「HandsKey」（CoatPulse Swift を複製：「URL を開く」`livecontainer://livecontainer-launch?bundle-name=io.github.iwataka793.handskey.app&container-folder-name=…`）。アイコンは LiveContainer の［アプリアイコンを保存］（LiveContainer のフォルダの HandsKey Icon.png）を「ファイルを選択」で。ホーム画面に置いた（最初の 1 回だけ「LiveContainer を開くことを許可」）。押すと 1 回で HandsKey が開いた
+- ウェブクリップのプロファイルはカオルが消した（カオルの指示）。ホーム画面の「Claude 連携」フォルダ：ProxyPin・ntfy・WebDriverAgent・LiveContainer・LocalDevVPN。HandsKey はホーム画面の 1 ページ目に単独
+- ショートカット（13 個）をフォルダに分けた（カオルの OK）：**Claude 連携**（HandsKey・DevKitRefresh6・乗換検索テスト・ntfy 通知をメモに追加）／**CityRank**（Run Timer・CityRank・CityRank ロック。前の名前 CityRankRun）／**仕事・生活**（シフト自動・予定を削除・FormGuard・CoatPulse Swift・PDF のファイルサイズを最適化・Rancher）。空のフォルダ「スリープパーツ」は「Claude 連携」に名前を変えて使った。試し途中のものは消さない（カオル）。オートメーション 9 個はそのまま
+
+
 ## 2026-12-14 朝 3：スマホのアイコンと「Claude 連携」フォルダ
 
 - 確かめた（phone.jsonl・asks.jsonl）：10:03:29 pc-allow もスマホの許可で通った（by「カオル（スマホ）」）。10:03:31 カオルがスマホから Claude モード、10:09 全部オフ、10:11 iPhone・PC を OPERATE（どれも動いた。Claude モードで PC がロックされ、ブリッジが切れた）
