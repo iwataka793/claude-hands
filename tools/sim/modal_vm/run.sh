@@ -16,7 +16,8 @@ $X x86sim --version >/dev/null 2>&1 || { export APPIMAGE_EXTRACT_AND_RUN=1; echo
 N="$X x86sim"
 t "版"; $N --version
 t "check（AOT 抜き）"; $N check --no-aot
-if [ -f /data/cache/runtimes-24B8117.tar ]; then t "iOS の本体を Volume の控えから"; tar xf /data/cache/runtimes-24B8117.tar -C /root/.local/share/x86sim; mkdir -p /root/.cache; [ -f /data/cache/jc-24B8117.tar ] && tar xf /data/cache/jc-24B8117.tar -C /root/.cache
+if [ -f /data/cache/runtimes-24B8117.ok ]; then  # 控えは保存が最後まで終わった印（.ok）があるときだけ使う
+ t "iOS の本体を Volume の控えから"; tar xf /data/cache/runtimes-24B8117.tar -C /root/.local/share/x86sim; mkdir -p /root/.cache; [ -f /data/cache/jc-24B8117.tar ] && tar xf /data/cache/jc-24B8117.tar -C /root/.cache
 else t "iOS の本体を Apple から取る"; $N runtime fetch 24B8117 2>&1 | tail -5; fi
 du -sh /root/.local/share/x86sim/runtimes/* 2>/dev/null
 t "check"; $N check 2>&1 | tail -30
@@ -45,5 +46,5 @@ for c in "st0|-crSheet cast:2 -crSnapY 0" "st450|-crSheet cast:2 -crSnapY 450" "
 done
 uptime; free -m | head -2
 t "次の回のために本体と訳しの控えを Volume へ"
-[ -f /data/cache/runtimes-24B8117.tar ] || { mkdir -p /data/cache && tar cf /data/cache/runtimes-24B8117.tar -C /root/.local/share/x86sim runtimes && tar cf /data/cache/jc-24B8117.tar -C /root/.cache x86sim 2>/dev/null; }; sync; du -sh /data/cache/*
+[ -f /data/cache/runtimes-24B8117.ok ] || { mkdir -p /data/cache && tar cf /data/cache/runtimes-24B8117.tar -C /root/.local/share/x86sim runtimes && tar cf /data/cache/jc-24B8117.tar -C /root/.cache x86sim 2>/dev/null && touch /data/cache/runtimes-24B8117.ok; }; sync; du -sh /data/cache/*
 t "おわり"
