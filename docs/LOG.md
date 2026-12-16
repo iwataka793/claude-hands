@@ -5,6 +5,19 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-16 昼：PC が重い原因・PC の使っていない力・x86sim を Modal の VM の箱で試した
+
+- カオル「処理が重いのが問題の核」→ 記録（11:06〜11:28・Swift 版の会話が x86sim で写真を撮っている最中。触らず読むだけ）：
+  - Windows：空き 1.9 GB・メモリの出し入れ 1 秒に約 17,000 回（ページング）・使用の約束 23.5 GB（上限近く）。重く感じるのはこれ。vmmemWSL 3.6 GB・Chrome 1 GB・Claude 0.9 GB
+  - WSL の中は余裕あり（使う CPU は 3 本ほど・メモリ不足で待つ時間ほぼ 0・swap 10 MB）。写真 1 枚約 40 秒（うち描くのが 19.8 秒）・組み立てと試験 31 秒。12-15 朝（1 枚 60〜75 秒）より遅くなっていない＝PC が重くても Swift の作業は遅れていない
+  - **x86sim は CPU で絵を描いている（llvmpipe）**。WSL に /dev/dxg・libd3d12 はあるが、Vulkan を Windows の GPU へ渡す部品（Mesa の Dozen）が入っていない。Intel Arc は使われていない
+  - 使っていない力：CPU（全体 15〜44%・コア 16/17 は 0）・Intel Arc（x86sim は使わない。Chrome の compute 48% だけ）・NPU（Intel AI Boost・使っていない）。足りないのはメモリだけ
+- 私の作業場からクラウドの機械へ直接はつなげない（Google Cloud の IAP の入口 tunnel.cloudproxy.app は出口で 403）。Modal は受付口（hands-gate）で越えられる
+- **Modal の VM の箱（`runtime="vm"`・GPU なし）で x86sim を試した**（`tools/sim/x86sim_vm_check.py`・PC から・CPU 4・55 秒・数円）：12-05 の普通の箱（gVisor）で不可だった **overlayfs が root でも名前空間の中でもつながった**・/dev/fuse あり・/dev/kvm なし・カーネル 7.3.4・見える CPU 20・ディスク 504 GB。x86sim 0.13.3（GitHub の公開の置き場から Volume「x86sim」へ）の CLI は動いた。GPU は無く llvmpipe（PC と同じ CPU 描き）
+  - 次（カオルの OK 待ち）：Modal で iOS 27.2 の本体を Apple から取り（x86sim runtime fetch・20 GB）、PC から xcrt（87 MB）・applesim（40 MB）を送り、端末を起動してアプリを開き写真を撮るまでの時間を測る
+  - Modal の GPU 付きの箱は今も gVisor だけ＝x86sim は GPU 付きでは動かない（overlayfs）。GPU で描くなら PC の Dozen か、GPU 付きの普通の Linux（Google Cloud など）
+- Modal の古い書き方 `experimental_options={"vm_runtime": True}` は「`runtime='vm'` を使え」と警告（動きはした）
+
 ## 2026-12-15 0 時：DevKitRefresh6 が「Wi-Fi をつけただけでは動かない」の確かめ
 
 - カオル「Wi-Fi つけただけじゃ動かない」→ 中身を確かめた：きっかけ（21:00・52159932-2.4G／5G に接続）・日数の条件 **4**・VPN → Refresh All → 日付を保存、の並びは 12-13 に直した形のまま。日付のファイル（iCloud Drive の Shortcuts）は **2026-12-13**＝今日まで 2 日なので、つながっても「4 日より小さい」で止まって何もしないのが作りどおり（通知はオフなので見えない）。次に更新まで進むのは 12/17 以降の最初の帰宅か 21:00
