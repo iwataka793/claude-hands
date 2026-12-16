@@ -18,6 +18,18 @@
   - Modal の GPU 付きの箱は今も gVisor だけ＝x86sim は GPU 付きでは動かない（overlayfs）。GPU で描くなら PC の Dozen か、GPU 付きの普通の Linux（Google Cloud など）
 - Modal の古い書き方 `experimental_options={"vm_runtime": True}` は「`runtime='vm'` を使え」と警告（動きはした）
 
+## 2026-12-16 昼 2：**Modal の VM の箱で CityRank（Swift 版）の写真が撮れた・1 枚 12 秒（PC は約 40 秒）・PC と画素まで同じ**
+
+- カオル OK「SWIFTプログラム作成のチャットに引き継げるように」。Swift 版の作業（WSL）には触らず、読むだけ・写すだけ（写した先は `devkit\downloads\sim-cloud`）
+- 道具：`tools/sim/modal_vm/`（PC の `devkit\downloads\sim-cloud` に同じもの）。`vmsim.py start|log|get|stop`（材料を Volume「x86sim」の parts/ へ送り、箱を作って run.sh を動かしっぱなし）・`vmsh.py <base64 の命令>`（箱の中で 1 つ動かす）・`run.sh`（箱の中の手順）。どれも Modal の鍵を使うので PC から（real・ALLOW）
+- 材料（PC の WSL から写した）：parts.tgz 37 MB（applesim＝Xcode 27.2 から取った Apple の部品・xcrt・x86sim.env・geo-seed。**~/.config/x86sim は鍵（serve-tokens.json）があるので入れない**）・fixture-f1.tgz（試験の材料・仮の名前）・CityRank-sim.app.zip（11:14 の組み立て）。iOS 27.2 の本体（24B8117・20 GB）は箱が Apple から直接取る
+- 時間（CPU 8・メモリ 16 GB・AMD EPYC）：本体を取る 7 分 → 起動 80 秒 → アプリを入れる＋訳し（AOT）40 秒 → **写真 1 枚 12 秒（アプリを開くまで 1 秒・st0/450/900/1350）**。PC の WSL は 1 枚約 40 秒
+- 確かめ：同じ組み立ての st900 を PC の写真と画素でくらべた → **違う画素 0**
+- つまずき：①最初の起動で「画面操作の窓口が立たない（no input socket yet）」→ install が答えない。原因は WSL で固めた部品の持ち主（uid 1000）。Darling は利用者の名前空間で動くので Apple の部品が読めず、indigohid が起動しなかった → `chown -R root:root` して起動し直したら直った ②アプリの記録（app_日付.txt）が PC と違って score_data/ios/logs に出ない → 写真のファイルができたら次へ進む形にした ③PowerShell から wsl に `|` を含む命令を渡すと壊れる → base64 で渡す
+- run.sh は直した形（持ち主を直す・Volume に本体の控えがあればそこから・`wait home`・写真のファイルで待つ）。2 回目以降は本体を Volume「x86sim」の cache/ から戻す（保存は 12:10 時点で途中）
+- 費用：箱は 11:37〜12:1x（CPU 8・16 GB）でおよそ 0.5 ドル。止めるのは `vmsim.py stop`
+- まだ：Swift 版の会話の手順（PC の snaps.sh）を Modal に切り替えるかは、カオルと Swift 版の会話で決める。並べて同時に撮る形・受付口（hands-gate）から作業場だけで動かす形はまだ作っていない
+
 ## 2026-12-15 0 時：DevKitRefresh6 が「Wi-Fi をつけただけでは動かない」の確かめ
 
 - カオル「Wi-Fi つけただけじゃ動かない」→ 中身を確かめた：きっかけ（21:00・52159932-2.4G／5G に接続）・日数の条件 **4**・VPN → Refresh All → 日付を保存、の並びは 12-13 に直した形のまま。日付のファイル（iCloud Drive の Shortcuts）は **2026-12-13**＝今日まで 2 日なので、つながっても「4 日より小さい」で止まって何もしないのが作りどおり（通知はオフなので見えない）。次に更新まで進むのは 12/17 以降の最初の帰宅か 21:00
