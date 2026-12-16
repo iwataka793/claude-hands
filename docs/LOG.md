@@ -28,6 +28,7 @@
 - つまずき：①最初の起動で「画面操作の窓口が立たない（no input socket yet）」→ install が答えない。原因は WSL で固めた部品の持ち主（uid 1000）。Darling は利用者の名前空間で動くので Apple の部品が読めず、indigohid が起動しなかった → `chown -R root:root` して起動し直したら直った ②アプリの記録（app_日付.txt）が PC と違って score_data/ios/logs に出ない → 写真のファイルができたら次へ進む形にした ③PowerShell から wsl に `|` を含む命令を渡すと壊れる → base64 で渡す
 - run.sh は直した形（持ち主を直す・Volume に本体の控えがあればそこから・`wait home`・写真のファイルで待つ）。本体の控え（Volume「x86sim」の cache/）は、tar が 20 GB を超えて 27 GB でも終わらなかったので 12:13 に箱ごと止めた（途中の runtimes-24B8117.tar が残っている。消すかはカオルに聞く）。run.sh は保存が終わった印（.ok）があるときだけ控えを使うので、次も Apple から取る（7 分）
 - 費用：箱は 11:37〜12:13（CPU 8・16 GB）でおよそ 0.6 ドル。12:13 に止めた。止めるのは `vmsim.py stop`
+- 片付け（カオル「いらないものは全部消してよし」・PC の分は一覧を見せて選んでもらった）：Modal の Volume「x86sim」の途中の控え cache/（27 GB）と古い本体 0.11.0 を消した（Modal に取り置きは無い）。sim-cloud の調べもの用のファイル・写真の写しは取り置きへ。devkit\downloads の install-1214・pc-93 は取り置きへ。Temp の古い WSL のスワップ（12/14・2.1 GB）と WSL の落ちた記録（09:29 の swift-package・0.8 GB）はごみ箱へ。Codex の部品（.cache\codex-runtimes 2.3 GB）は残した。常駐（Lenovo Vantage・スマホ連携・新しい Outlook・Logi）はカオルが選ばなかったので触っていない
 - まだ：Swift 版の会話の手順（PC の snaps.sh）を Modal に切り替えるかは、カオルと Swift 版の会話で決める。並べて同時に撮る形・受付口（hands-gate）から作業場だけで動かす形はまだ作っていない
 
 ## 2026-12-15 0 時：DevKitRefresh6 が「Wi-Fi をつけただけでは動かない」の確かめ
