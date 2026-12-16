@@ -18,6 +18,18 @@
   - Modal の GPU 付きの箱は今も gVisor だけ＝x86sim は GPU 付きでは動かない（overlayfs）。GPU で描くなら PC の Dozen か、GPU 付きの普通の Linux（Google Cloud など）
 - Modal の古い書き方 `experimental_options={"vm_runtime": True}` は「`runtime='vm'` を使え」と警告（動きはした）
 
+## 2026-12-16 午後：Modal の写真撮り「Swift 版の会話ではうまく行かなかった」の調べ（途中で区切り）
+
+- Swift 版の会話は run.sh を元に `devkit\sim\cr\modal\`（crvm.py・up.sh・箱を立てっぱなしにする形）を作ったが、箱の iPhone がホーム画面まで行かず真っ黒のまま → 止めた
+- 分かったこと（記録で）：
+  - 真っ黒の間、壁紙を描く部品（PhotosPosterProvider・Unity2025Poster ほか *Poster）が CPU 100% のまま数分止まっている。mtlvk に「6 秒かかった」の記録
+  - 機械の種類のせいではない：Intel Xeon 8375C（Swift 版の箱）でも AMD EPYC 9655P（私の 2 つ目の箱）でも起きた。Modal の Starter では機械の種類もクラウドも選べない（cloud= は「plan entitlements にない」で断られる。速い AMD を選ぶ performance_sensitive は Team 以上）
+  - **新しく作った端末の最初の起動で起きる**。同じ端末を止めて起動し直すと出ることがある（2 回目 67 秒・3 回目 11 秒でホーム）が、出ないこともある（最後の箱は起動し直しても 3 分真っ黒）。12-16 昼の 1 回目の成功は、たまたま最初の起動が通った
+  - **Apple の部品（applesim・Xcode から取ったもの）は要らない**：無くても x86sim 自前の画面操作で、起動・install・launch・写真が全部できた（ホーム 11 秒・入れる＋訳し 30 秒・写真 8〜18 秒・大きさも前と同じ）。parts.tgz から抜いた（元は sim-cloud の parts-with-applesim.tgz）。run.sh も入れない形にした
+- まだ（次）：最初の起動を確実に通すこと。案：①ホームに届いた端末を x86sim の saved（`saved save`）で残して Volume に置き、次からは起動済みの端末から始める ②起動が N 分で進まなければ自動で止めて起動し直す（何回まで）③x86sim の作者の記録（RELEASE.md など）で *Poster の止まりを調べる
+- 費用：今日の Modal の箱は合わせて 2 ドルほど（月の無料分の中）。箱は全部止めた（13:27）
+- 13:26 に PC の記録に「disk の controller error（Harddisk2）」。10:31・10:37 にも同じものがあり、この作業より前から出ている。中身はまだ見ていない
+
 ## 2026-12-16 昼 2：**Modal の VM の箱で CityRank（Swift 版）の写真が撮れた・1 枚 12 秒（PC は約 40 秒）・PC と画素まで同じ**
 
 - カオル OK「SWIFTプログラム作成のチャットに引き継げるように」。Swift 版の作業（WSL）には触らず、読むだけ・写すだけ（写した先は `devkit\downloads\sim-cloud`）
