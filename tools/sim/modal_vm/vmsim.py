@@ -1,5 +1,5 @@
 # Modal の VM の箱で x86sim（iPhone シミュレーター）を動かす（2026-12-16）。PC から使う
-#  python vmsim.py start   材料を Volume「x86sim」へ送り、箱を作って run.sh を動かしっぱなしにする（PC が眠っても箱は続く）
+#  python vmsim.py start [台本]   材料を Volume「x86sim」へ送り、箱を作って台本（既定 run.sh。save.sh・restore.sh）を動かしっぱなしにする（PC が眠っても箱は続く）
 #  python vmsim.py log     箱の run.log の最後を見る
 #  python vmsim.py get     箱の /root/out の写真を、この場所の out\ へ受け取る
 #  python vmsim.py stop    箱を止める（止めるまで CPU とメモリの料金がかかる）
@@ -25,10 +25,14 @@ if a == "start":
             b.put_file(os.path.join(here, f), "/parts/" + f)
     print("送った", time.strftime("%X"), flush=True)
     app = modal.App.lookup("x86sim-vm", create_if_missing=True)
-    sb = modal.Sandbox.create(app=app, image=image, volumes={"/data": vol}, cpu=8, memory=16384, timeout=3 * 3600, runtime="vm")
+    sb = modal.Sandbox.create(app=app, image=image, volumes={"/data": vol}, cpu=8, memory=24576, timeout=3 * 3600, runtime="vm")
     open(os.path.join(here, "sbid.txt"), "w").write(sb.object_id)
-    run = base64.b64encode(open(os.path.join(here, "run.sh"), "rb").read().replace(b"\r\n", b"\n")).decode()
-    print(sh(sb, f"echo {run} | base64 -d > /root/run.sh && (setsid nohup bash /root/run.sh >/dev/null 2>&1 &) ; sleep 2; head -3 /root/run.log"))
+    scr = sys.argv[2] if len(sys.argv) > 2 else "run.sh"
+    for f in ("common.sh", scr):
+        if os.path.exists(os.path.join(here, f)):
+            b64 = base64.b64encode(open(os.path.join(here, f), "rb").read().replace(b"\r\n", b"\n")).decode()
+            sh(sb, f"echo {b64} | base64 -d > /root/{f}")
+    print(sh(sb, f"(setsid nohup bash /root/{scr} >/dev/null 2>&1 &) ; sleep 2; head -3 /root/run.log"))
     print("箱", sb.object_id, "動かした", time.strftime("%X"))
 elif a == "log":
     print(sh(sb_get(), "tail -n 40 /root/run.log; echo; uptime; free -m | head -2; df -h / | tail -1"))
