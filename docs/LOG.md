@@ -5,6 +5,15 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-17 夕：有線 LAN で PC が起きないわけをハブの中まで調べた（読むだけ）
+
+- カオル「ハブ自体の内部を調べられないか・どんな方法でもいいから」→ PC から読んだ（何も変えていない）
+- ハブ（UGREEN Revodok 107）の中：LAN は **ASIX AX88179A**（USB\VID_0B95&PID_1790・REV_0200）。ASIX の資料では AX88179A は Wake-on-LAN とモダン スタンバイに対応。USB の分岐は Genesys（05E3:0626・0610）、SD は 05E3:0749
+- ドライバー：**ASIX の本物（axusbeth.inf・4.20.2.0・2026-10-12）**が入っている（汎用ではない）。新しい版 4.22.1.0（2026-01-05）も PC に入っているが、日付が古いので選ばれていない
+- USB の電源の情報（PowerData）：**LAN（ASIX）とロジクールの受信機はまったく同じ**（D0〜D2 から起こせる・D3 からは不可）。道筋も同じハブの下。＝ハブや USB の道は原因ではない
+- 違い：受信機のキーボード・マウスは Windows の「起こせる機器」（wake_armed・wake_programmable）に出るが、**LAN は出ない**。`Get-NetAdapterPowerManagement` は「A device attached to the system is not functioning（エラー 31）」で、**Windows がこの LAN の電源の働き（起こせるか）を聞けていない**。詳細設定は Modern standby wake on Magic packet・Wake on Magic Packet とも有効。スタンバイ中のネット（CONNECTIVITYINSTANDBY）は AC で有効
+- 見立て：ドライバー 4.20.2.0 が電源の働きの問い合わせに答えていない → Windows が「起こせる」と扱わない。次の試し（カオルの OK 待ち）：ドライバーを 4.22.1.0 に切り替えて、①問い合わせが通るか ②起こせる機器に出るか ③スリープ中にマジックパケットで起きるかを記録で見る
+
 ## 2026-12-17 朝：**Modal の写真撮りが確実に動いた・新しい箱から 8 枚まで 5 分 40 秒（4 台で同時に撮って 8 枚 34 秒）**
 
 - 前日の課題「新しく作った iPhone の最初の起動で壁紙の部品（*Poster）が止まり真っ黒」への手：**一度ホームまで起動できた iPhone を Volume に保存し、次からはそこから始める**
