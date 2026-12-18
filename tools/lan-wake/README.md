@@ -7,7 +7,6 @@
 - `snapshot.ps1`：前とあとに、電源の設定・起こせる機器・LAN の詳細設定と省電力・USB と HID と Net の機器の電源の情報を丸ごと写す。after では sleepstudy と、試しの時刻からの Windows の全部の記録帳を書き出す
 - `capture-start.ps1`：寝ている間の記録を 3 本始める
   - `wide.etl`：電源（Kernel-Power・Pep・Processor-Power・UserModePowerService）・USB（XHCI・USBHUB3・UCX）・LAN（NDIS・TCPIP・NCSI）・PnP・ACPI・Wi-Fi・DHCP・Winlogon・DWM（循環 2 GB）
-  - `power.etl`：WPR の Power（カーネル側の部品の省電力・割り込み・タイマー）
   - `packets.etl`：届いた通信（合図を送る iPhone の IP だけ）
 - `capture-stop.ps1`：全部止めて、tracerpt で CSV にする
 - `switch-driver.ps1`：ASIX のドライバーを切り替える（12-17 に 4.22.1.0 にした。90 秒で網が戻らなければ自動で戻す）

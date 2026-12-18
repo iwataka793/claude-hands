@@ -37,9 +37,7 @@ $providers | ForEach-Object { "$_ 0xFFFFFFFFFFFFFFFF 0xff" } | Out-File $pf -Enc
 logman stop cr-wake -ets *> $null
 logman start cr-wake -pf $pf -o (Join-Path $Out 'wide.etl') -mode Circular -max 2048 -bs 1024 -nb 64 256 -ets *>> $log
 
-# 2) Windows の電源の記録一式（WPR の Power。カーネル側の部品の省電力・割り込み・タイマー）
-wpr -cancel *> $null
-wpr -start Power -filemode *>> $log
+# 2) WPR の Power は外した（1 回 3 GB で、12-18 の 5 回で一度も読まなかった）
 
 # 3) 届いた通信（合図を送る相手の IP だけ。無ければ UDP 7・9 だけ）
 netsh trace stop *> $null
