@@ -25,3 +25,12 @@
 ## 回の予定
 - 1 回目：今の設定のまま（スタンバイ中のネット接続 AC＝有効）
 - 2 回目：「スタンバイ中のネットワーク接続」を AC だけ無効にして（カオルの OK を取ってから。終わったら戻す）
+
+## 自動で眠らせて起こす（12-18 から）
+- PwrTest（WDK の NuGet 版から取り出した pwrtest.exe・Microsoft の署名）の `/cs` で、PC を眠らせて決めた秒数で自動で起こす。人の手は要らない
+- 要るもの：仮想の電源ボタンのドライバー（WDTF の button.inf・Microsoft の署名）。WDTF 全部は入れず、button だけを root\button の機器として入れた（ROOT\SYSTEM\0003。ROOT\BUTTON\0000 も同じドライバーで動いている）。外すときは pnputil /remove-device と /delete-driver
+- PC での置き場所：`devkit\lan-wake\`（pwrtest.exe・台本・button-pkg）。TEMP は消えることがあるので置かない
+- `auto-standby.ps1`：設定を 6 通りに変えながら自動で眠らせ、ASIX が休み（Dx）にいた長さを数える。終わると全部戻す
+- `rep.ps1`：同じ設定（スタンバイ中のネット接続を切る）で N 回くり返す。記録の抜け（Events Lost）も数える
+- `wolt.ps1`：決めた時刻に眠らせ（-At）、その間にスマホから合図を送って起きるかを見る
+- 管理者が要る（claude-hands の ALLOW のあと -Verb RunAs）。1 回の許可で台本は最後まで動く
