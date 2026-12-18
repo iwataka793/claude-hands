@@ -5,7 +5,7 @@ param([string]$to = "new")
 $ErrorActionPreference = "Continue"
 $log = Join-Path $PSScriptRoot "switch-driver.log"
 function L($m){ $s = (Get-Date -Format "HH:mm:ss") + " " + $m; Add-Content -Path $log -Value $s -Encoding UTF8 }
-$hw = 'USB\VID_0B95&PID_1790&REV_0200'; $id = 'USB\VID_0B95&PID_1790\0000000000032E'; $nic = 'イーサネット 2'; $gw = '100.64.1.1'
+$hw = 'USB\VID_0B95&PID_1790&REV_0200'; $id = (Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\VID_0B95&PID_1790\*' } | Select-Object -First 1).InstanceId; $nic = 'イーサネット 2'; $gw = '100.64.1.1'
 $inf = @{ new = "$env:windir\INF\oem122.inf"; old = "$env:windir\INF\oem134.inf" }
 Add-Type -Namespace W -Name N -MemberDefinition @'
 [DllImport("newdev.dll", CharSet=CharSet.Unicode, SetLastError=true)]
