@@ -1059,7 +1059,7 @@ func (a *Agent) tryApply(ctx context.Context, id, by string) Reply {
 		_ = saveTry(s)
 		return errText("箱の中身が TRY の窓に出していたものから変わっていました（箱の中で使った分など）。窓の一覧を新しくしたので、確かめてからもう一度押してください（まだ何も入れていない）\n違ったところ：\n%s", strings.Join(diff, "\n"))
 	}
-	return a.tryCommit(ctx, s, items)
+	return a.tryCommit(ctx, s, items, by)
 }
 
 // 試験で差し替える：取り置きへ送る・置き換える
@@ -1089,7 +1089,7 @@ func (a *Agent) tryHold(ctx context.Context, paths []string) (map[string]heldIte
 //  2. 全部を一時ファイルに写し、窓に出した中身（SHA-256）と同じかを確かめる → 違えば何も入れずに止める
 //  3. 変わるものの元と消すものを取り置きへ → 1 つでも送れなければ、送った分を取り置きから戻して止める
 //  4. 置き換える → 途中で失敗したら、置いた分を外し、取り置きから元を戻す（戻せたかも確かめて返事に出す）
-func (a *Agent) tryCommit(ctx context.Context, s *tryState, items []tryItem) Reply {
+func (a *Agent) tryCommit(ctx context.Context, s *tryState, items []tryItem, by string) Reply {
 	root := boxRoot()
 	var conflicts, skipped, del, olds []string
 	type put struct{ tmp, dst, hash, kind string }
