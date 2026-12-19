@@ -23,15 +23,50 @@ struct Dev: Identifiable, Equatable {
     let left: Int
 }
 
+struct TryRow: Identifiable, Equatable {
+    let id: Int
+    let text: String
+    let lines: [String]
+}
+
+struct TryInfo: Equatable {
+    let id: String
+    let file: String
+    let counts: String
+    let rows: [TryRow]
+    let notes: [String]
+}
+
+struct DoneInfo: Equatable {
+    let id: String
+    let title: String
+    let when: String
+    let summary: [String]
+    let report: String
+}
+
+struct CheckInfo: Equatable {
+    let notes: [String]
+    let when: String
+    let closed: Bool
+}
+
 struct Status: Equatable {
     var devs: [Dev] = []
     var allowSecs = 0
+    var allowUntil: Date?   // allowSecs を受け取った時刻から数える（画面で残りを数え続ける）
     var live = false
     var title = ""
     var last = ""
+    var lastAt: Date?       // 最後の動きの時刻（「何分前」はこちらで数える）
     var claudeAt: Date?
     var version = ""
     var at = Date.distantPast
+    // PC の窓と同じにする分（2026-12-19）
+    var auto = false
+    var tryInfo: TryInfo?
+    var done: DoneInfo?
+    var check: CheckInfo?
 }
 
 // 中継（ntfy）とのやりとり。q を読み続け、a に送る
@@ -46,19 +81,45 @@ final class Relay: ObservableObject {
     @Published var busy = false
 
     private var task: Task<Void, Never>?
+    private var watchTask: Task<Void, Never>?
     private var lastID = ""
     private var done = Set<String>()
 
+    // 通知を押したら開く URL（LiveContainer の中の入れ物の番号つき）。PC に教えて、通知の Click に使ってもらう
+    static let launchURL: String = {
+        let base = "livecontainer://livecontainer-launch?bundle-name=io.github.iwataka793.handskey.app"
+        let parts = NSHomeDirectory().split(separator: "/").map(String.init)
+        if let i = parts.lastIndex(of: "Application"), i + 1 < parts.count, parts[i + 1].count == 36, i > 0, parts[i - 1] == "Data" {
+            return base + "&container-folder-name=" + parts[i + 1]
+        }
+        return base
+    }()
+
+    // ntfy のアプリで受ける通知の話題（頼みが来たら PC がここへ短い文を送る）
+    var notifyTopic: String? { code.map { Proto.topic($0, "n") } }
+
     func start() {
         guard let code, task == nil else { return }
+        Log.w("start home=\(NSHomeDirectory().split(separator: "/").suffix(4).joined(separator: "/")) launch=\(Relay.launchURL.contains("container-folder-name"))")
         task = Task { await self.loop(code) }
-        send(["t": "cmd", "cmd": "status", "n": Proto.nonce(), "at": Proto.nowMs()])
+        cmd("status", signed: false) // 古い PC の窓（watch を知らない）でも様子が来るように
+        // 開いている間は 60 秒ごとに「見ている」を送る（PC は見ている間だけ、様子が変わったらすぐ送る）
+        watchTask = Task {
+            while !Task.isCancelled {
+                self.watch()
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
+        }
     }
 
     func stop() {
         task?.cancel()
         task = nil
+        watchTask?.cancel()
+        watchTask = nil
     }
+
+    func watch() { cmd("watch", arg: Relay.launchURL, signed: false) }
 
     private func loop(_ code: String) async {
         var wait: UInt64 = 2
@@ -114,6 +175,22 @@ final class Relay: ObservableObject {
                                   left: (d["left"] as? NSNumber)?.intValue ?? 0))
             }
             s.allowSecs = (m["allowSecs"] as? NSNumber)?.intValue ?? 0
+            if s.allowSecs > 0 { s.allowUntil = Date().addingTimeInterval(Double(s.allowSecs)) }
+            s.auto = m["auto"] as? Bool ?? false
+            if let la = (m["lastAt"] as? NSNumber)?.doubleValue, la > 0 { s.lastAt = Date(timeIntervalSince1970: la / 1000) }
+            if let t = m["try"] as? [String: Any], let id = t["id"] as? String {
+                let rows = (t["rows"] as? [[String: Any]] ?? []).enumerated().map { i, r in
+                    TryRow(id: i, text: r["text"] as? String ?? "", lines: r["lines"] as? [String] ?? [])
+                }
+                s.tryInfo = TryInfo(id: id, file: t["file"] as? String ?? "", counts: t["counts"] as? String ?? "", rows: rows, notes: t["notes"] as? [String] ?? [])
+            }
+            if let d = m["done"] as? [String: Any], let id = d["id"] as? String {
+                s.done = DoneInfo(id: id, title: d["title"] as? String ?? id, when: d["when"] as? String ?? "",
+                                  summary: d["summary"] as? [String] ?? [], report: d["report"] as? String ?? "")
+            }
+            if let c = m["check"] as? [String: Any] {
+                s.check = CheckInfo(notes: c["notes"] as? [String] ?? [], when: c["when"] as? String ?? "", closed: c["closed"] as? Bool ?? false)
+            }
             if let l = m["live"] as? [String: Any] {
                 s.live = l["live"] as? Bool ?? false
                 s.title = l["title"] as? String ?? ""
@@ -220,5 +297,5 @@ final class Relay: ObservableObject {
         send(o)
     }
 
-    func refresh() { cmd("status", signed: false) }
+    func refresh() { watch() }
 }

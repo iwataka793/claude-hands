@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // 色は PC のスイッチの窓と同じ
 extension Color {
@@ -37,8 +38,12 @@ struct MainView: View {
                         }
                         ForEach(r.asks) { a in AskCard(ask: a) }
                         if r.pairedFP == nil { PairCard() }
+                        if let t = r.status.tryInfo { TryCard(t: t) }
                         StatusCard()
+                        if let c = r.status.check, !c.closed, !c.notes.isEmpty { CheckCard(c: c) }
+                        if let d = r.status.done { DoneCard(d: d) }
                         ActionsCard()
+                        NotifyCard()
                         FooterView()
                     }
                 }
@@ -141,13 +146,187 @@ struct StatusCard: View {
                 }
             }
             Text(r.status.live ? r.status.title : "Claude は止まっています").font(.subheadline.bold())
-            if !r.status.last.isEmpty { Text("最後：" + r.status.last).font(.caption).foregroundStyle(Color.sub) }
+            if !r.status.last.isEmpty {
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    Text("最後：" + lastText).font(.caption).foregroundStyle(Color.sub)
+                }
+            }
             ForEach(r.status.devs) { d in DevRow(dev: d) }
-            if r.status.allowSecs > 0 {
+        }
+        AllowCard()
+        AutoCard()
+    }
+
+    // PC の LIVE の窓と同じ「何秒前・何分前・時刻」
+    var lastText: String {
+        let base = r.status.last.components(separatedBy: " · ").first ?? r.status.last
+        guard let at = r.status.lastAt else { return r.status.last }
+        let ago = Date().timeIntervalSince(at)
+        if ago < 60 { return base + " · いま" }
+        if ago < 3600 { return base + " · \(Int(ago / 60)) 分前" }
+        return base + " · " + at.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+// ALLOW（パスワード・セキュリティ・お金を 10 分）。PC のスイッチの窓の［10 MIN］と同じ
+struct AllowCard: View {
+    @EnvironmentObject var r: Relay
+    var body: some View {
+        Card(border: left > 0 ? Color.allow.opacity(0.6) : .line) {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let l = left
                 HStack {
-                    Text("ALLOW あと \(r.status.allowSecs / 60):\(String(format: "%02d", r.status.allowSecs % 60))").foregroundStyle(Color.allow).bold()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("ALLOW").bold().foregroundStyle(Color.allow)
+                        Text(l > 0 ? "あと \(l / 60):\(String(format: "%02d", l % 60))" : "パスワード・セキュリティ・お金を 10 分").font(.caption).foregroundStyle(Color.sub)
+                    }
                     Spacer()
-                    Button("取り消す") { r.cmd("allow-cancel", signed: false) }.buttonStyle(.bordered).tint(.view)
+                    if l > 0 {
+                        Button("取り消す") { r.cmd("allow-cancel", signed: false) }.buttonStyle(.bordered).tint(.view)
+                    } else {
+                        Button("10 MIN") { r.cmd("allow-now", signed: true, reason: "ALLOW を 10 分出す（パスワード・セキュリティ・お金）") }
+                            .buttonStyle(.borderedProminent).tint(.allow)
+                    }
+                }
+                if l > 0, let u = r.status.allowUntil {
+                    ProgressView(value: max(0, u.timeIntervalSinceNow), total: 600).tint(.allow)
+                }
+            }
+        }
+    }
+    var left: Int { max(0, Int(r.status.allowUntil?.timeIntervalSinceNow ?? 0)) }
+}
+
+// AUTO（見張り）。PC のスイッチの窓の AUTO と同じ（入れるときは Face ID）
+struct AutoCard: View {
+    @EnvironmentObject var r: Relay
+    var body: some View {
+        Card {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("AUTO").bold().foregroundStyle(r.status.auto ? Color.op : Color.sub)
+                    Text("見張り：iPhone のアプリが落ちた記録を PC に写す（スイッチが入っている間だけ）").font(.caption).foregroundStyle(Color.sub)
+                }
+                Spacer()
+                Button(r.status.auto ? "ON" : "OFF") {
+                    if r.status.auto { r.cmd("auto", arg: "off", signed: false) } else { r.cmd("auto", arg: "on", signed: true, reason: "AUTO（見張り）を入れる") }
+                }
+                .buttonStyle(.bordered).tint(r.status.auto ? .op : .sub)
+            }
+        }
+    }
+}
+
+// TRY（箱で試したもの）。PC の TRY の窓と同じ：中身を見て、本物に入れる・捨てる
+struct TryCard: View {
+    @EnvironmentObject var r: Relay
+    let t: TryInfo
+    @State private var confirm: String?
+    var body: some View {
+        Card(border: Color.allow.opacity(0.6)) {
+            HStack {
+                Text("TRY").font(.title3.bold()).foregroundStyle(Color.allow)
+                Text("Claude が箱で試したもの").font(.caption).foregroundStyle(Color.sub)
+            }
+            if !t.file.isEmpty { Text(t.file).font(.body.bold()) }
+            Text(t.counts).font(.caption).foregroundStyle(Color.sub)
+            ForEach(t.rows) { row in
+                if row.lines.isEmpty {
+                    Text(row.text).font(.caption.monospaced())
+                } else {
+                    DisclosureGroup {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(Array(row.lines.enumerated()), id: \.offset) { _, l in
+                                Text(l).font(.caption2.monospaced()).foregroundStyle(Color.view)
+                            }
+                        }
+                    } label: { Text(row.text).font(.caption.monospaced()) }
+                }
+            }
+            ForEach(t.notes, id: \.self) { n in Text("・" + n).font(.caption).foregroundStyle(Color.sub) }
+            HStack(spacing: 10) {
+                Button { confirm = "discard" } label: { Text("DISCARD 捨てる").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(.bordered).tint(.view)
+                Button { confirm = "apply" } label: { Text("APPLY 本物に入れる").bold().frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(.borderedProminent).tint(.allow)
+            }
+        }
+        .confirmationDialog(confirm == "apply" ? "本物の PC に入れますか？（Face ID）" : "捨てますか？（箱を空にする・Face ID）",
+                            isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
+            Button(confirm == "apply" ? "本物に入れる" : "捨てる", role: confirm == "apply" ? nil : .destructive) {
+                if let a = confirm { r.cmd("try", arg: "\(a):\(t.id)", signed: true, reason: a == "apply" ? "TRY を本物に入れる" : "TRY を捨てる") }
+                confirm = nil
+            }
+        }
+    }
+}
+
+// DONE（終わった作業の報告）と UNDO（まとめて戻す）。PC の DONE の窓と同じ
+struct DoneCard: View {
+    @EnvironmentObject var r: Relay
+    let d: DoneInfo
+    @State private var open = false
+    @State private var confirm = false
+    var body: some View {
+        Card {
+            HStack {
+                Text("DONE").font(.headline).foregroundStyle(Color.op)
+                Spacer()
+                Text(d.when).font(.caption).foregroundStyle(Color.sub)
+            }
+            Text(d.title).font(.subheadline.bold())
+            ForEach(d.summary, id: \.self) { l in Text(l).font(.caption).foregroundStyle(Color.sub) }
+            if !d.report.isEmpty {
+                DisclosureGroup(isExpanded: $open) {
+                    Text(d.report).font(.caption.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
+                } label: { Text("DETAIL 報告を見る").font(.caption) }
+            }
+            Button { confirm = true } label: { Text("UNDO まとめて戻す").frame(maxWidth: .infinity, minHeight: 40) }
+                .buttonStyle(.bordered).tint(.off)
+        }
+        .confirmationDialog("「\(d.title)」でした変更をまとめて戻しますか？（Face ID）", isPresented: $confirm, titleVisibility: .visible) {
+            Button("戻す", role: .destructive) { r.cmd("undo", arg: d.id, signed: true, reason: "作業をまとめて戻す") }
+        }
+    }
+}
+
+// CHECK（点検の知らせ）。PC の CHECK の窓と同じ（閉じると今日はもう出ない）
+struct CheckCard: View {
+    @EnvironmentObject var r: Relay
+    let c: CheckInfo
+    var body: some View {
+        Card(border: Color.allow.opacity(0.4)) {
+            HStack {
+                Text("CHECK").font(.headline).foregroundStyle(Color.allow)
+                Spacer()
+                Text(c.when).font(.caption).foregroundStyle(Color.sub)
+            }
+            ForEach(c.notes, id: \.self) { n in Text("・" + n).font(.caption) }
+            HStack {
+                Spacer()
+                Button("閉じる") { r.cmd("check-close", signed: false) }.buttonStyle(.bordered).tint(.view)
+            }
+        }
+    }
+}
+
+// 通知：頼みが来たら ntfy のアプリに通知が出る（押すと HandsKey が開く）。PC の窓が前に出てくるのと同じ役
+struct NotifyCard: View {
+    @EnvironmentObject var r: Relay
+    @AppStorage("notifyDone") private var doneFor = ""
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        if let topic = r.notifyTopic, doneFor != topic {
+            Card(border: .why) {
+                Text("頼みの通知を受ける").font(.headline)
+                Text("ntfy のアプリに、下の話題を足してください（＋ → ntfy.sh のまま話題の名前を貼る → Subscribe）。頼みが来ると通知が出て、押すとここが開きます。").font(.footnote).foregroundStyle(Color.sub)
+                Text(topic).font(.callout.monospaced()).textSelection(.enabled)
+                HStack(spacing: 10) {
+                    Button("話題をコピーして ntfy を開く") {
+                        UIPasteboard.general.string = topic
+                        if let u = URL(string: "ntfy://ntfy.sh/\(topic)") { openURL(u) }
+                    }.buttonStyle(.borderedProminent).tint(.why)
+                    Button("足した") { doneFor = topic }.buttonStyle(.bordered).tint(.view)
                 }
             }
         }

@@ -129,4 +129,24 @@ func TestPhoneAllowCheck(t *testing.T) {
 	if _, why := phoneAllowCheck(f, now); why == "" {
 		t.Fatal("違う鍵で通った")
 	}
+	// スマホから自分で出す ALLOW 10 分（cmd allow-now）。2026-12-19
+	put(ph.sign(phoneMsg{T: "cmd", Cmd: "allow-now", N: "n1", At: now.UnixMilli()}))
+	m, why = phoneAllowCheck(f, now)
+	if why != "" {
+		t.Fatalf("ALLOW 10 分が通らない：%s", why)
+	}
+	_ = phoneAllowMarkUsed(m.useID())
+	if _, why := phoneAllowCheck(f, now); why != "使い回し" {
+		t.Fatalf("ALLOW 10 分の使い回しが通った：%q", why)
+	}
+	put(ph.sign(phoneMsg{T: "cmd", Cmd: "claude-mode", N: "n2", At: now.UnixMilli()}))
+	if _, why := phoneAllowCheck(f, now); why == "" {
+		t.Fatal("ALLOW でない命令で通った")
+	}
+	cm := ph.sign(phoneMsg{T: "cmd", Cmd: "allow-now", N: "n3", At: now.UnixMilli()})
+	cm.N = "n4" // 署名のあとで番号を書き換えた
+	put(cm)
+	if _, why := phoneAllowCheck(f, now); why == "" {
+		t.Fatal("書き換えた命令で通った")
+	}
 }
