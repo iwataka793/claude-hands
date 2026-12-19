@@ -74,3 +74,29 @@ func TestPhoneClick(t *testing.T) {
 		t.Fatal("つなぐコードが消えた")
 	}
 }
+
+func TestNtfyBudget(t *testing.T) {
+	now := time.Now()
+	b := ntfyBudget{left: -1}
+	if b.allow(prioNotify, now) != "" {
+		t.Fatal("分からないときは送る")
+	}
+	b.observe(200, `"requests";r=59;t=5,"messages";r=40;t=1000`, "", now)
+	if l, _ := b.view(); l != 40 {
+		t.Fatalf("残りが読めない：%d", l)
+	}
+	if b.allow(prioNotify, now) == "" || b.allow(prioStatus, now) != "" || b.allow(prioMust, now) != "" {
+		t.Fatal("40 通のとき：通知だけ止める")
+	}
+	b.observe(200, `"messages";r=10;t=1000`, "", now)
+	if b.allow(prioStatus, now) == "" || b.allow(prioMust, now) != "" {
+		t.Fatal("10 通のとき：様子も止め、操作は送る")
+	}
+	b.observe(429, `"requests";r=59;t=5,"messages";r=0;t=75202`, "75202", now)
+	if b.allow(prioMust, now) == "" {
+		t.Fatal("429 のあとも送ろうとした")
+	}
+	if b.allow(prioMust, now.Add(75203*time.Second)) != "" {
+		t.Fatal("戻る時刻を過ぎても止めたまま")
+	}
+}

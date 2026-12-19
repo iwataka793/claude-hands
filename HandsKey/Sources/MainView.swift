@@ -388,6 +388,10 @@ struct FooterView: View {
             Text("中継：\(r.conn)").font(.caption).foregroundStyle(Color.sub)
             if let fp = r.pairedFP { Text("登録済み · 指紋 \(fp)").font(.caption).foregroundStyle(Color.sub) }
             if !r.status.version.isEmpty { Text("PC の窓 \(r.status.version)").font(.caption).foregroundStyle(Color.sub) }
+            if r.status.budget >= 0 {
+                Text("中継の今日の残り \(r.status.budget) 通（1 日 250 通。少なくなると通知・様子を止めて操作の分を残す）")
+                    .font(.caption).foregroundStyle(r.status.budget < 60 ? Color.allow : Color.sub)
+            }
             HStack {
                 Button("様子を聞く") { r.refresh() }.font(.caption)
                 Spacer()

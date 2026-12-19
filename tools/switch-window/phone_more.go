@@ -3,81 +3,23 @@ package main
 // スマホ（HandsKey）を PC の窓と同じにする分のうち、窓（App）とつなぐ所。中身は phone_core.go（変えるときの説明もそちら）
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 )
 
-// ---- 様子をすぐ送る（スマホが見ている間だけ。ntfy の回数を使いすぎない） ----
-
-const (
-	watchFor  = 150 * time.Second // スマホの「見ている」が届いてから、変わったら送る長さ（スマホは開いている間 60 秒ごとに送る）
-	pushEvery = 4 * time.Second   // 続けて送るときの間
-	pushCheck = 2 * time.Second   // 変わったかを見る間
-)
-
-// statusKey：変わったら送る中身（時刻や「何分前」は入れない。変わり続けるので）
-func (a *App) statusKey() string {
-	var b strings.Builder
-	for _, d := range devViews() {
-		b.WriteString(d.Key + "=" + d.Mode + ";")
-	}
-	fmt.Fprintf(&b, "allow=%v;auto=%v;", allowLeft() > 0, readAuto())
-	_, at := lastActionAt()
-	lv := liveView(devViews())
-	fmt.Fprintf(&b, "live=%v|%s|%d;", lv.Live, lv.Title, at.Unix())
-	if t := tryForPhone(); t != nil {
-		b.WriteString("try=" + t.ID + ";")
-	}
-	b.WriteString("done=" + newestDone() + ";")
-	if c := checkForPhone(); c != nil {
-		fmt.Fprintf(&b, "check=%s|%v|%d;", c.When, c.Closed, len(c.Notes))
-	}
-	a.mu.Lock()
-	if a.ask != nil {
-		b.WriteString("ask=" + a.ask.ID)
-	}
-	a.mu.Unlock()
-	return b.String()
-}
-
-// phoneTick：窓の見回り（0.5 秒ごと）から呼ぶ。スマホが見ている間、様子が変わったら送る
-func (a *App) phoneTick() {
-	if !phoneOn() {
-		return
-	}
-	rs.mu.Lock()
-	watching := time.Now().Before(rs.watchUntil)
-	due := time.Since(rs.checkedAt) >= pushCheck
-	rs.mu.Unlock()
-	if !watching || !due {
-		return
-	}
-	k := a.statusKey()
-	rs.mu.Lock()
-	rs.checkedAt = time.Now()
-	send := k != rs.lastKey && time.Since(rs.pushedAt) >= pushEvery
-	rs.mu.Unlock()
-	if send {
-		go a.sendStatus("")
-	}
-}
-
 // ---- スマホからの命令（cmdFromPhone から） ----
 
 // moreCmd：足した命令。扱ったら true
 func (a *App) moreCmd(m phoneMsg, reply func(bool, string), signed func() bool) bool {
 	switch m.Cmd {
-	case "watch": // 開いている間の合図（害がない）。様子もすぐ送る
-		rs.mu.Lock()
-		rs.watchUntil = time.Now().Add(watchFor)
-		rs.mu.Unlock()
+	case "watch": // HandsKey を開いたとき（害がない）：開く URL を教わり、様子を返す。12-19 の夕方は開いている間 60 秒ごとに
+		// 送らせて、変わるたびに様子を送っていたが、中継の 1 日 250 通を使い切ったのでやめた
 		if m.Arg != "" && !setPhoneClick(m.Arg) {
 			logPhone("開く URL の形が違うので使わない", nil)
 		}
-		a.sendStatus(m.N)
+		a.sendStatusRes(m.N, nil, "")
 	case "allow-now":
 		if !signed() {
 			return true

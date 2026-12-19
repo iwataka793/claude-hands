@@ -67,6 +67,8 @@ struct Status: Equatable {
     var tryInfo: TryInfo?
     var done: DoneInfo?
     var check: CheckInfo?
+    var budget = -1          // 中継（ntfy.sh）の今日の残り（-1 は分からない。1 日 250 通。12-19）
+    var budgetReset: Date?   // 残りが戻る時刻
 }
 
 // 中継（ntfy）とのやりとり。q を読み続け、a に送る
@@ -83,7 +85,6 @@ final class Relay: ObservableObject {
     private var pending: [String: String] = [:]     // 送った命令の番号 → 命令の名前
 
     private var task: Task<Void, Never>?
-    private var watchTask: Task<Void, Never>?
     private var lastID = ""
     private var done = Set<String>()
 
@@ -101,24 +102,17 @@ final class Relay: ObservableObject {
     var notifyTopic: String? { code.map { Proto.topic($0, "n") } }
 
     func start() {
-        guard let code, task == nil else { return }
+        guard let code else { return }
+        if task != nil { watch(); return }
         Log.w("start home=\(NSHomeDirectory().split(separator: "/").suffix(4).joined(separator: "/")) launch=\(Relay.launchURL.contains("container-folder-name"))")
         task = Task { await self.loop(code) }
-        cmd("status", signed: false) // 古い PC の窓（watch を知らない）でも様子が来るように
-        // 開いている間は 60 秒ごとに「見ている」を送る（PC は見ている間だけ、様子が変わったらすぐ送る）
-        watchTask = Task {
-            while !Task.isCancelled {
-                self.watch()
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
-            }
-        }
+        // 開いたときに 1 回だけ様子を聞く（開く URL も教える）。12-19 夕は 60 秒ごとに送っていたが、中継の 1 日 250 通を使い切ったのでやめた
+        watch()
     }
 
     func stop() {
         task?.cancel()
         task = nil
-        watchTask?.cancel()
-        watchTask = nil
     }
 
     func watch() { cmd("watch", arg: Relay.launchURL, signed: false) }
@@ -190,6 +184,15 @@ final class Relay: ObservableObject {
                 s.done = DoneInfo(id: id, title: d["title"] as? String ?? id, when: d["when"] as? String ?? "",
                                   summary: d["summary"] as? [String] ?? [], report: d["report"] as? String ?? "")
             }
+            s.budget = (m["budget"] as? NSNumber)?.intValue ?? -1
+            if let br = (m["budgetReset"] as? NSNumber)?.doubleValue, br > 0 { s.budgetReset = Date(timeIntervalSince1970: br / 1000) }
+            // 命令の結果（PC は結果を様子と 1 通にまとめて返す）
+            if let msg = m["msg"] as? String, !msg.isEmpty {
+                note = ((m["ok"] as? Bool) == false ? "⚠︎ " : "") + msg
+                if let re = m["re"] as? String, let c = pending.removeValue(forKey: re) { cmdNotes[c] = note }
+            } else if let re = m["re"] as? String, let c = pending.removeValue(forKey: re), c != "watch" {
+                cmdNotes[c] = nil
+            }
             if let c = m["check"] as? [String: Any] {
                 s.check = CheckInfo(notes: c["notes"] as? [String] ?? [], when: c["when"] as? String ?? "", closed: c["closed"] as? Bool ?? false)
             }
@@ -229,7 +232,10 @@ final class Relay: ObservableObject {
                 let (_, resp) = try await URLSession.shared.data(for: req)
                 let st = (resp as? HTTPURLResponse)?.statusCode ?? 0
                 Log.w("sent \(obj["t"] as? String ?? "") \(obj["cmd"] as? String ?? "") http=\(st)")
-                if st / 100 != 2 { note = "⚠︎ 送れなかった（\(st)）" }
+                if st == 429 {
+                    let when = status.budgetReset.map { " 戻るのは \($0.formatted(date: .omitted, time: .shortened)) ごろ" } ?? ""
+                    note = "⚠︎ 中継（ntfy.sh）の 1 日の上限（250 通）に当たりました。\(when)。それまでは PC の窓で操作してください"
+                } else if st / 100 != 2 { note = "⚠︎ 送れなかった（\(st)）" }
             } catch {
                 note = "⚠︎ 送れなかった（\(error.localizedDescription)）"
                 Log.w("send error \(error.localizedDescription)")

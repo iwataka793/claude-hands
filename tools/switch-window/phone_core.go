@@ -9,7 +9,7 @@ package main
 //   - DONE（終わった作業の報告）・UNDO（まとめて戻す。署名）
 //   - CHECK（点検の知らせ）・閉じる
 //   - LIVE の細目（最後の動きの時刻・失敗）
-//   - 様子が変わったら、スマホが見ている間はすぐ送る（スマホから聞かなくても新しくなる）
+//   - 中継（ntfy.sh）の 1 日の通数（250 通）の残りを見て、通知 → 様子の順に止め、操作の分を残す（12-19 に使い切った）
 //   - 通知を押して HandsKey を開く URL を、スマホから教えてもらう（入れ物の番号は端末ごとなので repo に書かない）
 // LIVE の窓と同じ中身にするため、読む場所・書き方は tools/hands-window（app.go・try.go・agentcall.go）と同じ。変えるときは両方を同じに。
 
@@ -25,6 +25,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -341,4 +342,94 @@ func setPhoneClick(u string) bool {
 	}
 	c.Click = u
 	return writeRemoteConf(c) == nil
+}
+
+// ---- 中継（ntfy.sh）の 1 日の通数の残り（2026-12-19 に 250 通の上限に当たった） ----
+// ntfy.sh は返事の見出しに残りを書く：Ratelimit: "requests";r=59;t=5,"messages";r=0;t=75202（t は戻るまでの秒）。
+// 数えるのは回線（IP）ごとで、家の Wi-Fi のスマホと PC は同じ枠。操作が一番：残りが減ったら、通知 → 様子 の順に止め、
+// 頼み・返事・操作の結果は最後まで送る。
+
+const (
+	prioMust   = 0  // 頼み・終わり・操作の結果（様子つき）・登録
+	prioStatus = 1  // 聞かれていない様子
+	prioNotify = 2  // 通知（n。おまけ）
+	keepStatus = 25 // 残りがこれより少ないと、聞かれていない様子は送らない
+	keepNotify = 60 // 残りがこれより少ないと、通知は送らない
+)
+
+type ntfyBudget struct {
+	mu    sync.Mutex
+	left  int       // 今日の残り（-1 は分からない）
+	reset time.Time // 残りが戻る時刻（分からなければ空）
+	block time.Time // 429 のとき：この時刻まで送らない
+}
+
+var budget = ntfyBudget{left: -1}
+
+var ratelimitRe = regexp.MustCompile(`"messages";r=(\d+);t=(\d+)`)
+
+// observe：ntfy の返事を見て残りを覚える
+func (b *ntfyBudget) observe(status int, ratelimit, retryAfter string, now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if m := ratelimitRe.FindStringSubmatch(ratelimit); m != nil {
+		b.left = atoiOr(m[1], -1)
+		b.reset = now.Add(time.Duration(atoiOr(m[2], 0)) * time.Second)
+	}
+	if status == 429 {
+		secs := atoiOr(retryAfter, 60)
+		b.block = now.Add(time.Duration(secs) * time.Second)
+		if b.reset.IsZero() || b.reset.Before(b.block) {
+			b.reset = b.block
+		}
+		if b.left < 0 {
+			b.left = 0
+		}
+	} else if status/100 == 2 {
+		b.block = time.Time{}
+	}
+}
+
+// allow：この大事さのものを今送ってよいか（"" ならよい。ほかは送らない理由）
+func (b *ntfyBudget) allow(prio int, now time.Time) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if now.Before(b.block) {
+		return "中継の上限（" + b.block.Format("01-02 15:04") + " ごろまで）"
+	}
+	if b.left < 0 {
+		return ""
+	}
+	if !b.reset.IsZero() && now.After(b.reset) { // 戻る時刻を過ぎた：分からないに戻す
+		b.left, b.reset = -1, time.Time{}
+		return ""
+	}
+	switch {
+	case prio == prioNotify && b.left < keepNotify:
+		return "通知は残りが少ないので止めた"
+	case prio == prioStatus && b.left < keepStatus:
+		return "様子は残りが少ないので止めた"
+	}
+	return ""
+}
+
+// view：スマホに見せる残り（-1 は分からない）と戻る時刻
+func (b *ntfyBudget) view() (int, time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.left, b.reset
+}
+
+func atoiOr(s string, def int) int {
+	n := 0
+	if s == "" {
+		return def
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return def
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
 }

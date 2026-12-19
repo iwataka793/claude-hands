@@ -256,6 +256,10 @@ type phoneStatus struct {
 	Try    *phoneTry      `json:"try,omitempty"`
 	Done   *phoneDoneView `json:"done,omitempty"`
 	Check  *phoneCheck    `json:"check,omitempty"`
+	// 命令の結果（様子と 1 通にまとめる）と、中継の今日の残り（12-19）
+	Ok          *bool `json:"ok,omitempty"`
+	Budget      int   `json:"budget"`                // 今日の残り（-1 は分からない）
+	BudgetReset int64 `json:"budgetReset,omitempty"` // 残りが戻る時刻（ミリ秒）
 }
 
 func newID() string {

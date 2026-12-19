@@ -29,12 +29,6 @@ type remoteState struct {
 	offer  *pairOffer
 	conn   string // つながりの様子（窓に出す）
 	lastID string // 最後に読んだ ntfy の番号（つなぎ直しで続きから読む）
-
-	// 様子をすぐ送る（phone_more.go）
-	watchUntil time.Time // スマホが見ている間（この時刻まで）
-	checkedAt  time.Time // 最後に変わったかを見た時刻
-	pushedAt   time.Time // 最後に様子を送った時刻
-	lastKey    string    // 最後に送った様子の中身（変わったかを見る）
 }
 
 var rs remoteState
@@ -45,7 +39,15 @@ func init() {
 	phoneOn = func() bool { return phonePub() != "" && readRemoteConf().Code != "" }
 }
 
-func ntfyPost(topic, body string, hdr map[string]string) error {
+// errSkip：中継の残りが少ない・上限なので送らなかった（記録は skipLog で間引く）
+type errSkip string
+
+func (e errSkip) Error() string { return string(e) }
+
+func ntfyPost(topic, body string, hdr map[string]string, prio int) error {
+	if why := budget.allow(prio, time.Now()); why != "" {
+		return errSkip(why)
+	}
 	req, err := http.NewRequest("POST", ntfyBase+"/"+topic, strings.NewReader(body))
 	if err != nil {
 		return err
@@ -58,14 +60,35 @@ func ntfyPost(topic, body string, hdr map[string]string) error {
 		return err
 	}
 	resp.Body.Close()
+	budget.observe(resp.StatusCode, resp.Header.Get("Ratelimit"), resp.Header.Get("Retry-After"), time.Now())
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("ntfy %d", resp.StatusCode)
 	}
 	return nil
 }
 
-// sendPhone：暗号にして q に送る（スマホの承認アプリが読む）
-func sendPhone(v any) {
+// sendPhone：暗号にして q に送る（スマホの承認アプリが読む）。頼み・終わり・結果など、操作に要るもの
+func sendPhone(v any) { sendPhoneP(v, prioMust) }
+
+// skipLog：送らなかった・送れなかったの記録を間引く（上限に当たると何十行も並んでいた。12-19）
+var skipAt time.Time
+
+func logSendErr(what string, err error) {
+	if _, ok := err.(errSkip); ok || strings.Contains(err.Error(), "429") {
+		rs.mu.Lock()
+		quiet := time.Since(skipAt) < 10*time.Minute
+		if !quiet {
+			skipAt = time.Now()
+		}
+		rs.mu.Unlock()
+		if quiet {
+			return
+		}
+	}
+	logPhone(what, map[string]any{"err": err.Error()})
+}
+
+func sendPhoneP(v any, prio int) {
 	c := readRemoteConf()
 	if c.Code == "" {
 		return
@@ -74,8 +97,8 @@ func sendPhone(v any) {
 	if err != nil {
 		return
 	}
-	if err := ntfyPost(topicOf(c.Code, "q"), s, nil); err != nil {
-		logPhone("送れなかった", map[string]any{"err": err.Error()})
+	if err := ntfyPost(topicOf(c.Code, "q"), s, nil, prio); err != nil {
+		logSendErr("送れなかった", err)
 	}
 }
 
@@ -89,8 +112,8 @@ func notifyPhone(title, msg string, prio string) {
 	if prio != "" {
 		h["Priority"] = prio
 	}
-	if err := ntfyPost(topicOf(c.Code, "n"), msg, h); err != nil {
-		logPhone("通知を送れなかった", map[string]any{"err": err.Error()})
+	if err := ntfyPost(topicOf(c.Code, "n"), msg, h, prioNotify); err != nil {
+		logSendErr("通知を送れなかった", err)
 	}
 }
 
@@ -233,10 +256,8 @@ func (a *App) fromPhone(code, body string) {
 }
 
 func (a *App) cmdFromPhone(m phoneMsg, now time.Time) {
-	reply := func(ok bool, msg string) {
-		sendPhone(map[string]any{"t": "result", "re": m.N, "ok": ok, "msg": msg})
-		a.sendStatus(m.N)
-	}
+	// 結果は様子と 1 通にまとめる（中継の通数を減らす。12-19）
+	reply := func(ok bool, msg string) { a.sendStatusRes(m.N, &ok, msg) }
 	signed := func() bool {
 		if why := checkSigned(phonePub(), m, now, &rs.seen); why != "" {
 			logPhone("命令を捨てた（"+why+"）", map[string]any{"cmd": m.Cmd, "arg": m.Arg})
@@ -247,7 +268,7 @@ func (a *App) cmdFromPhone(m phoneMsg, now time.Time) {
 	}
 	switch m.Cmd {
 	case "status": // 害がないので署名なしで受け付ける（合言葉で暗号にはなっている）
-		a.sendStatus(m.N)
+		a.sendStatusRes(m.N, nil, "")
 	case "all-off":
 		a.AllOff()
 		logPhone("全部オフ（スマホ）", nil)
@@ -359,18 +380,28 @@ func phoneAllow(m phoneMsg) (bool, string) {
 	return false, why
 }
 
-// sendStatus：今の様子をスマホへ
-func (a *App) sendStatus(re string) {
+// sendStatus：今の様子をスマホへ（聞かれていないもの。残りが少ないと送らない）
+func (a *App) sendStatus(re string) { a.sendStatusP(re, nil, "", prioStatus) }
+
+// sendStatusRes：スマホに聞かれた・命令の結果としての様子（ok・msg は命令の結果。操作に要るので最後まで送る）
+func (a *App) sendStatusRes(re string, ok *bool, msg string) { a.sendStatusP(re, ok, msg, prioMust) }
+
+func (a *App) sendStatusP(re string, ok *bool, msg string, prio int) {
 	devs := devViews()
 	st := phoneStatus{T: "status", Re: re, At: time.Now().UnixMilli(), Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version,
 		Auto: readAuto(), Try: tryForPhone(), Done: doneForPhone(), Check: checkForPhone()}
 	if _, at := lastActionAt(); !at.IsZero() {
 		st.LastAt = at.UnixMilli()
 	}
-	key := a.statusKey()
-	rs.mu.Lock()
-	rs.lastKey, rs.pushedAt = key, time.Now()
-	rs.mu.Unlock()
+	st.Ok, st.Msg = ok, msg
+	if l, r := budget.view(); l >= 0 {
+		st.Budget = l
+		if !r.IsZero() {
+			st.BudgetReset = r.UnixMilli()
+		}
+	} else {
+		st.Budget = -1
+	}
 	a.mu.Lock()
 	if a.ask != nil {
 		st.Asks = append(st.Asks, a.ask.ID)
@@ -379,7 +410,7 @@ func (a *App) sendStatus(re string) {
 	if t := mtime(filepath.Join(devkit(), "claude-mode", "claude-mode.log")); !t.IsZero() {
 		st.ClaudeAt = t.UnixMilli()
 	}
-	sendPhone(st)
+	sendPhoneP(st, prio)
 }
 
 // remoteAsk：新しい頼みをスマホへ（暗号の中身と、短い通知）

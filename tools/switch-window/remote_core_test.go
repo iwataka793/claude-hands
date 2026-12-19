@@ -68,13 +68,21 @@ func TestCheckSigned(t *testing.T) {
 		t.Fatalf("使い回しが通った：%q", why)
 	}
 	cases := map[string]phoneMsg{
-		"署名なし":  base,
-		"違う鍵":   other.sign(base),
-		"中身の書き換え": func() phoneMsg { m := ph.sign(phoneMsg{T: "answer", ID: "x1", Kind: "pc-operate", Answer: "deny", At: now.UnixMilli()}); m.Answer = "allow"; return m }(),
-		"種類の書き換え": func() phoneMsg { m := ph.sign(phoneMsg{T: "answer", ID: "x2", Kind: "pc-view", Answer: "allow", At: now.UnixMilli()}); m.Kind = "pc-allow"; return m }(),
-		"古い":     ph.sign(phoneMsg{T: "answer", ID: "x3", Kind: "pc-view", Answer: "allow", At: now.Add(-6 * time.Minute).UnixMilli()}),
-		"先の時刻":   ph.sign(phoneMsg{T: "answer", ID: "x4", Kind: "pc-view", Answer: "allow", At: now.Add(3 * time.Minute).UnixMilli()}),
-		"番号なし":   ph.sign(phoneMsg{T: "cmd", Cmd: "claude-mode", At: now.UnixMilli()}),
+		"署名なし": base,
+		"違う鍵":  other.sign(base),
+		"中身の書き換え": func() phoneMsg {
+			m := ph.sign(phoneMsg{T: "answer", ID: "x1", Kind: "pc-operate", Answer: "deny", At: now.UnixMilli()})
+			m.Answer = "allow"
+			return m
+		}(),
+		"種類の書き換え": func() phoneMsg {
+			m := ph.sign(phoneMsg{T: "answer", ID: "x2", Kind: "pc-view", Answer: "allow", At: now.UnixMilli()})
+			m.Kind = "pc-allow"
+			return m
+		}(),
+		"古い":   ph.sign(phoneMsg{T: "answer", ID: "x3", Kind: "pc-view", Answer: "allow", At: now.Add(-6 * time.Minute).UnixMilli()}),
+		"先の時刻": ph.sign(phoneMsg{T: "answer", ID: "x4", Kind: "pc-view", Answer: "allow", At: now.Add(3 * time.Minute).UnixMilli()}),
+		"番号なし": ph.sign(phoneMsg{T: "cmd", Cmd: "claude-mode", At: now.UnixMilli()}),
 	}
 	for name, m := range cases {
 		if why := checkSigned(ph.pub(), m, now, &seen); why == "" {

@@ -10,7 +10,8 @@ struct HandsKeyApp: App {
             MainView().environmentObject(relay).preferredColorScheme(.dark)
         }
         .onChange(of: phase) { _, p in
-            if p == .active { relay.start(); relay.refresh() } else if p == .background { relay.stop() }
+            // 開いたら様子を 1 回だけ聞く（中継の通数を使いすぎない）
+            if p == .active { relay.start() } else if p == .background { relay.stop() }
         }
     }
 }
