@@ -314,7 +314,6 @@ struct CheckCard: View {
 struct NotifyCard: View {
     @EnvironmentObject var r: Relay
     @AppStorage("notifyDone") private var doneFor = ""
-    @Environment(\.openURL) private var openURL
     var body: some View {
         if let topic = r.notifyTopic, doneFor != topic {
             Card(border: .why) {
@@ -322,10 +321,8 @@ struct NotifyCard: View {
                 Text("ntfy のアプリに、下の話題を足してください（＋ → ntfy.sh のまま話題の名前を貼る → Subscribe）。頼みが来ると通知が出て、押すとここが開きます。").font(.footnote).foregroundStyle(Color.sub)
                 Text(topic).font(.callout.monospaced()).textSelection(.enabled)
                 HStack(spacing: 10) {
-                    Button("話題をコピーして ntfy を開く") {
-                        UIPasteboard.general.string = topic
-                        if let u = URL(string: "ntfy://ntfy.sh/\(topic)") { openURL(u) }
-                    }.buttonStyle(.borderedProminent).tint(.why)
+                    // iPhone の ntfy は ntfy:// で開けない（12-19 に確かめた）ので、コピーだけ
+                    Button("話題をコピー") { UIPasteboard.general.string = topic }.buttonStyle(.borderedProminent).tint(.why)
                     Button("足した") { doneFor = topic }.buttonStyle(.bordered).tint(.view)
                 }
             }
