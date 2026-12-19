@@ -570,7 +570,11 @@ func (a *Agent) try(ctx context.Context, raw json.RawMessage) Reply {
 		if a.st.Mode() != ModeOperate {
 			return errText("PC が「操作も可」になっていません。スイッチの窓で PC を「操作も可」にしてから、もう一度押してください")
 		}
-		return a.tryApply(ctx, in.ID)
+		by := "カオル（TRY の窓）"
+		if in.By != "" {
+			by = in.By // 署名が合ったときだけここに来る（スマホから頼んだときは「カオル（スマホ）」。2026-12-19）
+		}
+		return a.tryApply(ctx, in.ID, by)
 	}
 	return errText("action は run・show・offer・discard のどれか（本物に入れるのは TRY の窓だけ）")
 }
@@ -1019,7 +1023,7 @@ func (a *Agent) tryDiscard(ctx context.Context, id, by string) Reply {
 	return okText("捨てた：箱を空にした（本物は何も変えていない）")
 }
 
-func (a *Agent) tryApply(ctx context.Context, id string) Reply {
+func (a *Agent) tryApply(ctx context.Context, id, by string) Reply {
 	s, err := loadTry()
 	if err != nil || s.ID != id {
 		return errText("この試しはもうありません")
@@ -1194,7 +1198,7 @@ func (a *Agent) tryCommit(ctx context.Context, s *tryState, items []tryItem) Rep
 		res = append(res, "箱を空にできなかった："+err.Error())
 	}
 	_ = os.RemoveAll(boxWorkDir())
-	s.Status, s.By, s.At, s.Result = "applied", "カオル（TRY の窓）", time.Now(), strings.Join(res, "。")
+	s.Status, s.By, s.At, s.Result = "applied", by, time.Now(), strings.Join(res, "。")
 	_ = saveTry(s)
 	return okText("本物に入れた：" + s.Result)
 }
