@@ -105,7 +105,7 @@ type phoneMsg struct {
 	ID     string `json:"id"`     // answer：頼みの番号
 	Kind   string `json:"kind"`   // answer：頼みの種類
 	Answer string `json:"answer"` // answer：allow・deny
-	Cmd    string `json:"cmd"`    // cmd：status・all-off・mode・claude-mode
+	Cmd    string `json:"cmd"`    // cmd：status・all-off・mode・claude-mode・watch・allow-now・auto・try・undo・check-close
 	Arg    string `json:"arg"`    // cmd mode：pc:view など
 	N      string `json:"n"`      // cmd：使い捨ての番号
 	Pub    string `json:"pub"`    // pair：確かめる側の鍵（X9.63・base64）
@@ -240,16 +240,22 @@ type phoneDone struct {
 }
 
 type phoneStatus struct {
-	T         string       `json:"t"` // status
-	Re        string       `json:"re,omitempty"`
-	At        int64        `json:"at"`
-	Devs      []DevView    `json:"devs"`
-	AllowSecs int          `json:"allowSecs"`
-	Live      LiveView     `json:"live"`
-	Asks      []string     `json:"asks"` // 待っている頼みの番号
-	ClaudeAt  int64        `json:"claudeAt"`
-	Msg       string       `json:"msg,omitempty"`
-	Version   string       `json:"version"`
+	T         string    `json:"t"` // status
+	Re        string    `json:"re,omitempty"`
+	At        int64     `json:"at"`
+	Devs      []DevView `json:"devs"`
+	AllowSecs int       `json:"allowSecs"`
+	Live      LiveView  `json:"live"`
+	Asks      []string  `json:"asks"` // 待っている頼みの番号
+	ClaudeAt  int64     `json:"claudeAt"`
+	Msg       string    `json:"msg,omitempty"`
+	Version   string    `json:"version"`
+	// PC の窓と同じにする分（phone_more.go）
+	Auto   bool           `json:"auto"`
+	LastAt int64          `json:"lastAt"` // 最後の動きの時刻（ミリ秒。「何分前」はスマホで数える）
+	Try    *phoneTry      `json:"try,omitempty"`
+	Done   *phoneDoneView `json:"done,omitempty"`
+	Check  *phoneCheck    `json:"check,omitempty"`
 }
 
 func newID() string {
@@ -268,10 +274,10 @@ func cut(s string, n int) string {
 
 // PhoneView：窓（PC の画面）の「スマホ」の札
 type PhoneView struct {
-	Code     string `json:"code"`     // つなぐコード（4 文字ずつ）
-	Paired   bool   `json:"paired"`   // 登録済み
-	FP       string `json:"fp"`       // 登録したスマホの指紋
-	OfferFP  string `json:"offerFp"`  // 登録の頼みが来ている（指紋）
+	Code     string `json:"code"`    // つなぐコード（4 文字ずつ）
+	Paired   bool   `json:"paired"`  // 登録済み
+	FP       string `json:"fp"`      // 登録したスマホの指紋
+	OfferFP  string `json:"offerFp"` // 登録の頼みが来ている（指紋）
 	OfferWho string `json:"offerWho"`
 	Conn     string `json:"conn"`
 }
@@ -296,8 +302,9 @@ func phonePub() string {
 
 // remoteConf：合言葉（devkit\hands\remote.json。カオルの権限で書ける場所。読まれても、署名が要るものは作れない）
 type remoteConf struct {
-	Code string    `json:"code"`
-	At   time.Time `json:"at"`
+	Code  string    `json:"code"`
+	At    time.Time `json:"at"`
+	Click string    `json:"click,omitempty"` // 通知を押したら開く URL（HandsKey が教える。入れ物の番号つき）
 }
 
 func remoteConfPath() string { return filepath.Join(handsDir(), "remote.json") }
@@ -349,7 +356,8 @@ func phoneAllowCheck(file string, now time.Time) (phoneMsg, string) {
 	if json.Unmarshal(b, &m) != nil {
 		return m, "返事の形が違う"
 	}
-	if m.T != "answer" || m.Kind != "pc-allow" || m.Answer != "allow" {
+	// 頼みへの許可（answer）か、スマホから自分で出す ALLOW 10 分（cmd allow-now）だけ
+	if !(m.T == "answer" && m.Kind == "pc-allow" && m.Answer == "allow") && !(m.T == "cmd" && m.Cmd == "allow-now") {
 		return m, "ALLOW の許可ではない"
 	}
 	if why := checkSigned(phonePub(), m, now, nil); why != "" {
@@ -358,11 +366,19 @@ func phoneAllowCheck(file string, now time.Time) (phoneMsg, string) {
 	used := filepath.Join(keysDir(), "phone-used.txt")
 	ub, _ := os.ReadFile(used)
 	for _, l := range strings.Split(string(ub), "\n") {
-		if strings.TrimSpace(l) == m.ID {
+		if strings.TrimSpace(l) == m.useID() {
 			return m, "使い回し"
 		}
 	}
 	return m, ""
+}
+
+// useID：使った番号として残すもの（返事は頼みの番号、命令は使い捨ての番号）
+func (m phoneMsg) useID() string {
+	if m.T == "cmd" {
+		return "cmd:" + m.N
+	}
+	return m.ID
 }
 
 func phoneAllowMarkUsed(id string) error {

@@ -113,6 +113,7 @@ func (a *App) tick() {
 		}
 	}
 	a.mu.Unlock()
+	a.phoneTick()
 	devs := devViews()
 	allow := allowLeft() > 0
 	t := strongest(devs, allow) + "|" + trayTip(devs, allow)

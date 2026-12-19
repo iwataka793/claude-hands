@@ -51,13 +51,24 @@
 ### 待ち時間
 - スマホが登録されているときは、窓の時間切れを 170 秒にする（今まで 55 秒・ALLOW 80 秒）。道具は最大 180 秒待ち、窓の「時間切れ」で終わる
 
-### スマホからできること（HandsKey）
+### スマホからできること（HandsKey）＝ PC の 2 つの窓（スイッチの窓・LIVE の窓）と同じ（2026-12-19 カオル「PC と同じことをできる」）
 - 頼み：WHAT・WHY・IF ALLOWED・残り秒 →［断る］［許可する（Face ID）］
-- 様子：iPhone・PC・WEB のスイッチ（OFF・VIEW・OPERATE を切り替え。入れるときは Face ID）・ALLOW の残り（取り消し）・LIVE・最後の動き
+- 様子：iPhone・PC・WEB のスイッチ（OFF・VIEW・OPERATE を切り替え。入れるときは Face ID）・LIVE（作業の名前・最後の動きと何分前）
+- **ALLOW**：残りと取り消し・**自分から 10 分**（Face ID。cmd `allow-now` → 管理者の仕事 PhoneAllow が署名を確かめ直して書く。使った番号は `cmd:<番号>` で phone-used.txt）
+- **AUTO**（見張り）：入れる（Face ID）・切る
+- **TRY**（箱で試したもの）：中身（増えた・変わった・消えたと、ファイルの最初の 12 行）・注意 →［捨てる］［本物に入れる］（Face ID。窓と同じく合言葉 request.key で署名して常駐役の pc_try に頼む。記録の by は「カオル（スマホ）」）
+- **DONE**（いちばん新しい作業の報告）・**UNDO**（まとめて戻す。Face ID。常駐役の hands undo）
+- **CHECK**（点検の知らせ）・閉じる（PC と同じく今日はもう出ない）
 - **CLAUDE MODE**（Face ID）：PC の `claude-mode.ps1`（アプリを閉じ、ロックして画面を消す）。PC のスイッチの窓にも同じボタン
 - ALL OFF
+- PC にだけ残すもの：PHONE（スマホの登録。PC の前で指紋を見比べて UAC）
+
+### 様子をすぐ送る・通知（2026-12-19）
+- HandsKey は開いている間、60 秒ごとに `watch`（害がないので署名なし）を送る。PC の窓は最後の watch から 150 秒の間だけ、2 秒ごとに様子を見て、変わったら（スイッチ・ALLOW の有無・AUTO・作業の名前・最後の動き・TRY・DONE・CHECK・頼み）4 秒以上あけて送る。ntfy.sh の回数の決まりがあるので、閉じている間は送らない
+- 通知：頼みが来ると、PC の窓が n の話題に短い文を送る。**スマホの ntfy のアプリがその話題を受けていないと何も出ない**（12-19 に確かめた：ntfy が受けていたのは 12-13 の試しの話題だけ → 12-18 の頼み 16 回はスマホに出ず、全部 PC で答えるか時間切れ）。HandsKey の「頼みの通知を受ける」に話題の名前が出る（コピーして ntfy で Subscribe）
+- 通知を押したら開く URL：LiveContainer の「起動 URL をコピー」の形は `…bundle-name=io.github.iwataka793.handskey.app&container-folder-name=<入れ物の番号>`。**入れ物の番号が無いと「アプリが見つかりません」**（12-19 に確かめた）。番号は端末ごとなので repo に書かない：HandsKey が自分の場所から作って watch で教え、PC の窓が形を確かめてから `devkit\hands\remote.json` の click に置く
 
 ### 作ったもの
-- `tools/switch-window`：remote_core.go（決まり・暗号・署名の確かめ・試験 remote_core_test.go）・remote.go（中継・窓とのつなぎ）・sys_phone_windows.go・画面の PHONE と CLAUDE MODE
+- `tools/switch-window`：remote_core.go（決まり・暗号・署名の確かめ・試験 remote_core_test.go）・remote.go（中継・窓とのつなぎ）・sys_phone_windows.go・画面の PHONE と CLAUDE MODE・phone_core.go（TRY・DONE・CHECK の読み方は LIVE の窓と同じ・開く URL。試験 phone_core_test.go）・phone_more.go（足した命令・様子をすぐ送る）
 - `tools/pc-mcp/switch/hands-protect.ps1`：PhoneAllow のタスクと bin の exe
 - `HandsKey/`：Swift のアプリ（.github/workflows/handskey.yml → Releases `handskey-N`）

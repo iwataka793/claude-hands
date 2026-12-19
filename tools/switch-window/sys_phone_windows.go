@@ -70,7 +70,7 @@ func phoneAllowMain(file string) int {
 	if why != "" {
 		return res(2, "NG "+why)
 	}
-	if err := phoneAllowMarkUsed(m.ID); err != nil {
+	if err := phoneAllowMarkUsed(m.useID()); err != nil {
 		return res(3, "NG 使った番号を書けない")
 	}
 	A := allowDir()
@@ -81,5 +81,5 @@ func phoneAllowMain(file string) int {
 	if err := os.WriteFile(filepath.Join(A, "allow.txt"), []byte("allow\r\n"), 0o644); err != nil {
 		return res(5, "NG "+err.Error())
 	}
-	return res(0, "OK ALLOW（スマホの署名 "+m.ID+"）")
+	return res(0, "OK ALLOW（スマホの署名 "+m.useID()+"）")
 }

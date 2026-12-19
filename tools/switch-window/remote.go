@@ -16,9 +16,6 @@ import (
 	"time"
 )
 
-// clickURL：通知を押したら開くもの（LiveContainer の中の HandsKey）
-const clickURL = "livecontainer://livecontainer-launch?bundle-name=io.github.iwataka793.handskey.app" // LiveContainer の「起動 URL をコピー」で確かめた形（2026-12-14）
-
 type pairOffer struct {
 	Pub  string
 	Name string
@@ -32,6 +29,12 @@ type remoteState struct {
 	offer  *pairOffer
 	conn   string // つながりの様子（窓に出す）
 	lastID string // 最後に読んだ ntfy の番号（つなぎ直しで続きから読む）
+
+	// 様子をすぐ送る（phone_more.go）
+	watchUntil time.Time // スマホが見ている間（この時刻まで）
+	checkedAt  time.Time // 最後に変わったかを見た時刻
+	pushedAt   time.Time // 最後に様子を送った時刻
+	lastKey    string    // 最後に送った様子の中身（変わったかを見る）
 }
 
 var rs remoteState
@@ -82,7 +85,7 @@ func notifyPhone(title, msg string, prio string) {
 	if c.Code == "" || phonePub() == "" {
 		return
 	}
-	h := map[string]string{"Title": title, "Click": clickURL, "Tags": "key"}
+	h := map[string]string{"Title": title, "Click": phoneClickURL(), "Tags": "key"}
 	if prio != "" {
 		h["Priority"] = prio
 	}
@@ -274,6 +277,11 @@ func (a *App) cmdFromPhone(m phoneMsg, now time.Time) {
 			return
 		}
 		reply(true, "Claude モードを始めました（アプリを閉じて、画面を消します）")
+	default:
+		if !a.moreCmd(m, reply, signed) {
+			logPhone("知らない命令", map[string]any{"cmd": m.Cmd})
+			reply(false, "PC の窓が知らない命令です（PC の窓を新しくしてください）")
+		}
 	}
 }
 
@@ -354,7 +362,15 @@ func phoneAllow(m phoneMsg) (bool, string) {
 // sendStatus：今の様子をスマホへ
 func (a *App) sendStatus(re string) {
 	devs := devViews()
-	st := phoneStatus{T: "status", Re: re, At: time.Now().UnixMilli(), Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version}
+	st := phoneStatus{T: "status", Re: re, At: time.Now().UnixMilli(), Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version,
+		Auto: readAuto(), Try: tryForPhone(), Done: doneForPhone(), Check: checkForPhone()}
+	if _, at := lastActionAt(); !at.IsZero() {
+		st.LastAt = at.UnixMilli()
+	}
+	key := a.statusKey()
+	rs.mu.Lock()
+	rs.lastKey, rs.pushedAt = key, time.Now()
+	rs.mu.Unlock()
 	a.mu.Lock()
 	if a.ask != nil {
 		st.Asks = append(st.Asks, a.ask.ID)
@@ -390,7 +406,6 @@ func (a *App) remoteDone(id, answer, by string) {
 }
 
 // ---- 窓（PC の画面）から呼ぶもの ----
-
 
 func phoneView() PhoneView {
 	c := readRemoteConf()
