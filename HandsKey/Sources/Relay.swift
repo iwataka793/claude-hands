@@ -79,6 +79,8 @@ final class Relay: ObservableObject {
     @Published var note = ""        // 最後の結果（PC の返事・失敗）
     @Published var pairedFP = UserDefaults.standard.string(forKey: "pairedFP")
     @Published var busy = false
+    @Published var cmdNotes: [String: String] = [:] // 命令ごとの PC の返事（DONE の UNDO などは、そのカードの中に出す。PC の窓と同じ）
+    private var pending: [String: String] = [:]     // 送った命令の番号 → 命令の名前
 
     private var task: Task<Void, Never>?
     private var watchTask: Task<Void, Never>?
@@ -205,6 +207,7 @@ final class Relay: ObservableObject {
             asks.removeAll { !ids.contains($0.id) }
         case "result":
             note = (m["ok"] as? Bool ?? false ? "" : "⚠︎ ") + (m["msg"] as? String ?? "")
+            if let re = m["re"] as? String, let c = pending.removeValue(forKey: re) { cmdNotes[c] = note }
             Log.w("result \(m["msg"] as? String ?? "")")
         case "paired":
             pairedFP = m["fp"] as? String
@@ -289,9 +292,10 @@ final class Relay: ObservableObject {
     func cmd(_ c: String, arg: String = "", signed: Bool, reason: String = "") {
         let at = Proto.nowMs(), n = Proto.nonce()
         var o: [String: Any] = ["t": "cmd", "cmd": c, "arg": arg, "n": n, "at": at]
+        if c != "watch" && c != "status" { pending[n] = c; cmdNotes[c] = "…" }
         if signed {
             let (sig, msg) = KeyStore.signText(Proto.cmdText(cmd: c, arg: arg, n: n, at: at), reason: reason)
-            guard let sig else { note = "⚠︎ " + msg; return }
+            guard let sig else { note = "⚠︎ " + msg; if pending.removeValue(forKey: n) != nil { cmdNotes[c] = note }; return }
             o["sig"] = sig
         }
         send(o)

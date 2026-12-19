@@ -188,6 +188,7 @@ struct AllowCard: View {
                             .buttonStyle(.borderedProminent).tint(.allow)
                     }
                 }
+                if let n = r.cmdNotes["allow-now"], l == 0 { Text(n).font(.caption).foregroundStyle(Color.allow) }
                 if l > 0, let u = r.status.allowUntil {
                     ProgressView(value: max(0, u.timeIntervalSinceNow), total: 600).tint(.allow)
                 }
@@ -213,6 +214,7 @@ struct AutoCard: View {
                 }
                 .buttonStyle(.bordered).tint(r.status.auto ? .op : .sub)
             }
+            if let n = r.cmdNotes["auto"] { Text(n).font(.caption).foregroundStyle(n.hasPrefix("⚠︎") ? Color.allow : Color.sub) }
         }
     }
 }
@@ -244,6 +246,7 @@ struct TryCard: View {
                 }
             }
             ForEach(t.notes, id: \.self) { n in Text("・" + n).font(.caption).foregroundStyle(Color.sub) }
+            if let n = r.cmdNotes["try"] { Text(n).font(.caption).foregroundStyle(n.hasPrefix("⚠︎") ? Color.allow : Color.op) }
             HStack(spacing: 10) {
                 Button { confirm = "discard" } label: { Text("DISCARD 捨てる").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(.bordered).tint(.view)
@@ -283,6 +286,7 @@ struct DoneCard: View {
             }
             Button { confirm = true } label: { Text("UNDO まとめて戻す").frame(maxWidth: .infinity, minHeight: 40) }
                 .buttonStyle(.bordered).tint(.off)
+            if let n = r.cmdNotes["undo"] { Text(n).font(.caption).foregroundStyle(n.hasPrefix("⚠︎") ? Color.allow : Color.op) }
         }
         .confirmationDialog("「\(d.title)」でした変更をまとめて戻しますか？（Face ID）", isPresented: $confirm, titleVisibility: .visible) {
             Button("戻す", role: .destructive) { r.cmd("undo", arg: d.id, signed: true, reason: "作業をまとめて戻す") }
