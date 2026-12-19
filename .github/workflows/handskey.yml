@@ -4,7 +4,8 @@ name: HandsKey build
 
 on:
   push:
-    branches: [main]
+    # stage/ のブランチは組み立てと IPA の控え（Artifacts）だけ。Releases は main だけ
+    branches: [main, "stage/**"]
     paths:
       - "HandsKey/**"
       - ".github/workflows/handskey.yml"
@@ -43,6 +44,12 @@ jobs:
           cp -R build/dd/Build/Products/Release-iphoneos/HandsKey.app build/ipa/Payload/
           (cd build/ipa && zip -qr ../../HandsKey.ipa Payload)
           ls -la HandsKey.ipa
+      - name: IPA を控えに置く（stage でも入れて試せるように）
+        uses: actions/upload-artifact@v4
+        with:
+          name: HandsKey-ipa
+          path: HandsKey.ipa
+          retention-days: 7
       - name: Releases に置く（main のみ）
         if: github.ref == 'refs/heads/main'
         env:
