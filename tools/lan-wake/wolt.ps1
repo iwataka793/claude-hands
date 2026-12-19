@@ -9,7 +9,14 @@ $hid=@()
 powercfg /setacvalueindex SCHEME_CURRENT SUB_NONE CONNECTIVITYINSTANDBY 0; powercfg /setactive SCHEME_CURRENT
 Log ("driver " + (Get-NetAdapter | Where-Object { $_.InterfaceDescription -like 'ASIX*' }).DriverVersion)
 Log ("wake_armed before: " + ((powercfg /devicequery wake_armed) -join ' / '))
+Log ("wake_programmable: " + ((powercfg /devicequery wake_programmable) -join ' / '))
+$nicName=(Get-NetAdapter | Where-Object { $_.InterfaceDescription -like 'ASIX*' }).InterfaceDescription
+$nicArmed=$false
 try {
+ # 有線 LAN を「起こせる機器」にする（入らなければ、その答えを記録する）
+ $o = powercfg /deviceenablewake "$nicName" 2>&1
+ Log ("enable wake on NIC '" + $nicName + "': " + (($o | Out-String).Trim()) + " exit=" + $LASTEXITCODE)
+ if($LASTEXITCODE -eq 0){ $nicArmed=$true }
  foreach($d in (powercfg /devicequery wake_armed)){ if($d -match 'マウス|キーボード|Mouse|Keyboard'){ powercfg /devicedisablewake "$d" | Out-Null; $hid+=$d } }
  Log ("wake disabled for: " + ($hid -join ' / '))
  Log ("wake_armed during: " + ((powercfg /devicequery wake_armed) -join ' / '))
@@ -27,6 +34,7 @@ try {
  foreach($l in [IO.File]::ReadLines("$Out\t.csv")){ if($l -match 'ASIX' -and $l -match 'Dx_|D0_|Wake|wake|PM_'){ $c=$l.Split(',',20); $ft=0L; if([long]::TryParse($c[16].Trim(),[ref]$ft)){ Log ('NIC ' + [DateTime]::FromFileTime($ft).ToString('HH:mm:ss.fff') + ' ' + (($c[19] -split '"')[3])) } } }
  Remove-Item "$Out\t.etl","$Out\t.csv" -Force -ErrorAction SilentlyContinue
 } finally {
+ if($nicArmed){ powercfg /devicedisablewake "$nicName" | Out-Null }
  foreach($d in $hid){ powercfg /deviceenablewake "$d" | Out-Null }
  powercfg /setacvalueindex SCHEME_CURRENT SUB_NONE CONNECTIVITYINSTANDBY 1; powercfg /setactive SCHEME_CURRENT
  Log ("wake_armed after: " + ((powercfg /devicequery wake_armed) -join ' / '))
