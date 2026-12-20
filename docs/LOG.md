@@ -12,7 +12,7 @@
 - **眠らない合図（ES_SYSTEM_REQUIRED）を出しても、Windows が画面を消すとその秒にモダンスタンバイに入る**（20:46:04 合図 → 20:46:07 入る）。12-19 の「1 分つながった」とは合わない。今回の記録を正とする
 - 直した（claude-mode.ps1）：Windows に画面を消させない。画面を消す時間（ふだん・ロック中）を Claude モードの間だけ「しない」にして（元の値は saved-timeouts.txt に控え、ロックを外すと戻す。元は idle 60/180・lock 30/30）、モニターは DDC/CI で切る。20:59 から 10 分以上、モニターが無い状態でもスリープに入らず Claude とつながったまま
 - **このモニター（JAPANNEXT）は DDC で 05（切る）を送ると約 10 秒で PC から見えなくなり、01 では戻せない**（21:07〜21:08。04 も同じ見込み。手で電源ボタンで切っても同じ見え方）。05 なら赤い LED も消える（カオルが確かめた）→ Claude モードは 05。つけるのはモニターの電源ボタン
-- 回線（カオル「Claude モードのときは Wi-Fi に。ルーターの LAN の LED がまぶしい」）：予定のタスク \claude-hands\NetWifi・NetLan（SYSTEM。hands-net.ps1・hands-net-setup.ps1。カオルの権限では起こすだけ）。Wi-Fi：LAN（ASIX）を止めて Wi-Fi（登録済み 3 つ）につながるのを待つ。40 秒でつながらなければ LAN を戻す。ロックを外すと LAN に戻す。記録は %ProgramData%\claude-hands\status\net.txt。**入れるのに UAC が 1 回要る（カオル）・まだ入れていない**。PC の devkit\claude-mode\setup に置いた
+- 回線（カオル「Claude モードのときは Wi-Fi に。ルーターの LAN の LED がまぶしい」）：予定のタスク \claude-hands\NetWifi・NetLan（SYSTEM。hands-net.ps1・hands-net-setup.ps1。カオルの権限では起こすだけ）。Wi-Fi：LAN（ASIX）を止めて Wi-Fi（登録済み 3 つ）につながるのを待つ。40 秒でつながらなければ LAN を戻す。ロックを外すと LAN に戻す。記録は %ProgramData%\claude-hands\status\net.txt。21:18 にカオルの UAC で入れた（devkit\claude-mode\setup\hands-net-setup.ps1）。単独で試した：NetWifi 21:19:06 LAN を止める → 21:19:09 Wi-Fi でネットにつながる・NetLan 21:20:27 LAN に戻る。どちらも Claude とのつながりは切れなかった
 - 別件（見ただけ）：スリープから起きた直後、モニターに緑の線が一瞬出た（カオル）。続くなら調べる
 
 ## 2026-12-19 夕：スマホ（HandsKey）を PC の窓と同じに（カオル「PC と同じことをできる」）
