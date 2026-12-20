@@ -320,6 +320,11 @@ func (a *App) answerFromPhone(m phoneMsg) {
 	a.mu.Unlock()
 	defer a.place()
 	const by = "カオル（スマホ）"
+	if kinds[p.Kind].Mode == "chrome" {
+		// 許可は署名（Face ID）を確かめたあとにだけここへ来る（断るだけは署名なしでも来る）
+		a.answerChrome(p, m.Answer == "allow", by)
+		return
+	}
 	if m.Answer != "allow" {
 		logAskBy(p, "deny", by)
 		writeAnswer(p.Kind, "deny")

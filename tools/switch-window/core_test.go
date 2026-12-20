@@ -130,3 +130,17 @@ func TestAuto(t *testing.T) {
 		t.Fatalf("off にできない：%v", err)
 	}
 }
+
+// chrome-debug：カオルの Chrome の確認に答える頼み（2026-12-21）。種類として受け付け、窓の文は窓の側が持つ
+func TestChromeDebugKind(t *testing.T) {
+	k, ok := kinds["chrome-debug"]
+	if !ok || k.Device != "web" || k.Mode != "chrome" {
+		t.Fatalf("chrome-debug の種類がない：%+v", k)
+	}
+	if s := ifAllowed("chrome-debug"); !strings.Contains(s, "［許可する］") {
+		t.Fatalf("許可すると の文：%q", s)
+	}
+	if s := defaultWhat("chrome-debug"); !strings.Contains(s, "リモート デバッグ") {
+		t.Fatalf("WHAT：%q", s)
+	}
+}

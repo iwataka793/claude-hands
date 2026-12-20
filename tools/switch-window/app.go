@@ -108,6 +108,9 @@ func (a *App) tick() {
 			logAsk(p, "timeout")
 			writeAnswer(p.Kind, "timeout")
 			go a.remoteDone(p.ID, "timeout", "auto")
+			if kinds[p.Kind].Mode == "chrome" {
+				go chromeConsent(false) // 返事が無かった：Chrome の確認は［キャンセル］で閉じておく（出しっぱなしにしない）
+			}
 			a.place()
 			a.mu.Lock()
 		}
@@ -320,6 +323,14 @@ func (a *App) Answer(kind string, allow bool) string {
 	a.ask = nil
 	a.mu.Unlock()
 	defer a.place()
+	k := kinds[kind]
+	if k.Mode == "chrome" {
+		go a.answerChrome(p, allow, "カオル（スイッチの窓）") // スマホの頼みの表示も消す
+		if allow {
+			return "Chrome の［許可する］を押します"
+		}
+		return "断りました（Chrome の［キャンセル］を押します）"
+	}
 	if !allow {
 		logAsk(p, "deny")
 		writeAnswer(kind, "deny")
@@ -327,7 +338,6 @@ func (a *App) Answer(kind string, allow bool) string {
 		return "断りました"
 	}
 	go a.remoteDone(p.ID, "allow", "pc") // PC の画面で答えた（スマホの頼みの表示を消す）
-	k := kinds[kind]
 	if k.Mode == "allow" {
 		logAsk(p, "allow")
 		writeAnswer(kind, "allow")

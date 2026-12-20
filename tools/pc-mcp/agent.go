@@ -213,6 +213,9 @@ func (a *Agent) call(ctx context.Context, tool string, raw json.RawMessage) Repl
 	if len(raw) == 0 || string(raw) == "null" {
 		raw = []byte("{}")
 	}
+	if isBrowserTool(tool) {
+		ctx = context.WithValue(ctx, whyKey{}, whyOf(raw)) // カオルの Chrome の確認を窓・スマホに頼むときの説明（chrome_consent.go）
+	}
 	switch tool {
 	case "pc_status":
 		return a.status()

@@ -181,11 +181,12 @@ func (b *Browser) conn(ctx context.Context) (*CDP, error) {
 	if err != nil {
 		return nil, err
 	}
-	ws, err := wsDial(u, 75*time.Second)
-	if errors.Is(err, errConsentTimeout) {
-		return nil, errors.New("Chrome に「リモートデバッグを許可しますか？」が出ています。75 秒で返事がありませんでした。カオルに Chrome の窓で「許可」を押してもらってから、もう一度呼んでください")
-	}
+	ws, err := dialKaoruChrome(ctx, u)
 	if err != nil {
+		var ce consentErr
+		if errors.As(err, &ce) {
+			return nil, err
+		}
 		return nil, fmt.Errorf("Chrome につなげません（%v）。Chrome が起動しているか、chrome://inspect/#remote-debugging がオンかを見てください", err)
 	}
 	b.cdp = newCDP(ws)

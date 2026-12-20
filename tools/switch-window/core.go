@@ -214,11 +214,17 @@ var kinds = map[string]kindInfo{
 	"pc-view": {"pc", "view"}, "pc-operate": {"pc", "operate"},
 	"browser-view": {"web", "view"}, "browser-operate": {"web", "operate"},
 	"pc-allow": {"pc", "allow"},
+	// カオルの Chrome の「リモート デバッグを許可しますか？」に、この窓（とスマホ）で答える（2026-12-21）。
+	// 許可すると窓が Chrome の［許可する］を押す（chrome_consent.go）。スイッチは変わらない
+	"chrome-debug": {"web", "chrome"},
 }
 
 // ifAllowed：「許可すると」の文（窓の側が持つ。頼みからは受け取らない）
 func ifAllowed(kind string) string {
 	k := kinds[kind]
+	if k.Mode == "chrome" {
+		return "カオルのいつもの Chrome に出ている「リモート デバッグを許可しますか？」の［許可する］を、この窓が押します。Claude の道具がカオルの Chrome（ログイン・Cookie を含む）を読む・動かせるようになります（Chrome を閉じるまで）。ブラウザのスイッチとお金・パスワードのページの決まりは今までどおりです。"
+	}
 	if k.Mode == "allow" {
 		return "10 分間、パスワード・セキュリティ・お金にかかわる操作が全部できるようになります。次に Windows の確認（UAC）が出ます。PC かブラウザのスイッチを切り替えると取り消されます。"
 	}
@@ -317,6 +323,8 @@ func defaultWhat(kind string) string {
 	k := kinds[kind]
 	d, _ := deviceOf(k.Device)
 	switch k.Mode {
+	case "chrome":
+		return "カオルのいつもの Chrome に Claude の道具がつなぐ（リモート デバッグの許可）"
 	case "allow":
 		return "パスワード・セキュリティ・お金にかかわる操作"
 	case "view":

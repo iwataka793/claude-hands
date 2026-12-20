@@ -2,6 +2,10 @@
 
 package main
 
+import "errors"
+
+var errNotWindows = errors.New("Windows でない")
+
 func winRemember()                               {}
 func winPrepare()                                {}
 func winPlace(w, h int, c bool)                  {}
@@ -17,6 +21,9 @@ func runClaudeMode() error                       { return nil }
 func runPhoneAllowTask() error                   { return nil }
 func registerPhonePub(pub string) (bool, string) { return false, "Windows でない" }
 func phoneAllowMain(file string) int             { return 1 }
+
+// chromeConsent：試験（Windows でない）では、差し替えた答えを返す
+var chromeConsent = func(allow bool) (int, error) { return 0, errNotWindows }
 
 type trayHandlers struct {
 	open   func()
