@@ -23,6 +23,7 @@ powercfg /overlaysetactive 961cc777-2547-4f9d-8174-7d86181b8a7a 2>$null
 Add-Type -Namespace W -Name U -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);
 [DllImport("kernel32.dll")] public static extern uint GetTickCount();
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
 [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LII p);
 [StructLayout(LayoutKind.Sequential)] public struct LII { public uint cb; public uint t; }
 [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
@@ -64,6 +65,9 @@ function Mon($v) {
 }
 function Visible() { $hm = [W.U]::MonitorFromWindow([W.U]::GetDesktopWindow(), 1); $n = 0; [W.U]::GetNumberOfPhysicalMonitorsFromHMONITOR($hm, [ref]$n) -and $n -gt 0 }
 function Idle() { $p = New-Object W.U+LII; $p.cb = 8; [void][W.U]::GetLastInputInfo([ref]$p); $p.t }
+# スマホから Claude モードにしたときなどは、もう Windows が画面を消していて（＝モダンスタンバイ）、この先の「画面を消さない」が効かない。
+# 12-20 21:19:43 に画面が消えたあと 21:21 に Claude モードにして、記録はスタンバイのまま（507 なし）だった。だから先にマウスを 0 だけ動かして画面をつける
+[W.U]::mouse_event(0x0001, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 2; L "display woken (mouse move 0)"
 # 前回の Claude モードが途中で止まって控えが残っていたら、その控え（元の値）を使う（「しない」を元の値と取り違えない）
 if (Test-Path $saved) { $o = (Get-Content $saved) -split ','; L "saved timeouts found (previous run did not restore)" }
 else { $o = @((Q $IDLE) + (QLock)); if ($o.Count -eq 4) { Set-Content $saved ($o -join ',') } else { L ("could not read timeouts: " + ($o -join ',')) } }
