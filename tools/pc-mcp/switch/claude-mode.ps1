@@ -1,6 +1,7 @@
 ﻿# Claude モード（スリープ・シャットダウンの代わり。docs/REMOTE-DESIGN.md）：
 #   Claude デスクトップと claude-hands だけ残してほかのアプリを閉じ、Claude デスクトップが動いていなければ開き、
-#   省電力にしてロックし、画面を消す（PC は動いたまま。スマホの Claude から使える）
+#   省電力にしてロックし、モニターを DDC/CI で切る（Windows の画面は消さない＝スリープに入らない。スマホの Claude から使える）。
+#   回線は Wi-Fi にする（ルーターの LAN の LED がまぶしい。\claude-hands\NetWifi）。ロックを外すと、LAN に戻し、画面を消す時間の設定を元に戻す
 #   動かすのはスイッチの窓の CLAUDE MODE と、スマホの HandsKey（Face ID）。pc-setup.bat が devkit\claude-mode に置く
 $log = Join-Path $PSScriptRoot 'claude-mode.log'
 function L($m) { Add-Content -Path $log -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) -Encoding UTF8 }
@@ -19,8 +20,70 @@ if (-not (Get-Process -Name claude -ErrorAction SilentlyContinue)) {
   if (Get-Process -Name claude -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 5; L "Claude desktop running" } else { L "Claude desktop did not start in 30 s" }
 } else { L "Claude desktop already running" }
 powercfg /overlaysetactive 961cc777-2547-4f9d-8174-7d86181b8a7a 2>$null
-Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(int h, int m, int w, int l);'
+Add-Type -Namespace W -Name U -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);
+[DllImport("kernel32.dll")] public static extern uint GetTickCount();
+[DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LII p);
+[StructLayout(LayoutKind.Sequential)] public struct LII { public uint cb; public uint t; }
+[DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+[DllImport("user32.dll")] public static extern IntPtr GetDesktopWindow();
+[DllImport("dxva2.dll")] public static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr h, out uint n);
+[DllImport("dxva2.dll")] public static extern bool GetPhysicalMonitorsFromHMONITOR(IntPtr h, uint n, [Out] PM[] a);
+[DllImport("dxva2.dll")] public static extern bool SetVCPFeature(IntPtr h, byte c, uint v);
+[StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct PM { public IntPtr h; [MarshalAs(UnmanagedType.ByValTStr, SizeConst=128)] public string d; }
+'@
+# Windows が画面を消すと、この PC は「眠らない合図」があってもその秒にモダンスタンバイに入り、Claude が届かなくなる（LOG.md 12-20）。
+# だから Windows の画面は消さない：画面を消すまでの時間（ふだん・ロック中）を Claude モードの間だけ「しない」にして、
+# 見た目はモニターを DDC/CI で切る（05＝切る。赤い LED も消える。12-20）。ふたを閉じていれば本体の画面は消えている。
+# このモニター（JAPANNEXT）は 05 でも 04 でも約 10 秒で PC から見えなくなり、DDC ではつけ直せない（12-20 21:07 の記録）。つけるのはモニターの電源ボタン
+$SUB = '7516b95f-f776-4464-8c53-06167f40cc99'; $IDLE = '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e'; $CONLOCK = '8ec4b3a5-6868-48c2-be75-4f3044be88a7'
+$saved = Join-Path $PSScriptRoot 'saved-timeouts.txt'
+function Q($id) { @(powercfg /q SCHEME_CURRENT $SUB $id | Select-String '(Current|現在).*(0x[0-9a-fA-F]+)' | ForEach-Object { [Convert]::ToUInt32($_.Matches[0].Groups[2].Value, 16) }) }
+# ロック中に画面を消す時間は隠れた設定で powercfg /q に出ないので、設定の記録（レジストリ）から読む（無ければ既定の値）
+function QLock() {
+  $g = (powercfg /getactivescheme) -replace '.*: ([0-9a-f-]{36}).*', '$1'
+  foreach ($k in "HKLM:\SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes\$g\$SUB\$CONLOCK", "HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerSettings\$SUB\$CONLOCK\DefaultPowerSchemeValues\$g") {
+    $v = Get-ItemProperty $k -ErrorAction SilentlyContinue
+    if ($v -and $null -ne $v.ACSettingIndex) { return @([uint32]$v.ACSettingIndex, [uint32]$v.DCSettingIndex) }
+  }
+  @()
+}
+function SetT($id, $ac, $dc) { powercfg /setacvalueindex SCHEME_CURRENT $SUB $id $ac; powercfg /setdcvalueindex SCHEME_CURRENT $SUB $id $dc }
+# モニターが起きた直後などは見つからない・答えないことがある（12-20 21:00 に「no monitor」）ので、2 秒おきに 5 回まで試す
+function Mon($v) {
+  for ($try = 1; $try -le 5; $try++) {
+    $hm = [W.U]::MonitorFromWindow([W.U]::GetDesktopWindow(), 1); $n = 0
+    if ([W.U]::GetNumberOfPhysicalMonitorsFromHMONITOR($hm, [ref]$n) -and $n -gt 0) {
+      $a = New-Object 'W.U+PM[]' $n; [void][W.U]::GetPhysicalMonitorsFromHMONITOR($hm, $n, $a)
+      $ok = $true; foreach ($m in $a) { if (-not [W.U]::SetVCPFeature($m.h, 0xD6, $v)) { $ok = $false } }
+      if ($ok) { L ("DDC power " + $v + " ok (try " + $try + ")"); return }
+    }
+    Start-Sleep -Seconds 2
+  }
+  L ("DDC power " + $v + " failed 5 times")
+}
+function Visible() { $hm = [W.U]::MonitorFromWindow([W.U]::GetDesktopWindow(), 1); $n = 0; [W.U]::GetNumberOfPhysicalMonitorsFromHMONITOR($hm, [ref]$n) -and $n -gt 0 }
+function Idle() { $p = New-Object W.U+LII; $p.cb = 8; [void][W.U]::GetLastInputInfo([ref]$p); $p.t }
+# 前回の Claude モードが途中で止まって控えが残っていたら、その控え（元の値）を使う（「しない」を元の値と取り違えない）
+if (Test-Path $saved) { $o = (Get-Content $saved) -split ','; L "saved timeouts found (previous run did not restore)" }
+else { $o = @((Q $IDLE) + (QLock)); if ($o.Count -eq 4) { Set-Content $saved ($o -join ',') } else { L ("could not read timeouts: " + ($o -join ',')) } }
+if ($o.Count -eq 4) { SetT $IDLE 0 0; SetT $CONLOCK 0 0; powercfg /setactive SCHEME_CURRENT; L ("display timeouts off (was idle " + $o[0] + "/" + $o[1] + " lock " + $o[2] + "/" + $o[3] + ")") }
+[void][W.U]::SetThreadExecutionState(0x80000003)   # ES_CONTINUOUS|ES_SYSTEM_REQUIRED|ES_DISPLAY_REQUIRED（念のため。効かなくても上の設定で画面は消えない）
 rundll32.exe user32.dll,LockWorkStation
-Start-Sleep -Seconds 2
-[void][W.U]::PostMessage(0xffff, 0x0112, 0xF170, 2)
-L "locked, display off"
+Start-Sleep -Seconds 3
+Mon 5; $lastOff = Get-Date
+L "locked, monitor off (DDC 05)"
+schtasks.exe /run /tn '\claude-hands\NetWifi' 2>&1 | Out-Null; L ("Wi-Fi task: " + $LASTEXITCODE)
+# ロックの画面（LogonUI）が出ている間：モニターがボタンでつけられて（PC から見える）60 秒触られなければ、また切る
+$seen = $false
+for ($i = 0; $i -lt 12 -and -not $seen; $i++) { if (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) { $seen = $true } else { Start-Sleep -Seconds 5 } }
+if ($seen) {
+  while (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) {
+    Start-Sleep -Seconds 5
+    if (((Get-Date) - $lastOff).TotalSeconds -gt 30 -and ([W.U]::GetTickCount() - (Idle)) -gt 60000 -and (Visible)) { Mon 5; $lastOff = Get-Date; L "monitor on but no input 60 s, off again" }
+  }
+  L "unlocked"
+} else { L "lock screen not seen in 60 s" }
+schtasks.exe /run /tn '\claude-hands\NetLan' 2>&1 | Out-Null; L ("LAN task: " + $LASTEXITCODE)
+[void][W.U]::SetThreadExecutionState(0x80000000)
+if ($o.Count -eq 4) { SetT $IDLE $o[0] $o[1]; SetT $CONLOCK $o[2] $o[3]; powercfg /setactive SCHEME_CURRENT; Remove-Item $saved -ErrorAction SilentlyContinue; L "display timeouts restored" }

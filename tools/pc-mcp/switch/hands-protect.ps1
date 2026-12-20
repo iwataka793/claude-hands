@@ -5,6 +5,7 @@
 #   %ProgramData%\claude-hands\git      作業の前後の Git の記録（常駐役が書く）
 #   %ProgramData%\claude-hands\keys     頼みの署名の合言葉（request.key）・スマホの鍵（phone.pub。登録はスイッチの窓から UAC）。管理者だけが作れる・カオルの権限では読むだけ
 #   予定のタスク \claude-hands\RestorePoint（SYSTEM・毎日 12:00）：復元ポイント・30 日たった取り置きを消す・結果を status に書く
+#   予定のタスク \claude-hands\NetWifi・NetLan（SYSTEM）：Claude モードの回線の切り替え（hands-net-setup.ps1）
 param([Parameter(Mandatory)][string]$User)
 $ErrorActionPreference = 'Stop'
 $log = Join-Path $env:TEMP 'claude-hands-protect.txt'
@@ -74,6 +75,9 @@ try {
   } else {
     "注意 claude-hands-switch.exe が無いので、スマホの ALLOW の仕事は入れなかった"
   }
+
+  # Claude モードの回線（2026-12-20）：\claude-hands\NetWifi・NetLan（SYSTEM）。claude-mode.ps1 が起こす
+  & (Join-Path $PSScriptRoot 'hands-net-setup.ps1') -User $User
 
   # 箱（Sandboxie-Plus。2026-11-28）：Claude 用の箱 ClaudeBox を決まりどおりにする。
   #   設定を書くのは Sandboxie のサービスだけで、「設定のパスワード」（EditPassword。カオルが SandMan で入れる・iCloud パスワードの「Sandboxie 設定（PC）」）が
