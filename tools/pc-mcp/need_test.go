@@ -52,7 +52,7 @@ func TestPlanNeeds(t *testing.T) {
 		{"鍵の場所を読む", "pc_files", m{"action": "read", "path": `C:\Users\x\.ssh\id_ed25519`}, off, "pc-view+pc-allow"},
 		{"ふつうのファイル", "pc_files", m{"action": "read", "path": `C:\Users\x\a.txt`}, off, "pc-view"},
 		{"消す", "pc_trash", m{"paths": []string{`C:\Users\x\a.txt`}}, off, "pc-operate"},
-		{"Windows の中を消す", "pc_trash", m{"paths": []string{`C:\Users\x\a.txt`, `C:\Windows\x.dll`}}, off, "pc-operate+pc-allow"},
+		{"起動時に動くものの場所を消す", "pc_trash", m{"paths": []string{`C:\Users\x\a.txt`, `C:\Users\x\Start Menu\Programs\Startup\x.lnk`}}, off, "pc-operate+pc-allow"},
 		{"タブを見る", "browser_tabs", m{}, off, "browser-view"},
 		{"銀行を開く", "browser_tabs", m{"action": "new", "url": "https://bank.example.com/login"}, off, "browser-operate+pc-allow"},
 		{"手の中で開く", "browser_do", m{"steps": []any{m{"if": m{"text": "x", "then": []any{m{"goto": "https://bank.example.com/login"}}}}}}, off, "browser-operate+pc-allow"},
@@ -151,12 +151,12 @@ func TestOneAsk(t *testing.T) {
 		Paths []string `json:"paths"`
 	}
 	res, _, _ := forward[trashIn]("pc_trash", 5*time.Second)(context.Background(), nil,
-		trashIn{whyArg{"Windows の中の古い部品を消します。頼まれた作業の片付けです。"}, []string{`C:\Windows\x.dll`}})
+		trashIn{whyArg{"起動時に動く古いショートカットを消します。頼まれた作業の片付けです。"}, []string{`C:\Users\x\Start Menu\Programs\Startup\x.lnk`}})
 	b, _ := json.Marshal(res)
 	if res.IsError || !strings.Contains(string(b), "できた") {
 		t.Fatalf("通らなかった：%s", b)
 	}
-	if len(asks) != 1 || asks[0].Kind != "pc-operate+pc-allow" || !strings.Contains(asks[0].What, "Windows") || calls != 1 {
+	if len(asks) != 1 || asks[0].Kind != "pc-operate+pc-allow" || asks[0].What == actionOf("pc_trash") || calls != 1 {
 		t.Fatalf("頼み %d 回・呼び出し %d 回：%+v", len(asks), calls, asks)
 	}
 	// 作業の始まりに iPhone も：足りない iPhone だけを頼む
