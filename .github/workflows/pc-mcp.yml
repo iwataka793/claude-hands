@@ -135,7 +135,7 @@ jobs:
       - name: 守りの場所の台本が読めるか（UTF-8 の BOM 付き）
         shell: powershell
         run: |
-          foreach ($n in 'hands-protect.ps1','hands-daily.ps1','box-check.ps1','box-closed.ps1','hands-net.ps1','hands-net-setup.ps1','claude-mode.ps1') {
+          foreach ($n in 'hands-protect.ps1','hands-daily.ps1','box-check.ps1','box-closed.ps1','hands-net.ps1','hands-net-setup.ps1','hands-net-test.ps1','claude-mode.ps1') {
             $f = (Resolve-Path "tools/pc-mcp/switch/$n").Path
             $b = [IO.File]::ReadAllBytes($f)
             if (-not ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) { "no BOM: $n"; exit 1 }
@@ -144,6 +144,9 @@ jobs:
             if ($err.Count) { $err | ForEach-Object { $_.ToString() }; exit 1 }
             "OK: $n"
           }
+      - name: 回線の切り替えの試し（まねの回線・本物のタスク）
+        shell: powershell
+        run: .\tools\pc-mcp\switch\hands-net-test.ps1 -Tasks
       - name: 箱から見せない場所の一覧に、鍵・資格情報・トークンの場所が入っているか（box-closed.ps1）
         shell: powershell
         run: |
