@@ -5,7 +5,7 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
-## 2026-12-22 17 時：SideStore がまた更新できない → jkcoxson の「機種の名乗り」が変わり、Apple がログインを断っている（まだ直していない）
+## 2026-12-22 17 時：SideStore がまた更新できない → jkcoxson の「機種の名乗り」が変わり、Apple がログインを断っていた（17:09 に直した）
 
 - カオル「また更新されないんだよね。定期的にこうなるなんで？」（My Apps は WDA・LiveContainer とも 4 DAYS）
 - 前の自動更新は成功：12/19 16:39:39（日付のファイル・SideStore の記録とも。misagent_install succeeded が 2 つ）。期限は 12/26 16:39 ごろ
@@ -13,8 +13,9 @@
   - 12/21 17:34:57 に `-45061 … adi_pb is not modern-profile state` → SideStore が端末の登録を作り直す → 前のログインが無効（`Your session has expired` 1100）→ メールとパスワードで入り直そうとする → Apple（gsa.apple.com）がデータではなく HTML のエラー画面を返す（`Encountered unknown tag html on line 1`）→ 止まる
 - 変わったもの：jkcoxson（mac-ani.jkcoxson.com）が 12/19 は native-c **0.2.0**・`Mac OS X;10.12.6`、12/21 は **0.3.0**・`macOS;27.0`。Apple は 2026-11-20 から、名乗り（X-Mme-Client-Info）に `macOS;` が入ったログインを 503 で断る（SideStore #1745・LiveContainer #1744。`Mac OS X;` なら通る）
 - PC から一覧の 22 台に聞いた：`Mac OS X` と名乗るのは SideStore の公式 5 台と nythepegasus だけ。jkcoxson の 2 台とほかは `macOS`。公式（new.ani.sidestore.io）は 12 回つなぎ直して 0.5〜0.8 秒で、12/12 の遅さ（6〜9 秒）は直っている
-- 直し方（カオルの OK 待ち）：Anisette Servers を SideStore (New) に戻す → Apple ID に入り直す（パスワード・確認コードはカオル）→ Refresh All → 記録で確かめる → OPERATIONS 6 章のサーバーの行を直す
-- 12/23 の自動更新（前から 4 日）も、このままだと同じ所で止まる
+- **直した（カオル「とりあえずは修正してくれ」）**：Anisette Servers を SideStore (New) に戻す → Refresh All（17:08:49）→ 端末の登録とログインのやり直しが自動で通り（パスワード・確認コードは聞かれなかった）→ 17:09:09 に WDA・LiveContainer とも misagent_install succeeded・失敗 0。画面は両方 7 DAYS（期限 12/29）
+- 手で更新したので日付のファイルは 12/19 のまま → 自動更新は予定どおり 12/23 の帰宅か 21:00 に走る。**自動でも通るかは 12/23 の記録で確かめる**
+- 認証用サーバーを自分で持つ案（Raspberry Pi）は、カオルが「後にしよう」
 
 ## 2026-12-22 夕 2：許可の頼みを 1 回にまとめる（カオルが決めた）
 
