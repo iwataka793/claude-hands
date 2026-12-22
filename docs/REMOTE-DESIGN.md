@@ -46,6 +46,8 @@
 - スマホの許可が合ったら、窓が返事を `devkit\requests\phone-allow.json` に置き、予定のタスク **\claude-hands\PhoneAllow**（SYSTEM）を起こす
 - タスクは `%ProgramData%\claude-hands\bin\hands-phone-allow.exe`（窓と同じ exe。bin は管理者だけが書ける）で、**自分でもう一度スマホの署名を確かめて**から allow.txt を書く。使った番号は keys\phone-used.txt。結果は `status\phone-allow.txt`
 - 窓（カオルの権限）からは「起こす」だけができる（タスクの権限：カオルは読む・動かすだけ）
+- **続ける**（12-22 カオル「0 になるまでに押したら継続できるように」）：残っている間に［10 MIN］をもう一度押すと 10 分に戻る。スマホで Face ID を通して出した ALLOW なら、続ける分は Face ID を聞かない（Face ID を通した入れ物 LAContext を、その ALLOW の間だけアプリが持つ。0 になる・取り消す・全部オフ・アプリが終わると捨てる）。**署名は毎回作り、PC の確かめ方は変えていない**
+- 続ける［10 MIN］はカオルだけが押す：Claude の iPhone の道具は、このボタン（名前 `handskey.human`）に当たる押し方を断る（tools/iphone-mcp/humanonly.go。押す命令が全部通る Phone.WDA で見る）。名前を変えるときは両方直す
 - → ALLOW の守りが「PC の前で UAC」に「スマホの Face ID＋署名」が加わる（カオルが決めた）
 
 ### 待ち時間
@@ -59,6 +61,8 @@
 - **TRY**（箱で試したもの）：中身（増えた・変わった・消えたと、ファイルの最初の 12 行）・注意 →［捨てる］［本物に入れる］（Face ID。窓と同じく合言葉 request.key で署名して常駐役の pc_try に頼む。記録の by は「カオル（スマホ）」）
 - **DONE**（いちばん新しい作業の報告）・**UNDO**（まとめて戻す。Face ID。常駐役の hands undo）
 - **CHECK**（点検の知らせ）・閉じる（PC と同じく今日はもう出ない）
+- 画面は 2 つのタブ（12-22）：HANDS＝頼み・TRY・スイッチ・ALLOW・CHECK・CLAUDE MODE／SLEEP・ALL OFF、OPTION＝AUTO・DONE と UNDO・通知の登録・中継とつなぎ
+- **SLEEP**（Face ID。Claude モードの間だけ、CLAUDE MODE のボタンが変わる）：窓が `devkit\claude-mode\sleep.txt` を置く → claude-mode.ps1 が消して受け取り、4 秒後に画面を消す時間を戻して画面を消す（この PC はその秒にスリープに入る）。Claude モードの印は `on.txt`（5 秒おきに書き直す。30 秒より古ければ Claude モードではない）。起きたあとは Claude モードに戻らず、ロックを外すと LAN に戻る
 - **CLAUDE MODE**（Face ID）：PC の `claude-mode.ps1`（アプリを閉じ、ロックして画面を消す）。PC のスイッチの窓にも同じボタン
 - ALL OFF
 - PC にだけ残すもの：PHONE（スマホの登録。PC の前で指紋を見比べて UAC）
@@ -67,7 +71,8 @@
 - **ntfy.sh は 1 日（24 時間）250 通まで**（回線＝IP ごと。家の Wi-Fi のスマホと PC は同じ枠。見出し `Ratelimit-Policy: "requests";q=60;w=300,"messages";q=250;w=86400`）。12-19 18:57 に使い切った（開いている間 60 秒ごとの watch と、変わるたびに送る様子が原因）→ やめた
 - 今の決まり：HandsKey は開いたときに 1 回だけ `watch`（開く URL を教え、様子を聞く）。PC は命令の結果を様子と 1 通にまとめて返す（`ok`・`msg`）。聞かれていない様子は送らない（開き直すか、下に引くと新しくなる）
 - PC は ntfy の返事の見出し `Ratelimit` で今日の残りを覚え、**残り 60 通より少ないと通知（n）を止め、25 通より少ないと聞かれていない様子を止める。頼み・終わり・操作の結果は最後まで送る**。429 なら Retry-After の時刻まで送らない（記録は 10 分に 1 行）。HandsKey の下に「中継の今日の残り」を出し、上限に当たったら「戻るのは ○時ごろ。それまでは PC の窓で」と出す
-- 通知：頼みが来ると、PC の窓が n の話題に短い文を送る。**スマホの ntfy のアプリがその話題を受けていないと何も出ない**（12-19 に確かめた：ntfy が受けていたのは 12-13 の試しの話題だけ → 12-18 の頼み 16 回はスマホに出ず、全部 PC で答えるか時間切れ）。HandsKey の「頼みの通知を受ける」に話題の名前が出る（コピーして ntfy で Subscribe）
+- **通知を出すのは PC から離れているときだけ**（12-22 カオル「パソコンで動かしてるときは通知いらない」）：ロック中（Claude モードも）はすぐ。ロックしていなければ PC の窓だけにして、45 秒答えも PC の操作もなければ出す（phone_core.go の notifyNow）。HandsKey の中の頼みの表示は、いつもすぐ出る
+- 通知：頼みのとき、PC の窓が n の話題に短い文を送る。**スマホの ntfy のアプリがその話題を受けていないと何も出ない**（12-19 に確かめた：ntfy が受けていたのは 12-13 の試しの話題だけ → 12-18 の頼み 16 回はスマホに出ず、全部 PC で答えるか時間切れ）。HandsKey の「頼みの通知を受ける」に話題の名前が出る（コピーして ntfy で Subscribe）
 - 通知を押したら開く URL：LiveContainer の「起動 URL をコピー」の形は `…bundle-name=io.github.iwataka793.handskey.app&container-folder-name=<入れ物の番号>`。**入れ物の番号が無いと「アプリが見つかりません」**（12-19 に確かめた）。番号は端末ごとなので repo に書かない：HandsKey が自分の場所から作って watch で教え、PC の窓が形を確かめてから `devkit\hands\remote.json` の click に置く
 
 ### 作ったもの
