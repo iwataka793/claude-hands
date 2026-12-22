@@ -147,6 +147,25 @@ jobs:
       - name: 回線の切り替えの試し（まねの回線・本物のタスク）
         shell: powershell
         run: .\tools\pc-mcp\switch\hands-net-test.ps1 -Tasks
+      - name: 動いている窓を新しい版に置き換えられるか（hands-place.bat。途中で開き直されても・置けないときは失敗を返す）
+        shell: powershell
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'place'; New-Item -ItemType Directory $d, "$d\new" -Force | Out-Null
+          $dst = "$d\zz-place.exe"; $new = "$d\new\zz-place.exe"; $bat = (Resolve-Path tools/pc-mcp/switch/hands-place.bat).Path
+          Copy-Item "$env:SystemRoot\System32\PING.EXE" $dst; Copy-Item "$env:SystemRoot\System32\whoami.exe" $new
+          # reopen the old window again and again for 6 s, like a tool that starts it while setup is running
+          $j = Start-Job { param($e) $t = Get-Date; while (((Get-Date) - $t).TotalSeconds -lt 6) { try { Start-Process $e '-n 60 127.0.0.1' -WindowStyle Hidden } catch {}; Start-Sleep -Milliseconds 100 } } -ArgumentList $dst
+          Start-Sleep 3
+          cmd /c "`"$bat`" `"$new`" `"$dst`""; $rc = $LASTEXITCODE
+          Receive-Job $j -Wait -ErrorAction SilentlyContinue | Out-Null
+          Get-Content "$env:TEMP\claude-hands-setup.txt" | Select-Object -Last 30
+          if ($rc -ne 0 -or (Get-FileHash $dst).Hash -ne (Get-FileHash $new).Hash) { "NG replace rc=$rc"; exit 1 }
+          'OK replace'
+          $h = [IO.File]::Open($dst, 'Open', 'Read', 'Read'); Copy-Item "$env:SystemRoot\System32\PING.EXE" $new -Force
+          cmd /c "`"$bat`" `"$new`" `"$dst`""; $rc = $LASTEXITCODE; $h.Close()
+          if ($rc -ne 1) { "NG locked rc=$rc"; exit 1 }
+          'OK locked file reports failure'
+          exit 0
       - name: 箱から見せない場所の一覧に、鍵・資格情報・トークンの場所が入っているか（box-closed.ps1）
         shell: powershell
         run: |

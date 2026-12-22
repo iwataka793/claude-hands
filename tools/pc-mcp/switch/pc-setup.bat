@@ -24,9 +24,9 @@ set H=%USERPROFILE%\devkit\hands
 if not exist "%H%" mkdir "%H%"
 rem スイッチと「許可しますか？」の窓（新しい窓。今までの PowerShell の窓は予備：devkit-switch.vbs /old）
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -like '*devkit-switch.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
-taskkill /im claude-hands-switch.exe /f >nul 2>&1
-timeout /t 1 >nul
-copy /y "%~dp0claude-hands-switch.exe" "%H%\claude-hands-switch.exe" >nul || echo スイッチの窓を置けませんでした
+rem 1 回だけのコピーだと、前の版が残ったまま終わることがあった（2026-12-22）。中身が同じになるまでやり直す
+set SWOK=1
+call "%~dp0hands-place.bat" "%~dp0claude-hands-switch.exe" "%H%\claude-hands-switch.exe" || set SWOK=0
 rem Claude モードの台本（スイッチの窓の CLAUDE MODE・スマホの HandsKey から動かす）
 if not exist "%USERPROFILE%\devkit\claude-mode" mkdir "%USERPROFILE%\devkit\claude-mode"
 copy /y "%~dp0claude-mode.ps1" "%USERPROFILE%\devkit\claude-mode\claude-mode.ps1" >nul || echo Claude モードの台本を置けませんでした
@@ -51,4 +51,5 @@ echo   スイッチの窓 %H%\claude-hands-switch.exe（デスクトップの「Claude 操作スイ
 echo   予備の窓 %S%\devkit-switch.vbs /old（今までの PowerShell の窓）
 echo   守りの場所 %ProgramData%\claude-hands（取り置き・毎日 12:00 の点検）
 echo   LIVE の窓 %USERPROFILE%\devkit\hands\claude-hands-live.exe（Claude が動いている間だけ右下に出る。スタートアップにも置いた）
+if "%SWOK%"=="0" echo ★ スイッチの窓だけ新しくできませんでした（前の版のまま）。この画面のことを Claude に伝えてください
 pause
