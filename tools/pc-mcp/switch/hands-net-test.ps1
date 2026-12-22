@@ -24,10 +24,9 @@ function T($name, $mode, $lan, $wifi, $net, $lockfor, $ev, $expect) {
 }
 T 'スリープに入る → LAN を止める' sleep Up Disconnected Internet 999 506 Disabled
 T 'スリープ中に Wi-Fi がつながらなくても LAN は戻さない' sleep Up Disconnected None 999 506 Disabled
-T '止めている間に戻ってきたら LAN を戻す' sleep Up Disconnected Internet 0 507 Up
 T 'もう止まっている' sleep Disabled Up Internet 999 506 Disabled
 T 'Wi-Fi が無効なら有効にしてから止める' sleep Up Disabled Internet 999 506 Disabled
-T 'ロック中に 507 が出ても LAN は戻さない' wake Disabled Up Internet 999 506 Disabled
+T 'ロック中に画面がついても LAN は戻さない' wake Disabled Up Internet 999 506 Disabled
 T 'ロックを外すと LAN に戻す' wake Disabled Up Internet 0 507 Up
 T 'ロックの画面が 5 秒残っても LAN に戻す' wake Disabled Up Internet 5 507 Up
 T 'Claude モード：Wi-Fi にする' wifi Up Disconnected Internet 999 506 Disabled
@@ -37,12 +36,20 @@ if (Select-String -LiteralPath $log -Pattern 'error:' -Quiet) { $bad++; 'NG 記�
 if ($Tasks) {
   New-Item -ItemType Directory -Force -Path "$env:ProgramData\claude-hands\bin" | Out-Null
   & (Join-Path $PSScriptRoot 'hands-net-setup.ps1') -User $env:USERNAME
-  foreach ($c in @(@('NetSleep', 1, 'EventID=506'), @('NetWake', 3, 'EventID=507'))) {
-    [xml]$x = Export-ScheduledTask -TaskPath '\claude-hands\' -TaskName $c[0]
-    $n = @($x.Task.Triggers.ChildNodes).Count
-    if ($n -eq $c[1] -and $x.OuterXml.Contains($c[2])) { "OK $($c[0]) のきっかけ $n 個" } else { $bad++; "NG $($c[0])"; $x.Task.Triggers.OuterXml }
-    if ($c[0] -eq 'NetWake' -and -not $x.OuterXml.Contains('SessionUnlock')) { $bad++; 'NG NetWake にロックを外したときのきっかけが無い' }
-  }
+  $q = Get-ScheduledTask -TaskPath '\claude-hands\' | ForEach-Object TaskName
+  if ($q -contains 'NetSleep') { $bad++; 'NG 前の NetSleep が残っている' }
+  $x = Export-ScheduledTask -TaskPath '\claude-hands\' -TaskName 'NetWake'
+  if ($x.Contains('SessionUnlock')) { 'OK NetWake：ロックを外したときのきっかけ' } else { $bad++; 'NG NetWake にロックを外したときのきっかけが無い' }
+  # 見張り役が動き続け、Windows から画面の合図を受け取れているか（登録した瞬間に今の様子が 1 回来る）
+  $end = (Get-Date).AddSeconds(60); $ev = @()
+  do { [Threading.Thread]::Sleep(2000)
+    $ev = @(Microsoft.PowerShell.Diagnostics\Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'claude-hands' } -ErrorAction SilentlyContinue | ForEach-Object Message)
+  } until (($ev -match 'display \d') -or (Get-Date) -gt $end)
+  $ev | Select-Object -First 6 | ForEach-Object { "   記録：$_" }
+  if ($ev -match 'watch start rc=0') { 'OK 見張り役が始まった' } else { $bad++; 'NG 見張り役が始まらない' }
+  if ($ev -match 'display \d') { 'OK 画面の合図を受け取った' } else { $bad++; 'NG 画面の合図が来ない' }
+  if ((Get-ScheduledTask -TaskPath '\claude-hands\' -TaskName 'NetWatch').State -eq 'Running') { 'OK 見張り役は動いたまま' } else { $bad++; 'NG 見張り役が止まった' }
+  Stop-ScheduledTask -TaskPath '\claude-hands\' -TaskName 'NetWatch'
 }
 if ($bad) { "NG が $bad 個"; exit 1 }
 '全部 OK'
