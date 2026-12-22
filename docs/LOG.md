@@ -5,13 +5,17 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
-## 2026-12-22 朝：ふつうのスリープでも LAN を止めて Wi-Fi にする（NetSleep・NetWake）
+## 2026-12-22 朝：ふつうのスリープでも LAN を止めて Wi-Fi にする（NetWatch・NetWake）
 
 - カオル「まずはこのパソコンのスリープモード中に Wi-Fi にしてルーターからの LED を消したい」。12-20 の回線の切り替えは Claude モードのときだけだったので、ふつうのスリープにもつないだ
-- 作った（hands-net.ps1 に sleep・wake、hands-net-setup.ps1 に予定のタスク 2 つ）：NetSleep＝Kernel-Power 506（スリープに入る）で有線 LAN を止める。NetWake＝507（出る）・ロックを外した・サインインで、ロック中でなければ LAN を戻す
+- 最初に作った形（hands-net.ps1 に sleep・wake、hands-net-setup.ps1 に予定のタスク 2 つ）：NetSleep＝Kernel-Power 506（スリープに入る）で有線 LAN を止める。NetWake＝507（出る）・ロックを外した・サインインで、ロック中でなければ LAN を戻す
 - 記録で分かったこと：スリープ中も 507 と 506 が同じ秒に出ることがある（12-21 03:08〜12-22 09:16 に 13 回）。507 だけで LAN を戻すと夜中に LED がつくので、ロック中は何もしない。スリープ中は Wi-Fi がつながらなくても LAN を戻さない（Claude モードは今までどおり 40 秒で戻す）
 - 試し：hands-net-test.ps1（まねの回線で 11 通り・CI の Windows で本物のタスクの登録）は全部 OK
-- **まだ確かめていないこと（実機）**：スリープに入る途中でタスクが動くか・LAN を止めるとルーターの LAN の LED が消えるか（カオルの目）・ロックを外して LAN に戻るか。記録は %ProgramData%\claude-hands\status\net.txt
+- **1 回目の実機（pc-109・10:44）はだめ**：10:44:01 スリープに入る（506・理由 11）→ NetSleep が動いたのは 10:45:09（起きた 2 秒後）。予定のタスクは、スリープの間は待たされる。カオル「消えないな」
+- **LAN を止めるとルーターの LAN の LED は消える**（10:47 に起きたまま NetWifi を動かし、カオルが目で確かめた「きえてるね」）→ 切り替え方は合っている・悪いのは動くタイミングだけ
+- 作り直した：NetSleep をやめて **NetWatch（見張り役。SYSTEM・起動のときから動いたまま）**。画面が消えた合図（GUID_CONSOLE_DISPLAY_STATE）を Windows から直接受けて、その場で「まだ動いていたい」（PowerSetRequest）を出し、LAN を止める。LAN に戻すのは NetWake（ロックを外した・サインイン）
+- 記録は Windows の Application（ソース claude-hands）にも残す（守りの場所の net.txt は Claude の道具から読めないため）：`Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='claude-hands'}`
+- CI の Windows で：画面の合図を受け取れる・動いたまま、まで OK。**実機のスリープではまだ**
 - 入れ替えはカオルの pc-setup.bat 1 回（12-19 からたまっていた pc-104〜106 の分も一緒に入る）。スマホの HandsKey 0.4.0（handskey-9）はまだ
 
 
