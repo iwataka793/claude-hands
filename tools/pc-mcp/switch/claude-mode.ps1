@@ -83,7 +83,7 @@ Mon 5; $lastOff = Get-Date
 L "locked, monitor off (DDC 05)"
 schtasks.exe /run /tn '\claude-hands\NetWifi' 2>&1 | Out-Null; L ("Wi-Fi task: " + $LASTEXITCODE)
 function Restore() {
-  [void][W.U]::SetThreadExecutionState(0x80000000)
+  [void][W.U]::SetThreadExecutionState([uint32]2147483648)   # ES_CONTINUOUS だけ＝合図をやめる（0x80000000 と書くと PowerShell 5.1 では負の数になりエラー）
   if ($o.Count -eq 4) { SetT $IDLE $o[0] $o[1]; SetT $CONLOCK $o[2] $o[3]; powercfg /setactive SCHEME_CURRENT; Remove-Item $saved -ErrorAction SilentlyContinue; L "display timeouts restored" }
 }
 # スリープに入った記録（Kernel-Power 506）が $t0 のあとにあるか
