@@ -23,35 +23,72 @@ extension Color {
     }
 }
 
+// 2 つのタブ（12-22 カオル「普段使わないものはオプションのタブに」）：
+// HANDS＝頼み・スイッチ・ALLOW・Claude モード（スリープ）・全部オフ／OPTION＝AUTO・終わった作業（UNDO）・通知の登録・中継とつなぎ
 struct MainView: View {
     @EnvironmentObject var r: Relay
 
     var body: some View {
+        if r.code == nil {
+            Page(title: "HANDS") { SetupView() }
+        } else {
+            TabView {
+                Page(title: "HANDS") {
+                    NoteLine()
+                    ForEach(r.asks) { a in AskCard(ask: a) }
+                    if r.pairedFP == nil { PairCard() }
+                    if let t = r.status.tryInfo { TryCard(t: t) }
+                    StatusCard()
+                    if let c = r.status.check, !c.closed, !c.notes.isEmpty { CheckCard(c: c) }
+                    ActionsCard()
+                    if r.status.budget >= 0 && r.status.budget < 60 { BudgetLine() }
+                }
+                .tabItem { Label("HANDS", systemImage: "hand.raised.fill") }
+                Page(title: "OPTION") {
+                    NoteLine()
+                    AutoCard()
+                    if let d = r.status.done { DoneCard(d: d) }
+                    NotifyCard()
+                    Card { FooterView() }
+                }
+                .tabItem { Label("OPTION", systemImage: "slider.horizontal.3") }
+            }
+            .tint(.why)
+        }
+    }
+}
+
+struct NoteLine: View {
+    @EnvironmentObject var r: Relay
+    var body: some View {
+        if !r.note.isEmpty {
+            Text(r.note).font(.footnote).foregroundStyle(r.note.hasPrefix("⚠︎") ? Color.allow : Color.sub)
+        }
+    }
+}
+
+struct BudgetLine: View {
+    @EnvironmentObject var r: Relay
+    var body: some View {
+        Text("中継の今日の残り \(r.status.budget) 通（1 日 250 通。少なくなると通知・様子を止めて操作の分を残す）")
+            .font(.caption).foregroundStyle(r.status.budget < 60 ? Color.allow : Color.sub)
+    }
+}
+
+struct Page<C: View>: View {
+    @EnvironmentObject var r: Relay
+    let title: String
+    @ViewBuilder var content: C
+
+    var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if r.code == nil {
-                        SetupView()
-                    } else {
-                        if !r.note.isEmpty {
-                            Text(r.note).font(.footnote).foregroundStyle(r.note.hasPrefix("⚠︎") ? Color.allow : Color.sub)
-                        }
-                        ForEach(r.asks) { a in AskCard(ask: a) }
-                        if r.pairedFP == nil { PairCard() }
-                        if let t = r.status.tryInfo { TryCard(t: t) }
-                        StatusCard()
-                        if let c = r.status.check, !c.closed, !c.notes.isEmpty { CheckCard(c: c) }
-                        if let d = r.status.done { DoneCard(d: d) }
-                        ActionsCard()
-                        NotifyCard()
-                        FooterView()
-                    }
-                }
-                .padding(16)
+                VStack(alignment: .leading, spacing: 12) { content }
+                    .padding(16)
             }
             .background(Color.bg.ignoresSafeArea())
             .refreshable { r.refresh() }
-            .navigationTitle("HANDS")
+            .navigationTitle(title)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Circle().fill(r.conn == "つながっている" ? Color.op : Color.off).frame(width: 9, height: 9)
@@ -154,7 +191,6 @@ struct StatusCard: View {
             ForEach(r.status.devs) { d in DevRow(dev: d) }
         }
         AllowCard()
-        AutoCard()
     }
 
     // PC の LIVE の窓と同じ「何秒前・何分前・時刻」
@@ -168,7 +204,9 @@ struct StatusCard: View {
     }
 }
 
-// ALLOW（パスワード・セキュリティ・お金を 10 分）。PC のスイッチの窓の［10 MIN］と同じ
+// ALLOW（パスワード・セキュリティ・お金を 10 分）。PC のスイッチの窓の［10 MIN］と同じ。
+// 残っている間に［10 MIN］をもう一度押すと 10 分に戻る（スマホで出した ALLOW なら Face ID なし）。
+// "handskey.human" は、Claude の iPhone の道具（tools/iphone-mcp/humanonly.go）がこのボタンを押さないための名前。変えない
 struct AllowCard: View {
     @EnvironmentObject var r: Relay
     var body: some View {
@@ -178,17 +216,20 @@ struct AllowCard: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("ALLOW").bold().foregroundStyle(Color.allow)
-                        Text(l > 0 ? "あと \(l / 60):\(String(format: "%02d", l % 60))" : "パスワード・セキュリティ・お金を 10 分").font(.caption).foregroundStyle(Color.sub)
+                        Text(l > 0 ? "あと \(l / 60):\(String(format: "%02d", l % 60))" : "パスワード・セキュリティ・お金を 10 分").font(l > 0 ? .callout.monospacedDigit().bold() : .caption).foregroundStyle(l > 0 ? Color.allow : Color.sub)
                     }
                     Spacer()
                     if l > 0 {
-                        Button("取り消す") { r.cmd("allow-cancel", signed: false) }.buttonStyle(.bordered).tint(.view)
-                    } else {
-                        Button("10 MIN") { r.cmd("allow-now", signed: true, reason: "ALLOW を 10 分出す（パスワード・セキュリティ・お金）") }
-                            .buttonStyle(.borderedProminent).tint(.allow)
+                        Button("取り消す") { r.allowCancel() }.buttonStyle(.bordered).tint(.view)
                     }
+                    Button("10 MIN") { r.allowNow() }
+                        .buttonStyle(.borderedProminent).tint(.allow)
+                        .accessibilityIdentifier("handskey.human")
                 }
-                if let n = r.cmdNotes["allow-now"], l == 0 { Text(n).font(.caption).foregroundStyle(Color.allow) }
+                if l > 0 {
+                    Text(r.canExtend ? "［10 MIN］を押すと 10 分に戻る（Face ID なし）" : "［10 MIN］を押すと 10 分に戻る（Face ID）").font(.caption).foregroundStyle(Color.sub)
+                }
+                if let n = r.cmdNotes["allow-now"], l == 0 || n.hasPrefix("⚠︎") { Text(n).font(.caption).foregroundStyle(Color.allow) }
                 if l > 0, let u = r.status.allowUntil {
                     ProgressView(value: max(0, u.timeIntervalSinceNow), total: 600).tint(.allow)
                 }
@@ -366,14 +407,26 @@ struct ActionsCard: View {
     @EnvironmentObject var r: Relay
     var body: some View {
         Card {
-            Button { r.cmd("claude-mode", signed: true, reason: "PC を Claude モードにする") } label: {
-                VStack(spacing: 2) {
-                    Text("CLAUDE MODE").bold()
-                    Text("PC のアプリを閉じ、ロックして画面を消す（Face ID）").font(.caption2)
-                }.frame(maxWidth: .infinity, minHeight: 48)
-            }.buttonStyle(.bordered).tint(.view)
+            // Claude モードの間は、同じ場所のボタンが SLEEP に変わる（12-22 カオル）
+            if r.status.claudeOn {
+                Button { r.cmd("sleep", signed: true, reason: "PC をスリープにする") } label: {
+                    VStack(spacing: 2) {
+                        Text("SLEEP").bold()
+                        Text("いま Claude モード。PC をスリープにする（Face ID）").font(.caption2)
+                    }.frame(maxWidth: .infinity, minHeight: 48)
+                }.buttonStyle(.bordered).tint(.why)
+                Text("スリープ中は Claude から PC を使えません。起こすのは PC のマウスかキーボードです").font(.caption).foregroundStyle(Color.sub)
+            } else {
+                Button { r.cmd("claude-mode", signed: true, reason: "PC を Claude モードにする") } label: {
+                    VStack(spacing: 2) {
+                        Text("CLAUDE MODE").bold()
+                        Text("PC のアプリを閉じ、ロックして画面を消す（Face ID）").font(.caption2)
+                    }.frame(maxWidth: .infinity, minHeight: 48)
+                }.buttonStyle(.bordered).tint(.view)
+            }
+            if let n = r.cmdNotes["sleep"] { Text(n).font(.caption).foregroundStyle(n.hasPrefix("⚠︎") ? Color.allow : Color.op) }
             if let c = r.status.claudeAt { Text("最後の Claude モード：\(c.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundStyle(Color.sub) }
-            Button { r.cmd("all-off", signed: false) } label: {
+            Button { r.allOff() } label: {
                 Text("ALL OFF（全部オフ）").bold().frame(maxWidth: .infinity, minHeight: 44)
             }.buttonStyle(.bordered).tint(.off)
         }
@@ -388,10 +441,7 @@ struct FooterView: View {
             Text("中継：\(r.conn)").font(.caption).foregroundStyle(Color.sub)
             if let fp = r.pairedFP { Text("登録済み · 指紋 \(fp)").font(.caption).foregroundStyle(Color.sub) }
             if !r.status.version.isEmpty { Text("PC の窓 \(r.status.version)").font(.caption).foregroundStyle(Color.sub) }
-            if r.status.budget >= 0 {
-                Text("中継の今日の残り \(r.status.budget) 通（1 日 250 通。少なくなると通知・様子を止めて操作の分を残す）")
-                    .font(.caption).foregroundStyle(r.status.budget < 60 ? Color.allow : Color.sub)
-            }
+            if r.status.budget >= 0 { BudgetLine() }
             HStack {
                 Button("様子を聞く") { r.refresh() }.font(.caption)
                 Spacer()

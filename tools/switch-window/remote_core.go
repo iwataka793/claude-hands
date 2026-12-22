@@ -105,7 +105,7 @@ type phoneMsg struct {
 	ID     string `json:"id"`     // answer：頼みの番号
 	Kind   string `json:"kind"`   // answer：頼みの種類
 	Answer string `json:"answer"` // answer：allow・deny
-	Cmd    string `json:"cmd"`    // cmd：status・all-off・mode・claude-mode・watch・allow-now・auto・try・undo・check-close
+	Cmd    string `json:"cmd"`    // cmd：status・all-off・mode・claude-mode・sleep・watch・allow-now・auto・try・undo・check-close
 	Arg    string `json:"arg"`    // cmd mode：pc:view など
 	N      string `json:"n"`      // cmd：使い捨ての番号
 	Pub    string `json:"pub"`    // pair：確かめる側の鍵（X9.63・base64）
@@ -248,6 +248,7 @@ type phoneStatus struct {
 	Live      LiveView  `json:"live"`
 	Asks      []string  `json:"asks"` // 待っている頼みの番号
 	ClaudeAt  int64     `json:"claudeAt"`
+	ClaudeOn  bool      `json:"claudeOn"` // 今 Claude モードか（スマホのボタンを SLEEP に変える）
 	Msg       string    `json:"msg,omitempty"`
 	Version   string    `json:"version"`
 	// PC の窓と同じにする分（phone_more.go）

@@ -238,6 +238,7 @@ type pending struct {
 	ID       string // 頼みの番号（スマホの返事の署名に入る）
 	Deadline time.Time
 	Total    int
+	Notified bool // スマホの通知を出した
 }
 
 // phoneOn：スマホ（HandsKey）が登録されていて、つなぐコードがある（remote.go が入れる。試験では false）

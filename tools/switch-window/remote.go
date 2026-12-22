@@ -317,6 +317,14 @@ func (a *App) cmdFromPhone(m phoneMsg, now time.Time) {
 			return
 		}
 		reply(true, "Claude モードを始めました（アプリを閉じて、画面を消します）")
+		go a.tellClaudeOn()
+	case "sleep":
+		if !signed() {
+			return
+		}
+		ok, msg := claudeSleep(12 * time.Second)
+		logPhone("スリープ（スマホ）", map[string]any{"ok": ok})
+		reply(ok, msg)
 	default:
 		if !a.moreCmd(m, reply, signed) {
 			logPhone("知らない命令", map[string]any{"cmd": m.Cmd})
@@ -430,6 +438,7 @@ func (a *App) sendStatusP(re string, ok *bool, msg string, prio int) {
 	if t := mtime(filepath.Join(devkit(), "claude-mode", "claude-mode.log")); !t.IsZero() {
 		st.ClaudeAt = t.UnixMilli()
 	}
+	st.ClaudeOn = claudeOn(time.Now())
 	sendPhoneP(st, prio)
 }
 
@@ -441,12 +450,21 @@ func (a *App) remoteAsk(p *pending) {
 	v := askView(p, 0)
 	sendPhone(phoneAsk{T: "ask", ID: p.ID, Kind: p.Kind, Head: v.Head, Target: v.Target, What: cut(p.What, 200), Why: cut(p.Why, 600),
 		Task: cut(p.Task, 120), If: v.If, Until: p.Deadline.UnixMilli(), NoSig: p.Unsigned})
+	logPhone("頼みをスマホへ", map[string]any{"id": p.ID, "kind": p.Kind})
+}
+
+// remoteNotify：頼みの通知（n）。出すときは notifyNow が決める（tick から）
+func (a *App) remoteNotify(p *pending) {
+	if !phoneOn() {
+		return
+	}
+	head := askView(p, 0).Head
 	prio := "high"
-	if v.Head == "ALLOW" {
+	if head == "ALLOW" {
 		prio = "urgent"
 	}
-	notifyPhone("Claude の頼み · "+v.Head, cut(p.What, 80), prio)
-	logPhone("頼みをスマホへ", map[string]any{"id": p.ID, "kind": p.Kind})
+	notifyPhone("Claude の頼み · "+head, cut(p.What, 80), prio)
+	logPhone("通知をスマホへ", map[string]any{"id": p.ID, "kind": p.Kind, "locked": sessionLocked()})
 }
 
 func (a *App) remoteDone(id, answer, by string) {

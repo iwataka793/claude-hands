@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import LocalAuthentication
 
 // PC から来る頼み
 struct Ask: Identifiable, Equatable {
@@ -60,6 +61,7 @@ struct Status: Equatable {
     var last = ""
     var lastAt: Date?       // 最後の動きの時刻（「何分前」はこちらで数える）
     var claudeAt: Date?
+    var claudeOn = false    // 今 Claude モードか（ボタンが SLEEP に変わる）
     var version = ""
     var at = Date.distantPast
     // PC の窓と同じにする分（2026-12-19）
@@ -83,6 +85,13 @@ final class Relay: ObservableObject {
     @Published var busy = false
     @Published var cmdNotes: [String: String] = [:] // 命令ごとの PC の返事（DONE の UNDO などは、そのカードの中に出す。PC の窓と同じ）
     private var pending: [String: String] = [:]     // 送った命令の番号 → 命令の名前
+
+    // ALLOW を出したときの Face ID を、その ALLOW が続いている間だけ取っておく（12-22 カオル「0 になるまでに押したら継続できるように」）。
+    // 0 になる・取り消す・全部オフ・アプリが終わる、のどれかで捨てる → 次は Face ID から
+    private var held: LAContext?
+    private var heldAt = Date.distantPast
+    private var allowSentAt = Date.distantPast
+    private var allowAsk = ""   // ALLOW の頼みに許可を送った番号（PC から「終わり」が来たら 10 分を数え始める）
 
     private var task: Task<Void, Never>?
     private var lastID = ""
@@ -163,6 +172,10 @@ final class Relay: ObservableObject {
             guard let id = m["id"] as? String else { return }
             done.insert(id)
             asks.removeAll { $0.id == id }
+            if id == allowAsk {
+                allowAsk = ""
+                if m["answer"] as? String == "allow" { status.allowSecs = 600; status.allowUntil = Date().addingTimeInterval(600) } else { dropHeld() }
+            }
             Log.w("done \(id) \(m["answer"] as? String ?? "") by \(m["by"] as? String ?? "")")
         case "status":
             var s = Status()
@@ -172,7 +185,9 @@ final class Relay: ObservableObject {
             }
             s.allowSecs = (m["allowSecs"] as? NSNumber)?.intValue ?? 0
             if s.allowSecs > 0 { s.allowUntil = Date().addingTimeInterval(Double(s.allowSecs)) }
+            if s.allowSecs == 0 && Date().timeIntervalSince(heldAt) > 30 { dropHeld() } // 取り消された・切れた（出した直後の行き違いは除く）
             s.auto = m["auto"] as? Bool ?? false
+            s.claudeOn = m["claudeOn"] as? Bool ?? false
             if let la = (m["lastAt"] as? NSNumber)?.doubleValue, la > 0 { s.lastAt = Date(timeIntervalSince1970: la / 1000) }
             if let t = m["try"] as? [String: Any], let id = t["id"] as? String {
                 let rows = (t["rows"] as? [[String: Any]] ?? []).enumerated().map { i, r in
@@ -186,6 +201,7 @@ final class Relay: ObservableObject {
             }
             s.budget = (m["budget"] as? NSNumber)?.intValue ?? -1
             if let br = (m["budgetReset"] as? NSNumber)?.doubleValue, br > 0 { s.budgetReset = Date(timeIntervalSince1970: br / 1000) }
+            cmdNotes["sleep"] = nil // 新しい様子が来た＝PC は起きている（スリープの返事なら、すぐ下でもう一度入る）
             // 命令の結果（PC は結果を様子と 1 通にまとめて返す）
             if let msg = m["msg"] as? String, !msg.isEmpty {
                 note = ((m["ok"] as? Bool) == false ? "⚠︎ " : "") + msg
@@ -284,9 +300,11 @@ final class Relay: ObservableObject {
         let ans = allow ? "allow" : "deny"
         var o: [String: Any] = ["t": "answer", "id": a.id, "kind": a.kind, "answer": ans, "at": at]
         if allow {
-            let (sig, msg) = KeyStore.signText(Proto.answerText(id: a.id, kind: a.kind, answer: ans, at: at), reason: "\(a.head)：\(a.what)")
+            let ctx = LAContext()
+            let (sig, msg) = KeyStore.signText(Proto.answerText(id: a.id, kind: a.kind, answer: ans, at: at), reason: "\(a.head)：\(a.what)", context: ctx)
             guard let sig else { note = "⚠︎ " + msg; return }
             o["sig"] = sig
+            if a.head == "ALLOW" { keep(ctx); allowAsk = a.id }
         }
         send(o)
         done.insert(a.id)
@@ -295,16 +313,58 @@ final class Relay: ObservableObject {
     }
 
     // 命令。signed なら Face ID
-    func cmd(_ c: String, arg: String = "", signed: Bool, reason: String = "") {
+    @discardableResult
+    func cmd(_ c: String, arg: String = "", signed: Bool, reason: String = "", context: LAContext? = nil) -> Bool {
         let at = Proto.nowMs(), n = Proto.nonce()
         var o: [String: Any] = ["t": "cmd", "cmd": c, "arg": arg, "n": n, "at": at]
         if c != "watch" && c != "status" { pending[n] = c; cmdNotes[c] = "…" }
         if signed {
-            let (sig, msg) = KeyStore.signText(Proto.cmdText(cmd: c, arg: arg, n: n, at: at), reason: reason)
-            guard let sig else { note = "⚠︎ " + msg; if pending.removeValue(forKey: n) != nil { cmdNotes[c] = note }; return }
+            let (sig, msg) = KeyStore.signText(Proto.cmdText(cmd: c, arg: arg, n: n, at: at), reason: reason, context: context)
+            guard let sig else { note = "⚠︎ " + msg; if pending.removeValue(forKey: n) != nil { cmdNotes[c] = note }; return false }
             o["sig"] = sig
         }
         send(o)
+        return true
+    }
+
+    // ---- ALLOW（10 分）。残っている間にもう一度押すと 10 分に戻る ----
+
+    var allowLeft: Int { max(0, Int(status.allowUntil?.timeIntervalSinceNow ?? 0)) }
+    var canExtend: Bool { held != nil && allowLeft > 0 }
+
+    private func keep(_ ctx: LAContext) {
+        if held !== ctx { held?.invalidate() }
+        held = ctx
+        heldAt = Date()
+    }
+
+    private func dropHeld() {
+        held?.invalidate()
+        held = nil
+    }
+
+    func allowNow() {
+        guard Date().timeIntervalSince(allowSentAt) > 3 else { return } // 続けて押したとき（PC は 1 通ずつ書く）
+        if allowLeft == 0 { dropHeld() }
+        let again = held != nil
+        let ctx = held ?? LAContext()
+        Log.w("allow-now again=\(again) left=\(allowLeft)")
+        if cmd("allow-now", signed: true, reason: "ALLOW を 10 分出す（パスワード・セキュリティ・お金）", context: ctx) {
+            allowSentAt = Date()
+            keep(ctx)
+        } else {
+            dropHeld()
+        }
+    }
+
+    func allowCancel() {
+        dropHeld()
+        cmd("allow-cancel", signed: false)
+    }
+
+    func allOff() {
+        dropHeld()
+        cmd("all-off", signed: false)
     }
 
     func refresh() { watch() }

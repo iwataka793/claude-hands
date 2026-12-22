@@ -357,6 +357,15 @@ const (
 	keepNotify = 60 // 残りがこれより少ないと、通知は送らない
 )
 
+// 通知（n）を出すか（12-22 カオル「パソコンで動かしてるときはアプリの通知いらない。スマホだけ」）：
+// ロック中（Claude モードも）はすぐ。ロックしていなければ PC の窓だけにして、答えも PC の操作も notifyWait の間なければ、離れていると見て出す。
+// HandsKey の中の頼みの表示は、どちらのときもすぐ出る
+const notifyWait = 45 * time.Second
+
+func notifyNow(locked bool, waited, idle time.Duration) bool {
+	return locked || (waited >= notifyWait && idle >= notifyWait)
+}
+
 type ntfyBudget struct {
 	mu    sync.Mutex
 	left  int       // 今日の残り（-1 は分からない）
@@ -462,4 +471,33 @@ func atoiOr(s string, def int) int {
 		n = n*10 + int(c-'0')
 	}
 	return n
+}
+
+// ---- Claude モードの間だけ使えるスリープ（12-22 カオル） ----
+// claude-mode.ps1 は Claude モードの間 on.txt を 5 秒おきに書き直す。sleep.txt が置かれたら、両方消してから（＝受け取った合図）、
+// 4 秒後に画面を消す（この PC は、その秒にスリープに入る）
+
+func claudeFile(n string) string { return filepath.Join(devkit(), "claude-mode", n) }
+
+func claudeOn(now time.Time) bool {
+	t := mtime(claudeFile("on.txt"))
+	return !t.IsZero() && now.Sub(t) < 30*time.Second
+}
+
+// claudeSleep：スリープを頼み、台本が受け取るまで待つ
+func claudeSleep(wait time.Duration) (bool, string) {
+	if !claudeOn(time.Now()) {
+		return false, "いまは Claude モードではないので、スリープにしませんでした"
+	}
+	f := claudeFile("sleep.txt")
+	if err := os.WriteFile(f, []byte(time.Now().Format(time.RFC3339)), 0o644); err != nil {
+		return false, "スリープを頼めませんでした：" + err.Error()
+	}
+	for end := time.Now().Add(wait); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
+		if _, err := os.Stat(f); os.IsNotExist(err) {
+			return true, "スリープに入ります。起こすのは PC のマウスかキーボードです"
+		}
+	}
+	_ = os.Remove(f) // あとから急に眠らないように取り下げる
+	return false, "Claude モードの台本が答えないので、スリープにできませんでした"
 }

@@ -727,7 +727,13 @@ func (p *Phone) WDA(ctx context.Context, method, path string, body any) ([]byte,
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.wdaUsed = time.Now()
-	return p.wdaCallLocked(method, strings.ReplaceAll(path, "{s}", p.session), body)
+	call := func(method, path string, body any) ([]byte, error) {
+		return p.wdaCallLocked(method, strings.ReplaceAll(path, "{s}", p.session), body)
+	}
+	if err := humanOnly(call, method, path, body); err != nil { // カオルだけが押すボタン（humanonly.go）
+		return nil, err
+	}
+	return call(method, path, body)
 }
 
 func (p *Phone) Status() map[string]any {

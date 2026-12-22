@@ -136,3 +136,60 @@ func TestNtfyBudgetLearn(t *testing.T) {
 		t.Fatal("分かっている残りを上書きした")
 	}
 }
+
+func TestNotifyNow(t *testing.T) {
+	s := time.Second
+	for _, c := range []struct {
+		locked       bool
+		waited, idle time.Duration
+		want         bool
+	}{
+		{true, 0, 0, true},                  // ロック中・Claude モード：すぐ
+		{false, 0, 10 * time.Minute, false}, // 触らずに画面を見ている：まず PC の窓だけ
+		{false, 60 * s, 5 * s, false},       // PC で別のことをしている
+		{false, 46 * s, 46 * s, true},       // 答えも操作もない：離れている
+	} {
+		if g := notifyNow(c.locked, c.waited, c.idle); g != c.want {
+			t.Errorf("%+v → %v", c, g)
+		}
+	}
+}
+
+func TestClaudeSleep(t *testing.T) {
+	h := t.TempDir()
+	t.Setenv("USERPROFILE", h)
+	t.Setenv("HOME", h)
+	_ = os.MkdirAll(filepath.Dir(claudeFile("x")), 0o755)
+	if ok, _ := claudeSleep(time.Second); ok {
+		t.Fatal("Claude モードでないのにスリープした")
+	}
+	_ = os.WriteFile(claudeFile("on.txt"), nil, 0o644)
+	if ok, _ := claudeSleep(500 * time.Millisecond); ok {
+		t.Fatal("台本が答えないのに成功になった")
+	}
+	if _, err := os.Stat(claudeFile("sleep.txt")); err == nil {
+		t.Fatal("頼みが残っている（あとから急に眠る）")
+	}
+	go func() { // 台本のまね
+		for i := 0; i < 50; i++ {
+			time.Sleep(20 * time.Millisecond)
+			if _, err := os.Stat(claudeFile("sleep.txt")); err == nil {
+				_ = os.Remove(claudeFile("on.txt"))
+				_ = os.Remove(claudeFile("sleep.txt"))
+				return
+			}
+		}
+	}()
+	if ok, m := claudeSleep(3 * time.Second); !ok {
+		t.Fatal(m)
+	}
+	if claudeOn(time.Now()) {
+		t.Fatal("まだ Claude モードになっている")
+	}
+	old := time.Now().Add(-time.Minute) // 途中で PC が止まって残った印は使わない
+	_ = os.WriteFile(claudeFile("on.txt"), nil, 0o644)
+	_ = os.Chtimes(claudeFile("on.txt"), old, old)
+	if claudeOn(time.Now()) {
+		t.Fatal("古い印を今と見た")
+	}
+}

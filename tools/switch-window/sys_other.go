@@ -2,6 +2,8 @@
 
 package main
 
+import "time"
+
 func winRemember()                               {}
 func winPrepare()                                {}
 func winPlace(w, h int, c bool)                  {}
@@ -13,6 +15,8 @@ func agentRunning() bool                         { return false }
 func startAgent(exe string) error                { return nil }
 func grantAllow() (bool, string)                 { return false, "Windows でない" }
 func winReport(path, shown string)               {}
+func sessionLocked() bool                        { return false }
+func inputIdle() time.Duration                   { return 0 }
 func runClaudeMode() error                       { return nil }
 func runPhoneAllowTask() error                   { return nil }
 func registerPhonePub(pub string) (bool, string) { return false, "Windows でない" }

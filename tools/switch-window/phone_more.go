@@ -92,3 +92,14 @@ func (a *App) moreCmd(m phoneMsg, reply func(bool, string), signed func() bool) 
 	}
 	return true
 }
+
+// tellClaudeOn：Claude モードに入り終わったら、様子を 1 回だけスマホへ（開いたままの HandsKey のボタンが SLEEP に変わる）
+func (a *App) tellClaudeOn() {
+	for i := 0; i < 60; i++ {
+		time.Sleep(2 * time.Second)
+		if claudeOn(time.Now()) {
+			a.sendStatus("")
+			return
+		}
+	}
+}

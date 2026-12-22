@@ -100,6 +100,10 @@ func (a *App) tick() {
 			a.mu.Lock()
 		}
 	} else {
+		if p := a.ask; !p.Notified && notifyNow(sessionLocked(), time.Since(a.askAt), inputIdle()) {
+			p.Notified = true
+			go a.remoteNotify(p)
+		}
 		a.others = countRequests()
 		if time.Now().After(a.ask.Deadline) {
 			p := a.ask

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 )
 
 func hidden(c *exec.Cmd) *exec.Cmd {
@@ -82,4 +83,34 @@ func phoneAllowMain(file string) int {
 		return res(5, "NG "+err.Error())
 	}
 	return res(0, "OK ALLOW（スマホの署名 "+m.useID()+"）")
+}
+
+var (
+	wtsapi32          = syscall.NewLazyDLL("wtsapi32.dll")
+	pWTSQuerySession  = wtsapi32.NewProc("WTSQuerySessionInformationW")
+	pWTSFreeMemory    = wtsapi32.NewProc("WTSFreeMemory")
+	pGetLastInputInfo = user32.NewProc("GetLastInputInfo")
+	pGetTickCount     = kernel32.NewProc("GetTickCount")
+)
+
+// sessionLocked：この画面がロック中か（WTSSessionInfoEx の SessionFlags：0＝ロック中・1＝開いている）
+func sessionLocked() bool {
+	var buf *[32]byte
+	var n uint32
+	r, _, _ := pWTSQuerySession.Call(0, uintptr(^uint32(0)), 25, uintptr(unsafe.Pointer(&buf)), uintptr(unsafe.Pointer(&n)))
+	if r == 0 || buf == nil {
+		return false
+	}
+	defer pWTSFreeMemory.Call(uintptr(unsafe.Pointer(buf)))
+	return n >= 20 && *(*int32)(unsafe.Pointer(&buf[16])) == 0
+}
+
+// inputIdle：最後にマウスかキーボードを触ってからの時間
+func inputIdle() time.Duration {
+	li := struct{ size, tick uint32 }{size: 8}
+	if r, _, _ := pGetLastInputInfo.Call(uintptr(unsafe.Pointer(&li))); r == 0 {
+		return time.Hour
+	}
+	now, _, _ := pGetTickCount.Call()
+	return time.Duration(uint32(now)-li.tick) * time.Millisecond
 }

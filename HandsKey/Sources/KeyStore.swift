@@ -8,13 +8,14 @@ import LocalAuthentication
 enum KeyStore {
     static let tag = "io.github.iwataka793.handskey.sign".data(using: .utf8)!
 
-    static func find(reason: String? = nil) -> SecKey? {
+    // context：前に Face ID を通した入れ物を渡すと、もう一度聞かれずに署名できる（ALLOW を続けるときだけ使う）
+    static func find(reason: String? = nil, context: LAContext? = nil) -> SecKey? {
         var q: [String: Any] = [kSecClass as String: kSecClassKey,
                                 kSecAttrApplicationTag as String: tag,
                                 kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
                                 kSecReturnRef as String: true]
         if let reason {
-            let ctx = LAContext()
+            let ctx = context ?? LAContext()
             ctx.localizedReason = reason // Face ID の窓に出る文
             q[kSecUseAuthenticationContext as String] = ctx
         }
@@ -73,8 +74,8 @@ enum KeyStore {
 
 extension KeyStore {
     // 文に署名する（Face ID）。reason は Face ID の窓に出る
-    static func signText(_ text: String, reason: String) -> (String?, String) {
-        guard let k = find(reason: reason) else { return (nil, "鍵が無い（つなぎ直してください）") }
+    static func signText(_ text: String, reason: String, context: LAContext? = nil) -> (String?, String) {
+        guard let k = find(reason: reason, context: context) else { return (nil, "鍵が無い（つなぎ直してください）") }
         return sign(k, text)
     }
 }

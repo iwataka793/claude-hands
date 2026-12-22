@@ -6,6 +6,9 @@
 $log = Join-Path $PSScriptRoot 'claude-mode.log'
 function L($m) { Add-Content -Path $log -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) -Encoding UTF8 }
 L "start"
+# スマホの SLEEP（2026-12-22）：Claude モードの間 on.txt を書き直し続け（スマホのボタンが SLEEP に変わる）、sleep.txt が置かれたらスリープにする
+$onf = Join-Path $PSScriptRoot 'on.txt'; $slp = Join-Path $PSScriptRoot 'sleep.txt'
+Remove-Item -LiteralPath $onf, $slp -ErrorAction SilentlyContinue
 $keep = 'claude','claude-hands-switch','claude-hands-live','pc-agent','iphone-mcp','pc-mcp','explorer','TextInputHost','OneDrive','ShellExperienceHost','StartMenuExperienceHost','SearchHost','SystemSettings','LockApp'
 $apps = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $keep -notcontains $_.ProcessName -and $_.Path -notlike 'C:\Program Files\S*' }
 foreach ($p in $apps) { L ("close " + $p.ProcessName); [void]$p.CloseMainWindow() }
@@ -26,6 +29,7 @@ Add-Type -Namespace W -Name U -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
 [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LII p);
 [StructLayout(LayoutKind.Sequential)] public struct LII { public uint cb; public uint t; }
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
 [DllImport("user32.dll")] public static extern IntPtr GetDesktopWindow();
 [DllImport("dxva2.dll")] public static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr h, out uint n);
@@ -78,16 +82,43 @@ Start-Sleep -Seconds 3
 Mon 5; $lastOff = Get-Date
 L "locked, monitor off (DDC 05)"
 schtasks.exe /run /tn '\claude-hands\NetWifi' 2>&1 | Out-Null; L ("Wi-Fi task: " + $LASTEXITCODE)
+function Restore() {
+  [void][W.U]::SetThreadExecutionState(0x80000000)
+  if ($o.Count -eq 4) { SetT $IDLE $o[0] $o[1]; SetT $CONLOCK $o[2] $o[3]; powercfg /setactive SCHEME_CURRENT; Remove-Item $saved -ErrorAction SilentlyContinue; L "display timeouts restored" }
+}
+# スリープに入った記録（Kernel-Power 506）が $t0 のあとにあるか
+function Slept($t0) { [bool](Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 506; StartTime = $t0 } -MaxEvents 1 -ErrorAction SilentlyContinue) }
+# 画面を消す時間を元に戻してから、Windows の画面を消す（この PC は、その秒にモダンスタンバイに入る。LOG.md 12-06・12-20）。
+# 入らなければ画面を一度つけてやり直す（3 回まで）。回線は Wi-Fi のまま（ロックを外すと LAN に戻る）
+function GoSleep() {
+  Restore
+  $t0 = (Get-Date).AddSeconds(-1)
+  for ($try = 1; $try -le 3; $try++) {
+    [void][W.U]::PostMessage([IntPtr]0xffff, 0x0112, [IntPtr]0xF170, [IntPtr]2); L ("sleep: display off sent (try " + $try + ")")
+    for ($i = 0; $i -lt 8; $i++) { Start-Sleep -Seconds 1; if (Slept $t0) { L "sleep: entered standby"; return } }
+    [W.U]::mouse_event(0x0001, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 1
+  }
+  L "sleep: no standby record after 3 tries"
+}
 # ロックの画面（LogonUI）が出ている間：モニターがボタンでつけられて（PC から見える）60 秒触られなければ、また切る
 $seen = $false
 for ($i = 0; $i -lt 12 -and -not $seen; $i++) { if (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) { $seen = $true } else { Start-Sleep -Seconds 5 } }
 if ($seen) {
+  $slept = $false
   while (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) {
-    Start-Sleep -Seconds 5
+    if ($slept) { Start-Sleep -Seconds 5; continue }   # スリープのあと：ロックを外すのを待つだけ（起きても Claude モードには戻らない）
+    Set-Content -LiteralPath $onf -Value (Get-Date -Format o)
+    for ($k = 0; $k -lt 5 -and -not (Test-Path -LiteralPath $slp); $k++) { Start-Sleep -Seconds 1 }
+    if (Test-Path -LiteralPath $slp) {
+      Remove-Item -LiteralPath $onf, $slp -ErrorAction SilentlyContinue   # sleep.txt が消える＝受け取った合図
+      L "sleep requested"; $slept = $true
+      Start-Sleep -Seconds 4   # 返事がスマホに届くまで
+      GoSleep; continue
+    }
     if (((Get-Date) - $lastOff).TotalSeconds -gt 30 -and ([W.U]::GetTickCount() - (Idle)) -gt 60000 -and (Visible)) { Mon 5; $lastOff = Get-Date; L "monitor on but no input 60 s, off again" }
   }
   L "unlocked"
 } else { L "lock screen not seen in 60 s" }
 schtasks.exe /run /tn '\claude-hands\NetLan' 2>&1 | Out-Null; L ("LAN task: " + $LASTEXITCODE)
-[void][W.U]::SetThreadExecutionState(0x80000000)
-if ($o.Count -eq 4) { SetT $IDLE $o[0] $o[1]; SetT $CONLOCK $o[2] $o[3]; powercfg /setactive SCHEME_CURRENT; Remove-Item $saved -ErrorAction SilentlyContinue; L "display timeouts restored" }
+Remove-Item -LiteralPath $onf -ErrorAction SilentlyContinue
+if (-not $slept) { Restore }

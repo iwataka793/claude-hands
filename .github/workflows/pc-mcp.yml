@@ -135,7 +135,7 @@ jobs:
       - name: 守りの場所の台本が読めるか（UTF-8 の BOM 付き）
         shell: powershell
         run: |
-          foreach ($n in 'hands-protect.ps1','hands-daily.ps1','box-check.ps1','box-closed.ps1','hands-net.ps1','hands-net-setup.ps1','hands-net-test.ps1','claude-mode.ps1') {
+          foreach ($n in 'hands-protect.ps1','hands-daily.ps1','box-check.ps1','box-closed.ps1','hands-net.ps1','hands-net-setup.ps1','hands-net-test.ps1','claude-mode.ps1','claude-mode-test.ps1') {
             $f = (Resolve-Path "tools/pc-mcp/switch/$n").Path
             $b = [IO.File]::ReadAllBytes($f)
             if (-not ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) { "no BOM: $n"; exit 1 }
@@ -147,6 +147,9 @@ jobs:
       - name: 回線の切り替えの試し（まねの回線・本物のタスク）
         shell: powershell
         run: .\tools\pc-mcp\switch\hands-net-test.ps1 -Tasks
+      - name: Claude モードの間のスリープの試し（まねの PC）
+        shell: powershell
+        run: .\tools\pc-mcp\switch\claude-mode-test.ps1
       - name: 動いている窓を新しい版に置き換えられるか（hands-place.bat。途中で開き直されても・置けないときは失敗を返す）
         shell: powershell
         run: |
