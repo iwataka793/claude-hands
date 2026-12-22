@@ -28,16 +28,17 @@ function SleepNet {
   if (-not $w) { L 'no Wi-Fi adapter, stay on LAN'; return }
   Disable-NetAdapter -InputObject $lan -Confirm:$false; L ('LAN off: ' + $lan.Name)
   if ($w.Status -eq 'Disabled') { Enable-NetAdapter -Name 'Wi-Fi' -Confirm:$false; L 'Wi-Fi enabled' }
+  $true
 }
-function WakeNet($sec) {
+function WakeNet($sec, [switch]$Force) {
   # ロックを外した直後は LogonUI が少し残るので待つ
   for ($i = 0; $i -lt $sec -and (Locked); $i++) { Start-Sleep -Seconds 1 }
-  if (Locked) { L 'locked, LAN stays off'; return }
+  if (-not $Force -and (Locked)) { L 'locked, LAN stays off'; return }
   $lan = Lan
   if ($lan -and $lan.Status -eq 'Disabled') { Enable-NetAdapter -InputObject $lan -Confirm:$false; L ('LAN on: ' + $lan.Name) }
 }
 function Watch {
-  Add-Type -TypeDefinition @'
+  if (-not ('HandsDisplay' -as [type])) { Add-Type -TypeDefinition @'
 using System; using System.Collections.Concurrent; using System.Runtime.InteropServices;
 public static class HandsDisplay {
   delegate uint CB(IntPtr ctx, uint type, IntPtr setting);
@@ -56,24 +57,41 @@ public static class HandsDisplay {
     keep = On; var sub = new Sub { cb = keep }; mem = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(Sub))); Marshal.StructureToPtr(sub, mem, false);
     var g = new Guid("6fe69556-704a-47a0-8f24-c28d936fda47"); return PowerSettingRegisterNotification(ref g, 2, mem, out handle);
   }
-  public static int Next() { return q.Take(); }
+  // 次の合図。ms 待って来なければ -1（ms が -1 なら来るまで待つ）
+  public static int Next(int ms) { int v; return q.TryTake(out v, ms) ? v : -1; }
+  [DllImport("kernel32.dll")] static extern uint WTSGetActiveConsoleSessionId();
+  [DllImport("wtsapi32.dll", SetLastError = true)] static extern bool WTSQuerySessionInformationW(IntPtr srv, uint sid, int cls, out IntPtr buf, out uint n);
+  [DllImport("wtsapi32.dll")] static extern void WTSFreeMemory(IntPtr p);
+  // Windows が答えるロックの様子（0＝ロック中・1＝開いている・-1＝分からない）
+  public static int Session() {
+    IntPtr b; uint n; if (!WTSQuerySessionInformationW(IntPtr.Zero, WTSGetActiveConsoleSessionId(), 25, out b, out n)) return -1;
+    try { return n >= 20 ? Marshal.ReadInt32(b, 16) : -1; } finally { WTSFreeMemory(b); }
+  }
 }
-'@
+'@ }
   [void](Lan); [void](Locked)   # 先に 1 回呼んで、命令を読み込んでおく（消えた合図のあとを速くする）
   $rc = [HandsDisplay]::Start(); L "watch start rc=$rc"
   if ($rc -ne 0) { exit 1 }
-  $last = -1
+  # $mine：この見張り役が LAN を止めた。画面がついている間は 1 秒おきに見て、開いていたら必ず戻す。
+  # ロックの画面のプログラム（LogonUI）はロックしていなくても出ることがあり、そのときはロックを外した合図も来ない
+  #（12-22 11:04:06 スリープ → 11:04:22 起きる：ロックの合図も外した合図も無く、LAN が止まったままになった）。だから合図は待たない
+  $mine = $false; $on = $true
   while ($true) {
-    $v = [HandsDisplay]::Next(); L "display $v"
+    $v = [HandsDisplay]::Next($(if ($mine -and $on) { 1000 } else { -1 }))
+    if ($v -eq -99) { return }   # 試し（hands-net-test.ps1）の終わりの印
+    if ($v -ge 0) { L "display $v (session $([HandsDisplay]::Session()))" }
     try {
       if ($v -eq 0) {
-        SleepNet
-        for ($i = 0; $i -lt 30 -and -not (WifiOnline); $i++) { Start-Sleep -Seconds 1 }
-        if (WifiOnline) { L ("Wi-Fi online after {0} s" -f $i) } else { L 'Wi-Fi not online in 30 s (LAN stays off until unlock)' }
-      } elseif ($v -eq 1 -and $last -eq 0) { WakeNet 0 }
+        $on = $false
+        if (SleepNet) { $mine = $true }
+        for ($i = 0; $i -lt 10 -and -not (WifiOnline); $i++) { Start-Sleep -Seconds 1 }
+        if (WifiOnline) { L ("Wi-Fi online after {0} s" -f $i) } else { L 'Wi-Fi not online in 10 s (LAN stays off until unlock)' }
+      } else {
+        if ($v -eq 1) { $on = $true }
+        if ($mine -and $on -and ([HandsDisplay]::Session() -eq 1 -or -not (Locked))) { WakeNet 0 -Force; $mine = $false }
+      }
     } catch { L ('error: ' + $_.Exception.Message) }
-    finally { [HandsDisplay]::Hold($false) }
-    if ($v -ne 2) { $last = $v }
+    finally { if ($v -ge 0) { [HandsDisplay]::Hold($false) } }
   }
 }
 try {
@@ -86,7 +104,7 @@ try {
     for ($i = 0; $i -lt 40 -and -not (WifiOnline); $i++) { Start-Sleep -Seconds 1 }
     if (WifiOnline) { L ("Wi-Fi online after {0} s" -f $i) }
     else { if ($lan) { Enable-NetAdapter -InputObject $lan -Confirm:$false }; L 'Wi-Fi not online in 40 s, LAN back on' }
-  } elseif ($Mode -eq 'sleep') { SleepNet
+  } elseif ($Mode -eq 'sleep') { [void](SleepNet)
   } elseif ($Mode -eq 'wake') { WakeNet 20
   } elseif ($Mode -eq 'watch') { Watch
   } else {

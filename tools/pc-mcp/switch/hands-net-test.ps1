@@ -32,6 +32,31 @@ T 'ロックの画面が 5 秒残っても LAN に戻す' wake Disabled Up Inter
 T 'Claude モード：Wi-Fi にする' wifi Up Disconnected Internet 999 506 Disabled
 T 'Claude モード：Wi-Fi がだめなら LAN に戻す' wifi Up Disconnected None 999 506 Up
 T 'Claude モード：LAN に戻す' lan Disabled Up Internet 0 507 Up
+# 見張り役の流れ（画面の合図とロックの様子をまねの型で流す）。合図 -1 は「1 秒たった」、-99 は終わり
+Add-Type -TypeDefinition @'
+using System.Collections.Generic;
+public static class HandsDisplay {
+  public static Queue<int[]> Q = new Queue<int[]>(); static int ses = 1; public static bool Logon;
+  public static uint Start() { return 0; } public static void Hold(bool on) { }
+  public static int Next(int ms) { if (Q.Count == 0) return -99; var e = Q.Dequeue(); if (e[0] == -1 && ms == -1) return -99; ses = e[1]; Logon = e[2] == 1; return e[0]; }
+  public static int Session() { return ses; }
+}
+'@
+function global:Get-Process { param($Name) if ([HandsDisplay]::Logon) { 1 } }
+# 1 つの合図＝（合図・ロックの様子 0 ロック中／1 開いている・ロックの画面のプログラムが出ているか）
+function W($name, $events, $expect, $start = 'Up') {
+  [HandsDisplay]::Q.Clear(); foreach ($e in $events) { [HandsDisplay]::Q.Enqueue([int[]]$e) }
+  $global:S = $start; $global:W = 'Disconnected'; $global:Net = 'Internet'
+  & $sb -Mode watch
+  if ($global:S -eq $expect) { "OK 見張り役：$name" } else { $script:bad++; "NG 見張り役：$name：LAN は $($global:S)（$expect のはず）" }
+}
+W 'スリープに入る → 止める' @((1,1,0), (0,1,0)) Disabled
+W '11:04 の形（ロックせずに起きたがロックの画面のプログラムだけ残る）→ 戻す' @((1,1,0), (0,1,1), (1,1,1)) Up
+W 'ロック中に画面がついただけ → 止めたまま' @((0,1,0), (1,0,1), (-1,0,1), (-1,0,1), (0,0,1)) Disabled
+W 'ロックを外した（合図は来ない）→ 1 秒おきに見て戻す' @((0,1,0), (1,0,1), (-1,0,1), (-1,1,1)) Up
+W 'ロックの様子が分からなくても、ロックの画面が消えたら戻す' @((0,1,0), (1,-1,1), (-1,-1,1), (-1,-1,0)) Up
+W 'スリープを 2 回くり返しても戻す' @((0,1,0), (1,1,1), (0,1,0), (1,1,1)) Up
+W 'Claude モードが止めた LAN には触らない' @((1,0,1), (2,0,1), (1,0,1)) Disabled Disabled
 if (Select-String -LiteralPath $log -Pattern 'error:' -Quiet) { $bad++; 'NG 記録にエラーがある'; Get-Content -LiteralPath $log -Encoding UTF8 }
 if ($Tasks) {
   New-Item -ItemType Directory -Force -Path "$env:ProgramData\claude-hands\bin" | Out-Null
