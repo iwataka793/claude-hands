@@ -362,7 +362,7 @@ func phoneAllowCheck(file string, now time.Time) (phoneMsg, string) {
 		return m, "返事の形が違う"
 	}
 	// 頼みへの許可（answer）か、スマホから自分で出す ALLOW 10 分（cmd allow-now）だけ
-	if !(m.T == "answer" && m.Kind == "pc-allow" && m.Answer == "allow") && !(m.T == "cmd" && m.Cmd == "allow-now") {
+	if !(m.T == "answer" && kindHasAllow(m.Kind) && m.Answer == "allow") && !(m.T == "cmd" && m.Cmd == "allow-now") {
 		return m, "ALLOW の許可ではない"
 	}
 	if why := checkSigned(phonePub(), m, now, nil); why != "" {

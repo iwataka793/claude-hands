@@ -124,136 +124,83 @@ type checkIn struct {
 	Reliability bool   `json:"reliability,omitempty" jsonschema:"problems：信頼性モニターの記録も出す（少し遅い）"`
 }
 
+// shortOf：返事から、足りないもの（agent＝常駐役が止まっている・switch・allow）を読む
+func shortOf(rep Reply, err error) string {
+	switch {
+	case errors.Is(err, errAgentDown):
+		return "agent"
+	case err != nil || !rep.IsError:
+		return ""
+	case strings.HasPrefix(rep.Text, "PC のスイッチがオフ"), strings.HasPrefix(rep.Text, "スイッチが「見るだけ」"),
+		strings.HasPrefix(rep.Text, "ブラウザのスイッチがオフ"), strings.HasPrefix(rep.Text, "ブラウザのスイッチが「見るだけ」"):
+		return "switch"
+	case strings.Contains(rep.Text, "カオルの許可が要ります"):
+		return "allow"
+	}
+	return ""
+}
+
 func forward[T any](tool string, timeout time.Duration) func(context.Context, *mcp.CallToolRequest, T) (*mcp.CallToolResult, any, error) {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in T) (*mcp.CallToolResult, any, error) {
-		rep, err := callAgent(ctx, tool, in, timeout)
+		off := offMsg
 		if isBrowserTool(tool) {
-			return browserForward(ctx, tool, in, timeout, rep, err)
+			off = "ブラウザのスイッチがオフです（常駐役が動いていない）。カオルにスイッチの窓で「ブラウザ」を「見るだけ」か「操作も可」にしてもらってください。切り替えはカオルだけ"
 		}
-		if errors.Is(err, errAgentDown) {
-			if tool == "pc_status" {
-				return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "常駐役：動いていない\nスイッチ：オフ\n拡張機能の版：" + version + "\n使うときはカオルに PC-VIEW.bat か PC-OPERATE.bat を押してもらう"}}}, nil, nil
+		// 作業の始まり：この作業で要るものを、先に 1 回で頼む（hands start の need）
+		if h, ok := any(in).(handsIn); ok && strings.EqualFold(strings.TrimSpace(h.Action), "start") && len(h.Need) > 0 {
+			for _, x := range h.Need {
+				if !new(needs).add(x) {
+					return errResult("need の「" + x + "」は知らない種類（pc-view・pc-operate・iphone-view・iphone-operate・browser-view・browser-operate・allow）"), nil, nil
+				}
 			}
-			// カオルの PC に「許可しますか？」の窓を出してもらい、60 秒だけ待つ（決めるのはカオル）
-			kind := "pc-view"
-			if toolNeed[tool] == ModeOperate {
-				kind = "pc-operate"
+			if _, why := askNeeds(ctx, tool, "作業を始める："+h.Title, planNeeds(tool, in, nil), in); why != "" {
+				return errResult("作業を始めていません。" + why), nil, nil
 			}
-			asked, need := askFor(kind, tool, actionOf(tool), in)
-			if need != "" {
-				return errResult(offMsg + "。" + need), nil, nil
+		}
+		rep, err := callAgent(ctx, tool, in, timeout)
+		if tool == "pc_status" && errors.Is(err, errAgentDown) {
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "常駐役：動いていない\nスイッチ：オフ\n拡張機能の版：" + version + "\n使うときはカオルに PC-VIEW.bat か PC-OPERATE.bat を押してもらう"}}}, nil, nil
+		}
+		// 足りないものがあれば、この呼び出しに最後まで要る分を 1 回で頼む（need.go）。
+		// 先に見分けられなかったもの（いま前にある窓など）に当たったときだけ、もう 1 回頼む
+		for i := 0; i < 3; i++ {
+			short := shortOf(rep, err)
+			if short == "" {
+				break
 			}
-			if !asked {
-				return errResult(offMsg), nil, nil
+			var n needs
+			if short == "allow" { // スイッチは足りている（常駐役はスイッチ → ALLOW の順に見る）
+				n.addAllow(allowWhat(tool, rep))
+			} else {
+				n = planNeeds(tool, in, inspectHere(ctx))
+				if short == "switch" && strings.Contains(rep.Text, "スイッチが「見るだけ」") { // 中で「操作も可」が要ると分かったもの
+					if isBrowserTool(tool) {
+						n.web = ModeOperate
+					} else {
+						n.pc = ModeOperate
+					}
+				}
 			}
-			if ok, why := waitKaoru(kind, askWait, func() bool { _, e := callAgent(ctx, "pc_status", noIn{}, 5*time.Second); return e == nil }); !ok {
-				return errResult(offMsg + "。" + why), nil, nil
+			asked, why := askNeedsDown(ctx, tool, n, in, short == "agent")
+			if why != "" || !asked {
+				if errors.Is(err, errAgentDown) {
+					if why != "" {
+						off += "。" + why
+					}
+					return errResult(off), nil, nil
+				}
+				if why != "" {
+					rep.Text += "\n（" + why + "）"
+				}
+				break
 			}
 			rep, err = callAgent(ctx, tool, in, timeout)
-		}
-		if err == nil && rep.IsError && strings.HasPrefix(rep.Text, "PC のスイッチがオフ") {
-			// 常駐役はブラウザのために動いているが、PC はオフ
-			kind, want := "pc-view", ModeView
-			if toolNeed[tool] == ModeOperate {
-				kind, want = "pc-operate", ModeOperate
-			}
-			st := NewState(stateDir(), 0)
-			if asked, need := askFor(kind, tool, actionOf(tool), in); need != "" {
-				rep.Text += "\n（" + need + "）"
-			} else if asked {
-				if ok, why := waitKaoru(kind, askWait, func() bool { return st.Mode() >= want }); ok {
-					rep, err = callAgent(ctx, tool, in, timeout)
-				} else {
-					rep.Text += "\n（" + why + "）"
-				}
-			}
-		}
-		if err == nil && rep.IsError && strings.HasPrefix(rep.Text, "スイッチが「見るだけ」") {
-			st := NewState(stateDir(), 0)
-			if asked, need := askFor("pc-operate", tool, actionOf(tool), in); need != "" {
-				rep.Text += "\n（" + need + "）"
-			} else if asked {
-				if ok, why := waitKaoru("pc-operate", askWait, func() bool { return st.Mode() == ModeOperate }); ok {
-					rep, err = callAgent(ctx, tool, in, timeout)
-				} else {
-					rep.Text += "\n（" + why + "）"
-				}
-			}
-		}
-		if err == nil && rep.IsError && strings.Contains(rep.Text, "カオルの許可が要ります") {
-			st := NewState(stateDir(), 0)
-			if asked, need := askFor("pc-allow", tool, allowWhat(tool, rep), in); need != "" {
-				rep.Text += "\n（" + need + "）"
-			} else if asked {
-				if ok, w := waitKaoru("pc-allow", askWait, func() bool { ok, _ := st.Allowed(); return ok }); ok {
-					rep, err = callAgent(ctx, tool, in, timeout)
-				} else {
-					rep.Text += "\n（" + w + "）"
-				}
-			}
 		}
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
 		return toResult(rep), nil, nil
 	}
-}
-
-// browserForward：ブラウザの道具のスイッチが足りないとき、ブラウザの「許可しますか？」を出して待つ。
-func browserForward(ctx context.Context, tool string, in any, timeout time.Duration, rep Reply, err error) (*mcp.CallToolResult, any, error) {
-	need := toolNeed[tool]
-	if tool == "browser_tabs" {
-		if m, ok := in.(brTabsIn); ok && m.Action != "" && strings.ToLower(m.Action) != "list" {
-			need = ModeOperate
-		}
-	}
-	kind, want := "browser-view", ModeView
-	if need == ModeOperate {
-		kind, want = "browser-operate", ModeOperate
-	}
-	bst := NewState(browserDir(), 0)
-	short := errors.Is(err, errAgentDown) ||
-		(err == nil && rep.IsError && (strings.HasPrefix(rep.Text, "ブラウザのスイッチがオフ") || strings.HasPrefix(rep.Text, "ブラウザのスイッチが「見るだけ」")))
-	if short {
-		asked, need := askFor(kind, tool, actionOf(tool), in)
-		if need != "" {
-			return errResult("ブラウザのスイッチが足りません。" + need), nil, nil
-		}
-		if !asked {
-			if errors.Is(err, errAgentDown) {
-				return errResult("ブラウザのスイッチがオフです（常駐役が動いていない）。カオルにスイッチの窓で「ブラウザ」を「見るだけ」か「操作も可」にしてもらってください。切り替えはカオルだけ"), nil, nil
-			}
-			return toResult(rep), nil, nil
-		}
-		ok, why := waitKaoru(kind, askWait, func() bool {
-			if bst.Mode() < want {
-				return false
-			}
-			_, e := callAgent(ctx, "pc_status", noIn{}, 5*time.Second)
-			return e == nil
-		})
-		if !ok {
-			return errResult("ブラウザのスイッチが足りません。" + why), nil, nil
-		}
-		rep, err = callAgent(ctx, tool, in, timeout)
-	}
-	if err == nil && rep.IsError && strings.Contains(rep.Text, "カオルの許可が要ります") {
-		st := NewState(stateDir(), 0)
-		st.revokers = []string{bst.path("mode.txt")}
-		if asked, need := askFor("pc-allow", tool, allowWhat(tool, rep), in); need != "" {
-			rep.Text += "\n（" + need + "）"
-		} else if asked {
-			if ok, w := waitKaoru("pc-allow", askWait, func() bool { ok, _ := st.Allowed(); return ok }); ok {
-				rep, err = callAgent(ctx, tool, in, timeout)
-			} else {
-				rep.Text += "\n（" + w + "）"
-			}
-		}
-	}
-	if err != nil {
-		return errResult(err.Error()), nil, nil
-	}
-	return toResult(rep), nil, nil
 }
 
 type noIn struct{}
@@ -386,6 +333,7 @@ type handsIn struct {
 	whyArg
 	Action string            `json:"action" jsonschema:"start（作業を始める。title が要る）／done（作業を終えて DONE の報告）／log（TIMELINE と作業の一覧。既定）／undo（task の作業で Claude が変えた・消した分を戻す。操作も可）"`
 	Title  string            `json:"title,omitempty" jsonschema:"start の題名（何をする作業か。カオルが読んで分かる言葉で）"`
+	Need   []string          `json:"need,omitempty" jsonschema:"start：この作業で要るスイッチを先に 1 回で頼む（カオルの許可の窓が 1 回で済む。why が要る）。pc-view・pc-operate・iphone-view・iphone-operate・browser-view・browser-operate・allow から、本当に使うものだけ。allow（10 分）は始めてすぐ要るときだけ"`
 	Task   string            `json:"task,omitempty" jsonschema:"作業の番号（log・undo）"`
 	Max    int               `json:"max,omitempty" jsonschema:"log の行数（既定 40）"`
 	Name   string            `json:"name,omitempty" jsonschema:"台本の名前（recipe・save・run。文字・数字・_・- で 40 文字まで）"`
@@ -431,7 +379,7 @@ func runMCP() {
 	mcp.AddTool(s, &mcp.Tool{Name: "pc_powershell", Description: "PowerShell の台本を実行する。読むだけの台本（Get- など）は本物の PC でそのまま（開きっぱなしなので速い）。何かを変える台本（書く・消す・入れる・外への通信など）は、既定で箱（ClaudeBox）の中で動かす：本物は変わらず、返事に終わりのコード・画面の文字・増えた／変わったファイルが出る（pc_try の作業場と同じ箱。続けて試せる・本物に入れたいものは pc_try action=offer でカオルの TRY の窓へ）。箱ではパスワード・鍵・証明書にかかわるものだけカオルの許可が要る。real: true で本物の PC を変える（頼まれた作業で本物を変える必要があるときだけ。パスワード・セキュリティ・お金・完全に消す（Remove-Item）・外への通信・レジストリなどはカオルの許可が要る。ごみ箱は pc_trash）。「見るだけ」では読む台本だけ"}, forward[psIn2]("pc_powershell", 11*time.Minute))
 	mcp.AddTool(s, &mcp.Tool{Name: "pc_trash", Description: "ファイル・フォルダを消す（完全には消さない）：取り置き（30 日。Claude には取り出せない・消せない。戻すのはカオル）に写して確かめてから、元を消す（ごみ箱は通さない。C を 2 回使わない）。取り置きに入らない大きいものは止まるので、カオルに聞いてから recycle: true。Windows 本体・パスワードなどの場所はカオルの許可が要る。消す前にカオルに確かめる決まり。操作も可のときだけ"}, forward[trashIn]("pc_trash", 6*time.Minute))
 	mcp.AddTool(s, &mcp.Tool{Name: "pc_try", Description: "箱で試す（Claude の作業場）：ClaudeBox（ネットは許可したサイトだけ・管理者なし・鍵などは見えない）の中で、ファイルか PowerShell の台本を動かす。本物の PC は何も変わらない。返事に、終わりのコード・画面の文字とエラー・増えた／変わった（前 → 後の行）／消えたファイルが出る。だめなら直して、もう一度 run（箱はそのまま続く）。本物に入れたいものができたら action=offer でカオルの TRY の窓に出す（本物に入れるかはカオルが決める。Claude からは入れられない）。試しだけなら action=discard。devkit\\downloads のもの（ネットから来たもの）は Defender で調べてから動かし、すぐ TRY の窓に出す。それらを箱の外で動かすのは止まるので、これを使う。操作も可のときだけ"}, forward[tryIn]("pc_try", 4*time.Minute))
-	mcp.AddTool(s, &mcp.Tool{Name: "hands", Description: "作業のまとまり：PC・ブラウザ・iPhone の操作を 1 本の記録（TIMELINE）に残し、作業ごとに区切る。PC やファイルを変える作業は、始める前に action=start（題名）、終わったら action=done（記録から「何を変えたか」の報告）。action=undo で、その作業で Claude が変えた文字のファイル（決まったフォルダ）と消したもの（取り置き）だけを戻す（あとで変わったものは戻さない）。action=log で最近の記録。台本（RECIPE）：action=recipes で一覧・recipe で中身・save で保存（直すと版が上がり前の版は残る）・run で 1 回の呼び出しで最後まで流す（Claude は途中で考えない。1 手ずつふつうと同じ守りを通る・許可は使わない・失敗や最後の一押しで止まる・120 秒まで）。くり返す作業は台本にする。台本は iPhone の手と iCloud も使える（PC と iPhone をまたぐ。iPhone は USB でつないでいるとき）。action=compare url=…：同じページを PC の Chrome と iPhone の Safari で開いて撮り、1 枚に並べて返す（スマホでの見え方の確かめ。台本の手 {\"tool\":\"compare\",\"args\":{\"url\":…}} も同じ）"}, forward[handsIn]("hands", 10*time.Minute))
+	mcp.AddTool(s, &mcp.Tool{Name: "hands", Description: "作業のまとまり：PC・ブラウザ・iPhone の操作を 1 本の記録（TIMELINE）に残し、作業ごとに区切る。PC やファイルを変える作業は、始める前に action=start（題名。使うスイッチが分かっていれば need に並べると、許可の窓が 1 回で済む）、終わったら action=done（記録から「何を変えたか」の報告）。action=undo で、その作業で Claude が変えた文字のファイル（決まったフォルダ）と消したもの（取り置き）だけを戻す（あとで変わったものは戻さない）。action=log で最近の記録。台本（RECIPE）：action=recipes で一覧・recipe で中身・save で保存（直すと版が上がり前の版は残る）・run で 1 回の呼び出しで最後まで流す（Claude は途中で考えない。1 手ずつふつうと同じ守りを通る・許可は使わない・失敗や最後の一押しで止まる・120 秒まで）。くり返す作業は台本にする。台本は iPhone の手と iCloud も使える（PC と iPhone をまたぐ。iPhone は USB でつないでいるとき）。action=compare url=…：同じページを PC の Chrome と iPhone の Safari で開いて撮り、1 枚に並べて返す（スマホでの見え方の確かめ。台本の手 {\"tool\":\"compare\",\"args\":{\"url\":…}} も同じ）"}, forward[handsIn]("hands", 10*time.Minute))
 	// ブラウザ（カオルのいつもの Chrome。画面を撮らずに文字と番号で読んで動かす）
 	mcp.AddTool(s, &mcp.Tool{Name: "browser_tabs", Description: "Chrome のタブの一覧（番号・題名・URL）。action=new で URL を新しいタブで開く・select で前に出す・close で Claude が開いたタブを閉じる（一覧は見るだけで使える、ほかは操作も可）。ブラウザの道具は既定で Claude 用の Chrome（profile=claude。道具が起動する・カオルのログインは無い・ログインやお金のページは開かない）を使う。カオルのいつもの Chrome は、カオルに頼まれたときだけ profile=kaoru（初めてつなぐとき Chrome が「許可しますか？」を出す）"}, forward[brTabsIn]("browser_tabs", 2*time.Minute))
 	mcp.AddTool(s, &mcp.Tool{Name: "browser_read", Description: "Chrome のページを文字で読む（画像より速く正確）：押せる部品（ボタン・リンク・入力欄）に番号を付けた一覧と、ページの文字。filter で絞れる。番号は browser_do で使う。見るだけで使える"}, forward[brReadIn]("browser_read", 2*time.Minute))

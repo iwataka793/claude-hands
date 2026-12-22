@@ -130,3 +130,65 @@ func TestAuto(t *testing.T) {
 		t.Fatalf("off にできない：%v", err)
 	}
 }
+
+// まとめた頼み（1 回の許可でスイッチと ALLOW）
+func TestCombo(t *testing.T) {
+	for _, k := range []string{"", "pc-view+pc-operate", "pc-allow+pc-operate", "pc-operate+bogus", "pc-allow+pc-allow", "pc-operate+", "pc-operate+iphone-view"} {
+		if kindParts(k) != nil {
+			t.Errorf("受け付けた：%q", k)
+		}
+	}
+	k := "iphone-operate+pc-view+browser-operate+pc-allow"
+	if len(kindParts(k)) != 4 || !kindHasAllow(k) || kindHead(k) != "allow" || kindTarget(k) != "iPhone・PC・WEB" {
+		t.Fatalf("%v %s %s", kindParts(k), kindHead(k), kindTarget(k))
+	}
+	if kindHasAllow("pc-operate") || kindHead("iphone-view+pc-operate") != "operate" {
+		t.Fatal("head")
+	}
+	t.Log(ifAllowed(k))
+	if s := ifAllowed("pc-operate+pc-allow"); !strings.Contains(s, "①PC を「操作も可」にする") || !strings.Contains(s, "②ALLOW を 10 分") {
+		t.Fatal(s)
+	}
+
+	h := t.TempDir()
+	os.Setenv("HANDS_HOME", h)
+	os.Setenv("HANDS_KEY_FILE", filepath.Join(h, "none"))
+	rd := requestDir()
+	os.MkdirAll(rd, 0o755)
+	os.WriteFile(filepath.Join(rd, "pc-operate+pc-allow.txt"), []byte(`{"kind":"pc-operate+pc-allow","what":"落とす","why":"説明"}`), 0o644)
+	p, _ := nextRequest()
+	if p == nil || p.Total != 80 {
+		t.Fatalf("%+v", p)
+	}
+	if v := askView(p, 0); v.Head != "ALLOW" || v.Target != "PC" {
+		t.Fatalf("%+v", v)
+	}
+
+	var got []string
+	set := func(dev, mode string) error {
+		got = append(got, dev+":"+mode)
+		d, _ := deviceOf(dev)
+		return writeMode(d.Dir, mode)
+	}
+	is := func(want string) {
+		t.Helper()
+		if g := strings.Join(got, " "); g != want {
+			t.Fatalf("%q（%q のはず）", g, want)
+		}
+		got = nil
+	}
+	set("pc", "view")
+	set("iphone", "operate")
+	got = nil
+	undo, err := raiseModes("iphone-view+pc-operate+pc-allow", set) // iPhone は今の方が強い：下げない
+	if err != nil {
+		t.Fatal(err)
+	}
+	is("pc:operate")
+	undo() // ALLOW が通らなかった：元に戻す
+	is("pc:view")
+	set("pc", "operate")
+	got = nil
+	_, _ = raiseModes("pc-operate+pc-allow", set) // 常駐役が止まっている（試験では常に）：同じ強さで起こす
+	is("pc:operate")
+}

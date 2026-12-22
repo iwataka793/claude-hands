@@ -129,6 +129,14 @@ func TestPhoneAllowCheck(t *testing.T) {
 	if _, why := phoneAllowCheck(f, now); why != "使い回し" {
 		t.Fatalf("使い回しが通った：%q", why)
 	}
+	put(ph.sign(phoneMsg{T: "answer", ID: "a5", Kind: "pc-operate+pc-allow", Answer: "allow", At: now.UnixMilli()}))
+	if _, why := phoneAllowCheck(f, now); why != "" {
+		t.Fatal("まとめた ALLOW が通らない：" + why)
+	}
+	put(ph.sign(phoneMsg{T: "answer", ID: "a6", Kind: "iphone-operate+pc-operate", Answer: "allow", At: now.UnixMilli()}))
+	if _, why := phoneAllowCheck(f, now); why == "" {
+		t.Fatal("ALLOW の入っていないまとめた許可で通った")
+	}
 	put(ph.sign(phoneMsg{T: "answer", ID: "a2", Kind: "pc-operate", Answer: "allow", At: now.UnixMilli()}))
 	if _, why := phoneAllowCheck(f, now); why == "" {
 		t.Fatal("ALLOW でない許可で通った")

@@ -331,24 +331,25 @@ func (a *App) Answer(kind string, allow bool) string {
 		return "断りました"
 	}
 	go a.remoteDone(p.ID, "allow", "pc") // PC の画面で答えた（スマホの頼みの表示を消す）
-	k := kinds[kind]
-	if k.Mode == "allow" {
+	undo, err := raiseModes(kind, setMode)
+	if err != nil {
+		logAsk(p, "deny（"+err.Error()+"）")
+		writeAnswer(kind, "deny")
+		a.say(err.Error())
+		return err.Error()
+	}
+	if kindHasAllow(kind) {
 		logAsk(p, "allow")
 		writeAnswer(kind, "allow")
 		go func() {
 			if ok, why := grantAllow(); !ok {
+				undo()
 				logAsk(p, "deny（"+why+"）")
 				writeAnswer(kind, "deny")
 				a.say("許可しませんでした（" + why + "）")
 			}
 		}()
 		return "許可しました（UAC が出ます）"
-	}
-	if err := setMode(k.Device, k.Mode); err != nil {
-		logAsk(p, "deny（"+err.Error()+"）")
-		writeAnswer(kind, "deny")
-		a.say(err.Error())
-		return err.Error()
 	}
 	logAsk(p, "allow")
 	writeAnswer(kind, "allow")

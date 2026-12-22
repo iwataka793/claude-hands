@@ -37,6 +37,7 @@ var rs remoteState
 var httpc = &http.Client{Timeout: 15 * time.Second}
 
 func init() {
+	agentUp = agentRunning
 	phoneOn = func() bool { return phonePub() != "" && readRemoteConf().Code != "" }
 }
 
@@ -353,10 +354,18 @@ func (a *App) answerFromPhone(m phoneMsg) {
 		go sendPhone(phoneDone{T: "done", ID: p.ID, Answer: "deny", By: "phone"})
 		return
 	}
-	k := kinds[p.Kind]
-	if k.Mode == "allow" {
+	// まとめた頼みは、先にスイッチを入れてから ALLOW（スイッチを切り替えると ALLOW は取り消しになるため）
+	undo, err := raiseModes(p.Kind, setMode)
+	if err != nil {
+		logAskBy(p, "deny（"+err.Error()+"）", by)
+		writeAnswer(p.Kind, "deny")
+		go sendPhone(phoneDone{T: "done", ID: p.ID, Answer: "deny", By: "phone"})
+		return
+	}
+	if kindHasAllow(p.Kind) {
 		ok, why := phoneAllow(m)
 		if !ok {
+			undo()
 			logAskBy(p, "deny（"+why+"）", by)
 			writeAnswer(p.Kind, "deny")
 			a.say("スマホの ALLOW を書けませんでした（" + why + "）")
@@ -367,12 +376,6 @@ func (a *App) answerFromPhone(m phoneMsg) {
 		logAskBy(p, "allow", by)
 		writeAnswer(p.Kind, "allow")
 		go sendPhone(phoneDone{T: "done", ID: p.ID, Answer: "allow", By: "phone"})
-		return
-	}
-	if err := setMode(k.Device, k.Mode); err != nil {
-		logAskBy(p, "deny（"+err.Error()+"）", by)
-		writeAnswer(p.Kind, "deny")
-		go sendPhone(phoneDone{T: "done", ID: p.ID, Answer: "deny", By: "phone"})
 		return
 	}
 	logAskBy(p, "allow", by)

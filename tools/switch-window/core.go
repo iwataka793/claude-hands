@@ -216,21 +216,145 @@ var kinds = map[string]kindInfo{
 	"pc-allow": {"pc", "allow"},
 }
 
+// ---- まとめた頼み（2026-12-22 カオル「許可の頼みを最終的に 1 回でまとめるように」） ----
+// 「pc-operate+pc-allow」のように、今の種類を + でつないだもの。種類は署名に入っているので、あとから足せない。
+// 同じ機器を 2 つ・知らないもの・順番違いは受け付けない（同じ中身の書き方を 1 つにする）
+
+var kindOrder = []string{"iphone", "pc", "web", "allow"}
+
+func kindParts(kind string) []kindInfo {
+	var out []kindInfo
+	last := -1
+	for _, p := range strings.Split(kind, "+") {
+		k, ok := kinds[p]
+		if !ok {
+			return nil
+		}
+		at := k.Device
+		if k.Mode == "allow" {
+			at = "allow"
+		}
+		n := -1
+		for i, o := range kindOrder {
+			if o == at {
+				n = i
+			}
+		}
+		if n <= last {
+			return nil
+		}
+		last = n
+		out = append(out, k)
+	}
+	return out
+}
+
+func kindHasAllow(kind string) bool {
+	ps := kindParts(kind)
+	return len(ps) > 0 && ps[len(ps)-1].Mode == "allow"
+}
+
+// kindHead：いちばん強いもの（allow・operate・view）
+func kindHead(kind string) string {
+	head := ""
+	for _, k := range kindParts(kind) {
+		if modeRank(k.Mode) > modeRank(head) {
+			head = k.Mode
+		}
+	}
+	return head
+}
+
+func modeRank(m string) int {
+	return map[string]int{"view": 1, "operate": 2, "allow": 3}[m]
+}
+
+// kindTarget：どの機器か（「PC・iPhone」）
+func kindTarget(kind string) string {
+	var names []string
+	for _, k := range kindParts(kind) {
+		d, _ := deviceOf(k.Device)
+		if n := len(names); n == 0 || names[n-1] != d.Name {
+			dup := false
+			for _, x := range names {
+				dup = dup || x == d.Name
+			}
+			if !dup {
+				names = append(names, d.Name)
+			}
+		}
+	}
+	return strings.Join(names, "・")
+}
+
+// raiseModes：頼みのスイッチを入れる。今の方が強いもの・同じものは触らない（下げない・ALLOW を取り消さない）。
+// 返り値 undo：入れたものを元に戻す（あとの ALLOW が通らなかったとき＝断ったのと同じにする）
+func raiseModes(kind string, set func(dev, mode string) error) (undo func(), err error) {
+	type was struct{ dev, mode string }
+	var done []was
+	undo = func() {
+		for _, w := range done {
+			_ = set(w.dev, w.mode)
+		}
+	}
+	for _, k := range kindParts(kind) {
+		if k.Mode == "allow" {
+			continue
+		}
+		d, _ := deviceOf(k.Device)
+		cur := readMode(d.Dir)
+		if modeRank(cur) >= modeRank(k.Mode) {
+			if k.Device != "iphone" && !agentUp() {
+				if err := set(k.Device, cur); err != nil { // スイッチは入っているのに常駐役が止まっている：起こす
+					undo()
+					return func() {}, err
+				}
+			}
+			continue
+		}
+		if err := set(k.Device, k.Mode); err != nil {
+			undo()
+			return func() {}, err
+		}
+		done = append(done, was{k.Device, cur})
+	}
+	return undo, nil
+}
+
 // ifAllowed：「許可すると」の文（窓の側が持つ。頼みからは受け取らない）
 func ifAllowed(kind string) string {
-	k := kinds[kind]
-	if k.Mode == "allow" {
-		return "10 分間、パスワード・セキュリティ・お金にかかわる操作が全部できるようになります。次に Windows の確認（UAC）が出ます。PC かブラウザのスイッチを切り替えると取り消されます。"
+	ps := kindParts(kind)
+	if len(ps) == 0 {
+		return ""
 	}
-	d, _ := deviceOf(k.Device)
-	name := d.Name + " "
-	if k.Device == "web" {
-		name = "ブラウザ（Chrome）"
+	name := func(k kindInfo) string {
+		if k.Device == "web" {
+			return "ブラウザ（Chrome）"
+		}
+		d, _ := deviceOf(k.Device)
+		return d.Name
 	}
-	if k.Mode == "view" {
-		return name + "が「見るだけ」になります（見る・読む・撮るだけ）。30 分使わなければ OFF に戻ります。"
+	if len(ps) == 1 {
+		switch k := ps[0]; k.Mode {
+		case "allow":
+			return "10 分間、パスワード・セキュリティ・お金にかかわる操作が全部できるようになります。次に Windows の確認（UAC）が出ます。PC かブラウザのスイッチを切り替えると取り消されます。"
+		case "view":
+			return name(k) + " が「見るだけ」になります（見る・読む・撮るだけ）。30 分使わなければ OFF に戻ります。"
+		default:
+			return name(k) + " が「操作も可」になります（押す・打つ・開くなど、ふつうの操作）。30 分使わなければ OFF に戻ります。"
+		}
 	}
-	return name + "が「操作も可」になります（押す・打つ・開くなど、ふつうの操作）。30 分使わなければ OFF に戻ります。"
+	var out []string
+	for i, k := range ps {
+		t := name(k) + " を「見るだけ」にする"
+		if k.Mode == "operate" {
+			t = name(k) + " を「操作も可」にする"
+		} else if k.Mode == "allow" {
+			t = "ALLOW を 10 分出す（パスワード・セキュリティ・お金にかかわる操作が全部できる。PC で押すと UAC が出ます）"
+		}
+		out = append(out, string(rune('①'+i))+t)
+	}
+	return "この 1 回で全部入ります：" + strings.Join(out, " ")
 }
 
 type pending struct {
@@ -243,6 +367,9 @@ type pending struct {
 
 // phoneOn：スマホ（HandsKey）が登録されていて、つなぐコードがある（remote.go が入れる。試験では false）
 var phoneOn = func() bool { return false }
+
+// agentUp：常駐役が動いているか（remote.go が入れる。試験では false）
+var agentUp = func() bool { return false }
 
 // nextRequest：いちばん古い頼みを取り出す（ファイルは消す）。古い・知らない種類は捨てる
 func nextRequest() (*pending, int) {
@@ -268,7 +395,7 @@ func nextRequest() (*pending, int) {
 		b, _ := os.ReadFile(p)
 		_ = os.Remove(p)
 		kind := strings.ToLower(strings.TrimSuffix(x.name, filepath.Ext(x.name)))
-		if _, ok := kinds[kind]; !ok {
+		if kindParts(kind) == nil {
 			continue
 		}
 		age := time.Since(x.t)
@@ -295,7 +422,7 @@ func nextRequest() (*pending, int) {
 		}
 		r.Kind = kind
 		total := askSecs
-		if kinds[kind].Mode == "allow" {
+		if kindHasAllow(kind) {
 			total = allowSecs
 		}
 		if phoneOn() {
@@ -315,15 +442,13 @@ func nextRequest() (*pending, int) {
 }
 
 func defaultWhat(kind string) string {
-	k := kinds[kind]
-	d, _ := deviceOf(k.Device)
-	switch k.Mode {
+	switch kindHead(kind) {
 	case "allow":
 		return "パスワード・セキュリティ・お金にかかわる操作"
 	case "view":
-		return d.Name + " を見る"
+		return kindTarget(kind) + " を見る"
 	}
-	return d.Name + " を操作する"
+	return kindTarget(kind) + " を操作する"
 }
 
 // countRequests：待っている頼みの数
@@ -535,13 +660,11 @@ func askView(p *pending, others int) *AskView {
 	if p == nil {
 		return nil
 	}
-	k := kinds[p.Kind]
-	d, _ := deviceOf(k.Device)
 	secs := int(time.Until(p.Deadline).Seconds())
 	if secs < 0 {
 		secs = 0
 	}
-	return &AskView{Kind: p.Kind, Head: strings.ToUpper(k.Mode), Target: d.Name, What: p.What, Why: p.Why, Task: p.Task, If: ifAllowed(p.Kind),
+	return &AskView{Kind: p.Kind, Head: strings.ToUpper(kindHead(p.Kind)), Target: kindTarget(p.Kind), What: p.What, Why: p.Why, Task: p.Task, If: ifAllowed(p.Kind),
 		Secs: secs, Total: p.Total, Others: others, NoSig: p.Unsigned}
 }
 
