@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -98,5 +99,40 @@ func TestNtfyBudget(t *testing.T) {
 	}
 	if b.allow(prioMust, now.Add(75203*time.Second)) != "" {
 		t.Fatal("戻る時刻を過ぎても止めたまま")
+	}
+}
+
+// 中継の本物の返事の形（12-22 に取った）：見出しが 2 行に分かれて来る
+func TestNtfyBudgetTwoLines(t *testing.T) {
+	now := time.Now()
+	h := http.Header{}
+	h.Add("RateLimit", `"requests";r=59;t=5`)
+	h.Add("RateLimit", `"messages";r=232;t=9065`)
+	b := ntfyBudget{left: -1}
+	b.observe(200, rateHeader(h), "", now)
+	if l, r := b.view(); l != 232 || !r.Equal(now.Add(9065*time.Second)) {
+		t.Fatalf("2 行の見出しから残りが読めない：%d %v", l, r)
+	}
+	// まだ使っていないとき：t が付かない
+	b = ntfyBudget{left: -1}
+	b.observe(200, `"messages";r=250`, "", now)
+	if l, r := b.view(); l != 250 || !r.IsZero() || b.allow(prioNotify, now) != "" {
+		t.Fatalf("t の無い見出しが読めない：%d %v", l, r)
+	}
+}
+
+func TestNtfyBudgetLearn(t *testing.T) {
+	b := ntfyBudget{left: -1}
+	for _, bad := range []string{"", "{}", `{"stats":{}}`, "<html>"} {
+		if b.learn([]byte(bad)); b.left != -1 {
+			t.Fatalf("分からない返事で残りが変わった：%q", bad)
+		}
+	}
+	b.learn([]byte(`{"limits":{"messages":250},"stats":{"messages":21,"messages_remaining":229,"reset_at":1797984000}}`))
+	if l, r := b.view(); l != 229 || r.Unix() != 1797984000 {
+		t.Fatalf("残りを覚えていない：%d %v", l, r)
+	}
+	if b.learn([]byte(`{"stats":{"messages_remaining":1}}`)); b.left != 229 {
+		t.Fatal("分かっている残りを上書きした")
 	}
 }

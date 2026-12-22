@@ -366,7 +366,12 @@ type ntfyBudget struct {
 
 var budget = ntfyBudget{left: -1}
 
-var ratelimitRe = regexp.MustCompile(`"messages";r=(\d+);t=(\d+)`)
+// t（戻るまでの秒）は、使っていないときは付かない
+var ratelimitRe = regexp.MustCompile(`"messages";r=(\d+)(?:;t=(\d+))?`)
+
+// rateHeader：残りの見出しを全部つなげて返す。ntfy は "requests" と "messages" を同じ名前の見出し 2 行に分けて返すので、
+// Get（1 行目だけ）では "messages" が読めず、残りがずっと「分からない」になっていた（12-22）
+func rateHeader(h http.Header) string { return strings.Join(h.Values("RateLimit"), ",") }
 
 // observe：ntfy の返事を見て残りを覚える
 func (b *ntfyBudget) observe(status int, ratelimit, retryAfter string, now time.Time) {
@@ -374,7 +379,10 @@ func (b *ntfyBudget) observe(status int, ratelimit, retryAfter string, now time.
 	defer b.mu.Unlock()
 	if m := ratelimitRe.FindStringSubmatch(ratelimit); m != nil {
 		b.left = atoiOr(m[1], -1)
-		b.reset = now.Add(time.Duration(atoiOr(m[2], 0)) * time.Second)
+		b.reset = time.Time{}
+		if m[2] != "" {
+			b.reset = now.Add(time.Duration(atoiOr(m[2], 0)) * time.Second)
+		}
 	}
 	if status == 429 {
 		secs := atoiOr(retryAfter, 60)
@@ -411,6 +419,28 @@ func (b *ntfyBudget) allow(prio int, now time.Time) string {
 		return "様子は残りが少ないので止めた"
 	}
 	return ""
+}
+
+// learn：残りを聞く口（/v1/account。通数は減らない）の返事から覚える。もう分かっているときは変えない
+func (b *ntfyBudget) learn(body []byte) {
+	var r struct {
+		Stats *struct {
+			Left  *int  `json:"messages_remaining"`
+			Reset int64 `json:"reset_at"`
+		} `json:"stats"`
+	}
+	if json.Unmarshal(body, &r) != nil || r.Stats == nil || r.Stats.Left == nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.left >= 0 {
+		return
+	}
+	b.left = *r.Stats.Left
+	if r.Stats.Reset > 0 {
+		b.reset = time.Unix(r.Stats.Reset, 0)
+	}
 }
 
 // view：スマホに見せる残り（-1 は分からない）と戻る時刻

@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -60,11 +61,29 @@ func ntfyPost(topic, body string, hdr map[string]string, prio int) error {
 		return err
 	}
 	resp.Body.Close()
-	budget.observe(resp.StatusCode, resp.Header.Get("Ratelimit"), resp.Header.Get("Retry-After"), time.Now())
+	budget.observe(resp.StatusCode, rateHeader(resp.Header), resp.Header.Get("Retry-After"), time.Now())
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("ntfy %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// askBudget：残りがまだ分からないとき（窓を開き直した直後など）だけ、中継に聞く。聞けなくても様子は送る
+func askBudget() {
+	if l, _ := budget.view(); l >= 0 {
+		return
+	}
+	resp, err := (&http.Client{Timeout: 4 * time.Second}).Get(ntfyBase + "/v1/account")
+	if err != nil {
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return
+	}
+	if b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10)); err == nil {
+		budget.learn(b)
+	}
 }
 
 // sendPhone：暗号にして q に送る（スマホの承認アプリが読む）。頼み・終わり・結果など、操作に要るもの
@@ -394,6 +413,7 @@ func (a *App) sendStatusP(re string, ok *bool, msg string, prio int) {
 		st.LastAt = at.UnixMilli()
 	}
 	st.Ok, st.Msg = ok, msg
+	askBudget()
 	if l, r := budget.view(); l >= 0 {
 		st.Budget = l
 		if !r.IsZero() {
