@@ -27,8 +27,8 @@ function Get-WinEvent { param($FilterHashtable, $MaxEvents, $ErrorAction)
   if ($global:Reason) { [pscustomobject]@{ Id = 506; Message = "The system is entering Modern Standby `r`nReason: $($global:Reason)." } } }
 function Start-Sleep { param($Seconds) $global:Tick++; $global:Lock--; if ($global:Tick -eq $global:AskAt) { $global:OnSeen = Test-Path -LiteralPath $onf; Set-Content -LiteralPath $slp -Value x } }
 $bad = 0
-function T($name, $lock, $askAt, $reason, $wakeAt, $idle, $want, $not) {
-  [W.U]::Did.Clear(); $global:Lock = $lock; $global:Tick = 0; $global:AskAt = $askAt; $global:Reason = $reason; $global:WakeAt = $wakeAt; $global:IdleSec = $idle; $global:OnSeen = $false; Set-Content $saved x
+function T($name, $lock, $askAt, $reason, $wakeAt, $untouched, $want, $not) {
+  [W.U]::Did.Clear(); $global:Lock = $lock; $global:Tick = 0; $global:AskAt = $askAt; $global:Reason = $reason; $global:WakeAt = $wakeAt; $global:IdleSec = $untouched; $global:OnSeen = $false; Set-Content $saved x
   & ([scriptblock]::Create($src))
   $s = [W.U]::Did -join ' | '; $ng = @()
   foreach ($w in $want) { if ($s -notmatch $w) { $ng += "無い：$w" } }

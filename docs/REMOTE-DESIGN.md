@@ -62,7 +62,7 @@
 - **DONE**（いちばん新しい作業の報告）・**UNDO**（まとめて戻す。Face ID。常駐役の hands undo）
 - **CHECK**（点検の知らせ）・閉じる（PC と同じく今日はもう出ない）
 - 画面は 2 つのタブ（12-22）：HANDS＝頼み・TRY・スイッチ・ALLOW・CHECK・CLAUDE MODE／SLEEP・ALL OFF、OPTION＝AUTO・DONE と UNDO・通知の登録・中継とつなぎ
-- **SLEEP**（Face ID。Claude モードの間だけ、CLAUDE MODE のボタンが変わる）：窓が `devkit\claude-mode\sleep.txt` を置く → claude-mode.ps1 が消して受け取り、4 秒後に画面を消す時間を戻して画面を消す（この PC はその秒にスリープに入る）。Claude モードの印は `on.txt`（5 秒おきに書き直す。30 秒より古ければ Claude モードではない）。起きたあとは Claude モードに戻らず、ロックを外すと LAN に戻る
+- **SLEEP**（Face ID。Claude モードの間だけ、CLAUDE MODE のボタンが変わる）：窓が `devkit\claude-mode\sleep.txt` を置く → claude-mode.ps1 が消して受け取り、4 秒後にスタートの「スリープ」と同じ命令（NtPowerInformation の ScreenOff）で眠らせる。画面を消す時間を戻すのはロックを外してから（先に戻すと「放置の画面オフ」になり眠らない。LOG 12-23）。Claude モードの印は `on.txt`（5 秒おきに書き直す。30 秒より古ければ Claude モードではない）。起きたあとは Claude モードに戻らず、ロックを外すと LAN に戻る
 - **CLAUDE MODE**（Face ID）：PC の `claude-mode.ps1`（アプリを閉じ、ロックして画面を消す）。PC のスイッチの窓にも同じボタン
 - ALL OFF
 - PC にだけ残すもの：PHONE（スマホの登録。PC の前で指紋を見比べて UAC）
