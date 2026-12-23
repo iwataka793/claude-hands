@@ -230,6 +230,24 @@ jobs:
           if (-not ($r.found -and $r.visible -and $r.shown -eq 'ask' -and $r.topmost) -or $took) { "SWITCH window check failed"; exit 1 }
           if (-not ((Test-Path $ans) -and ((Get-Content $ans -Raw) -match '"timeout"'))) { "timeout answer missing"; exit 1 }
           if (Test-Path $req) { "request not taken"; exit 1 }
+      - name: スイッチの窓（右下にすき間なし・動かした場所を守る・0 分のスイッチをオフに戻す）
+        shell: pwsh
+        run: |
+          $h = Join-Path $env:RUNNER_TEMP 'pnhome'
+          New-Item -ItemType Directory -Force -Path "$h/devkit/iphone-mcp", "$h/devkit/hands", "$h/devkit/requests" | Out-Null
+          Set-Content "$h/devkit/iphone-mcp/mode.txt" 'operate'
+          (Get-Item "$h/devkit/iphone-mcp/mode.txt").LastWriteTime = (Get-Date).AddMinutes(-31)
+          $rep = Join-Path $env:RUNNER_TEMP 'panel-report.json'
+          $env:HANDS_HOME = $h; $env:HANDS_ALLOW_DIR = Join-Path $env:RUNNER_TEMP 'pnallow'; $env:HANDS_SWITCH_TEST = $rep; $env:HANDS_SWITCH_PANEL = '1'
+          $p = Start-Process (Resolve-Path art/sw/claude-hands-switch.exe).Path -PassThru
+          $p | Wait-Process -Timeout 50 -ErrorAction SilentlyContinue
+          if (-not $p.HasExited) { "did not quit"; $p | Stop-Process -Force; exit 1 }
+          Get-Content $rep, "$rep.moved"
+          $a = Get-Content $rep -Raw | ConvertFrom-Json; $b = Get-Content "$rep.moved" -Raw | ConvertFrom-Json
+          $m = (Get-Content "$h/devkit/iphone-mcp/mode.txt" -Raw).Trim(); "mode=$m"
+          if (-not ($a.visible -and $a.shown -eq 'panel' -and $a.docked -and $a.rect[2] -eq $a.work[2] -and $a.rect[3] -eq $a.work[3])) { "panel is not at the corner"; exit 1 }
+          if ($b.docked -or $b.rect[0] -ne 200 -or $b.rect[3] -ne (60 + $a.rect[3] - $a.rect[1])) { "moved place was not kept"; exit 1 }
+          if ($m -ne 'off') { "expired switch stayed on"; exit 1 }
       - name: TRY の窓が出るか（箱で試した結果・返事待ち）
         shell: pwsh
         run: |

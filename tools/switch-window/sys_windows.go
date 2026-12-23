@@ -216,6 +216,11 @@ func winDocked() bool {
 	return !panelMoved
 }
 
+// winTestMove：試験だけで使う（カオルが窓を動かしたことにする）
+func winTestMove(x, y int) {
+	pSetWindowPos.Call(findWin(), 0, uintptr(x), uintptr(y), 0, 0, swpNoSize|swpNoActivate)
+}
+
 // winIsFront：この窓がいちばん前か
 func winIsFront() bool {
 	h := findWin()
@@ -361,7 +366,9 @@ func winReport(path, shown string) {
 	pGetWindowRect.Call(h, uintptr(unsafe.Pointer(&r)))
 	ex, _, _ := pGetWindowLong.Call(h, gwlExStyle)
 	fg, _, _ := pGetForeground.Call()
+	wa := workArea(0)
 	b, _ := json.Marshal(map[string]any{
+		"docked": winDocked(), "work": []int32{wa.L, wa.T, wa.R, wa.B},
 		"found": h != 0, "visible": vis != 0, "shown": shown, "topmost": ex&wsExTopmost != 0,
 		"foregroundIsSwitch": fg == h && h != 0, "rect": []int32{r.L, r.T, r.R, r.B},
 		"initForeground": winTitle(initFG), "foreground": winTitle(fg), "tray": trayAdded,

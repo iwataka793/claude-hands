@@ -9,6 +9,7 @@ func winPrepare()                                {}
 func winPlacePanel(w, h int)                     {}
 func winPlaceCenter(w, h int)                    {}
 func winForgetPlace()                            {}
+func winTestMove(x, y int)                       {}
 func winDocked() bool                            { return true }
 func winIsFront() bool                           { return false }
 func winTopmost(on bool)                         {}

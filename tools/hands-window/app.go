@@ -19,7 +19,7 @@ const (
 	liveW  = 340
 	liveH  = 60
 	smallW = 88
-	smallH = 32
+	smallH = 40 // これより低くすると Windows が 39 に広げて、タスクバーにかぶる
 	doneW  = 380
 	doneH  = 172
 	openH  = 340 // DONE を「詳しく」で開いたとき

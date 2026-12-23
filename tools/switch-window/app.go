@@ -43,7 +43,7 @@ func (a *App) startup(ctx context.Context) { a.ctx = ctx }
 func (a *App) domReady(ctx context.Context) {
 	winPrepare()
 	trayStart(trayHandlers{open: a.TogglePanel, allOff: func() { a.AllOff() }, quit: a.Quit})
-	if !hasArg("/tray") && os.Getenv("HANDS_SWITCH_TEST") == "" {
+	if !hasArg("/tray") && (os.Getenv("HANDS_SWITCH_TEST") == "" || os.Getenv("HANDS_SWITCH_PANEL") != "") {
 		a.ShowPanel()
 	}
 	go a.loop()
@@ -81,6 +81,11 @@ func (a *App) loop() {
 			shown := a.shown
 			a.mu.Unlock()
 			winReport(test, shown)
+			if os.Getenv("HANDS_SWITCH_PANEL") != "" { // 動かしたあと中身の高さが変わっても、その場所を守るか
+				winTestMove(200, 60)
+				a.Fit(a.panelHeight() + 40)
+				winReport(test+".moved", shown)
+			}
 			reported = true
 		}
 		if test != "" && time.Since(start) > 12*time.Second {
