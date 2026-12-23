@@ -38,10 +38,10 @@ function T($name, $lock, $askAt, $reason, $wakeAt, $untouched, $want, $not) {
   if ($ng) { $script:bad++; "NG $name"; $ng; $s } else { "OK $name" }
 }
 $end = 'unlocked.*NetLan.*release.*set i 1800 180.*set c 30 30'
-T 'スリープを頼む → 眠る命令 → ロックを外してから時間を戻す' 60 7 'Screen Off Request' 0 0 @("sleep requested.*ask 73.*standby reason 'Screen Off Request.'.*$end") @('ask.*ask', 'set i.*set i', 'mouse', 'set i.*ask')
-T '放置の画面オフになったら（昨夜の形）、成功にせず 3 回までやり直す' 90 7 'Idle Timeout' 0 0 @("(ask 73.*){3}failed after 3.*$end") @('(ask.*){4}')
-T '記録が出なければ 3 回までやり直す' 90 7 '' 0 0 @("(ask 73.*){3}failed after 3.*$end") @('(ask.*){4}')
-T 'マウスで起きて、ロックのまま 30 秒さわらない → また眠らせる' 90 7 'Screen Off Request' 25 40 @("(ask 73.*){1}still locked, sleep again.*ask 73.*$end") @('(ask.*){3}')
-T '起きたばかり（さわっている）なら眠らせない' 90 7 'Screen Off Request' 25 3 @("ask 73.*$end") @('ask.*ask')
-T 'スリープなしでロックを外す → 今までどおり' 20 0 '' 0 0 @($end) @('ask', 'set i.*set i')
+T 'スリープを頼む → 眠る命令 → ロックを外してから時間を戻す' 60 7 'Screen Off Request' 0 0 @("sleep requested.*ask 73.*standby reason 'Screen Off Request.'.*$end") @('ask 73.*ask 73', 'set i.*set i', 'mouse', 'set i.*ask 73')
+T '放置の画面オフになったら（昨夜の形）、成功にせず 3 回までやり直す' 90 7 'Idle Timeout' 0 0 @("(ask 73.*){3}failed after 3.*$end") @('(ask 73.*){4}')
+T '記録が出なければ 3 回までやり直す' 90 7 '' 0 0 @("(ask 73.*){3}failed after 3.*$end") @('(ask 73.*){4}')
+T 'マウスで起きて、ロックのまま 30 秒さわらない → また眠らせる' 90 7 'Screen Off Request' 25 40 @("(ask 73.*){1}still locked, sleep again.*ask 73.*$end") @('(ask 73.*){3}')
+T '起きたばかり（さわっている）なら眠らせない' 90 7 'Screen Off Request' 25 3 @("ask 73.*$end") @('ask 73.*ask 73')
+T 'スリープなしでロックを外す → 今までどおり' 20 0 '' 0 0 @($end) @('ask 73', 'set i.*set i')
 if ($bad) { exit 1 }; exit 0
