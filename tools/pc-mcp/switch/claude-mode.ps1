@@ -29,7 +29,7 @@ Add-Type -Namespace W -Name U -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
 [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LII p);
 [StructLayout(LayoutKind.Sequential)] public struct LII { public uint cb; public uint t; }
-[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("ntdll.dll")] public static extern int NtPowerInformation(int level, IntPtr i, int il, IntPtr o, int ol);
 [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
 [DllImport("user32.dll")] public static extern IntPtr GetDesktopWindow();
 [DllImport("dxva2.dll")] public static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(IntPtr h, out uint n);
@@ -86,19 +86,24 @@ function Restore() {
   [void][W.U]::SetThreadExecutionState([uint32]2147483648)   # ES_CONTINUOUS だけ＝合図をやめる（0x80000000 と書くと PowerShell 5.1 では負の数になりエラー）
   if ($o.Count -eq 4) { SetT $IDLE $o[0] $o[1]; SetT $CONLOCK $o[2] $o[3]; powercfg /setactive SCHEME_CURRENT; Remove-Item $saved -ErrorAction SilentlyContinue; L "display timeouts restored" }
 }
-# スリープに入った記録（Kernel-Power 506）が $t0 のあとにあるか
-function Slept($t0) { [bool](Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 506; StartTime = $t0 } -MaxEvents 1 -ErrorAction SilentlyContinue) }
-# 画面を消す時間を元に戻してから、Windows の画面を消す（この PC は、その秒にモダンスタンバイに入る。LOG.md 12-06・12-20）。
-# 入らなければ画面を一度つけてやり直す（3 回まで）。回線は Wi-Fi のまま（ロックを外すと LAN に戻る）
+# 前の画面オフの記録（Kernel-Power 506）の理由。$t0 のあとに無ければ ''
+function OffReason($t0) { $e = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 506; StartTime = $t0 } -MaxEvents 1 -ErrorAction SilentlyContinue; if ($e) { (($e.Message -replace '\s+', ' ') -replace '.*Reason:\s*', '').Trim() } else { '' } }
+# いま起きているか（前の記録が 507＝出た、か）
+function Awake() { $e = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 506, 507 } -MaxEvents 1 -ErrorAction SilentlyContinue; -not $e -or $e.Id -eq 507 }
+# スタートの「スリープ」と同じ命令（ScreenOff。記録の理由は Screen Off Request）で眠らせる。3 回まで。
+# **画面を消す時間を戻すのは、ロックを外してから**：先に戻すと、その瞬間に「放置で画面オフ」（Idle Timeout）になり、
+# 電源につないでいる間は放置ではスリープしない設定なので、画面が消えただけで朝まで動いたままだった（2026-12-22 夜。LOG.md 12-23）
 function GoSleep() {
-  Restore
-  $t0 = (Get-Date).AddSeconds(-1)
   for ($try = 1; $try -le 3; $try++) {
-    [void][W.U]::PostMessage([IntPtr]0xffff, 0x0112, [IntPtr]0xF170, [IntPtr]2); L ("sleep: display off sent (try " + $try + ")")
-    for ($i = 0; $i -lt 8; $i++) { Start-Sleep -Seconds 1; if (Slept $t0) { L "sleep: entered standby"; return } }
-    [W.U]::mouse_event(0x0001, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 1
+    $t0 = (Get-Date).AddSeconds(-1)
+    $rc = [W.U]::NtPowerInformation(73, [IntPtr]::Zero, 0, [IntPtr]::Zero, 0); L ("sleep: request rc=0x{0:X8} (try {1})" -f $rc, $try)
+    for ($i = 0; $i -lt 8; $i++) {
+      Start-Sleep -Seconds 1; $r = OffReason $t0
+      if ($r) { L "sleep: standby reason '$r'"; if ($r -notmatch 'Idle Timeout') { return } ; break }
+    }
+    [W.U]::mouse_event(0x0001, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Seconds 1   # 画面オフから出して、やり直す
   }
-  L "sleep: no standby record after 3 tries"
+  L "sleep: failed after 3 tries"
 }
 # ロックの画面（LogonUI）が出ている間：モニターがボタンでつけられて（PC から見える）60 秒触られなければ、また切る
 $seen = $false
@@ -106,7 +111,11 @@ for ($i = 0; $i -lt 12 -and -not $seen; $i++) { if (Get-Process -Name LogonUI -E
 if ($seen) {
   $slept = $false
   while (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) {
-    if ($slept) { Start-Sleep -Seconds 5; continue }   # スリープのあと：ロックを外すのを待つだけ（起きても Claude モードには戻らない）
+    if ($slept) {   # スリープのあと：ロックを外すのを待つ（Claude モードには戻らない）。マウスなどで起きて、外さないまま 30 秒さわらなければ、また眠らせる
+      Start-Sleep -Seconds 5
+      if ((Get-Process -Name LogonUI -ErrorAction SilentlyContinue) -and (Awake) -and (Idle) -ge 30) { L "awake but still locked, sleep again"; GoSleep }
+      continue
+    }
     Set-Content -LiteralPath $onf -Value (Get-Date -Format o)
     for ($k = 0; $k -lt 5 -and -not (Test-Path -LiteralPath $slp); $k++) { Start-Sleep -Seconds 1 }
     if (Test-Path -LiteralPath $slp) {
@@ -121,4 +130,4 @@ if ($seen) {
 } else { L "lock screen not seen in 60 s" }
 schtasks.exe /run /tn '\claude-hands\NetLan' 2>&1 | Out-Null; L ("LAN task: " + $LASTEXITCODE)
 Remove-Item -LiteralPath $onf -ErrorAction SilentlyContinue
-if (-not $slept) { Restore }
+Restore
