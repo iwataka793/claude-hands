@@ -14,107 +14,92 @@
     padding:16px 18px 18px; display:flex; flex-direction:column; gap:10px; }
   .hidden { display:none !important; }
 
-  /* ---- SWITCH ---- */
-  .head { display:flex; align-items:center; justify-content:space-between; --wails-draggable:drag; }
-  .brand { display:flex; flex-direction:column; gap:1px; }
-  .brand b { font-size:22px; font-weight:800; letter-spacing:.02em; }
-  .brand span { font-size:11px; color:var(--sub); }
-  .wbtns { display:flex; gap:8px; --wails-draggable:no-drag; }
-  .wbtn { width:32px; height:32px; border-radius:10px; border:1px solid var(--line); background:#16161C; color:var(--sub);
-    display:flex; align-items:center; justify-content:center; padding:0; }
-  .wbtn:hover { color:var(--text); }
-  .dev { border:1px solid var(--line); border-radius:16px; padding:8px 12px; display:flex; flex-direction:column; gap:6px; background:var(--card); }
-  .devhead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .devname { display:flex; align-items:center; gap:9px; min-width:0; }
-  .ico { width:28px; height:28px; border-radius:9px; background:var(--chip); color:var(--view); display:flex; align-items:center; justify-content:center; flex:none; }
-  .devname b { font-size:15px; font-weight:700; }
-  .devname .hint { font-size:11px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .status { font-size:11px; white-space:nowrap; }
-  .seg { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; background:#0B0B0F; border-radius:12px; padding:4px; }
-  .seg button { display:flex; align-items:center; justify-content:center; gap:6px; height:32px; border-radius:9px; font-size:12px; font-weight:700;
-    letter-spacing:.03em; background:transparent; border:1px solid transparent; color:#7C7C88; }
+  /* ---- SWITCH ----
+     1 機能 1 行（46px）。色が付くのは「動いているもの」だけ。ふだん使わないもの（AUTO・PHONE）は OPTION の面。
+     許可の残り時間・知らせは行の中に出し、窓の高さを変えない（高さが変わると、動かした窓が右下に戻るため） */
+  #panel { top:auto; padding:12px 14px 14px; gap:8px; border-radius:18px; }
+  #panel.docked { border-radius:14px 0 0 0; border-right:0; border-bottom:0; padding-bottom:15px; } /* 画面の右下に付いているとき、付いている側は角もふちも無し */
+  .page { display:flex; flex-direction:column; gap:8px; }
+  .head { display:flex; align-items:center; justify-content:space-between; height:28px; padding-left:4px; --wails-draggable:drag; }
+  .head b { font-size:14px; font-weight:800; letter-spacing:.08em; }
+  .headl { display:flex; align-items:center; gap:4px; }
+  .wbtns { display:flex; gap:2px; --wails-draggable:no-drag; }
+  .wbtn { width:28px; height:28px; border-radius:8px; border:0; background:transparent; color:var(--dim); position:relative;
+    display:flex; align-items:center; justify-content:center; padding:0; --wails-draggable:no-drag; }
+  .wbtn:hover { background:var(--chip); color:var(--text); }
+  .wbtn.on { background:var(--chip); color:var(--text); }
+  .group { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .row { position:relative; display:flex; align-items:center; gap:10px; min-height:46px; box-sizing:border-box; padding:0 8px 0 12px; }
+  .row + .row, .group > .more { border-top:1px solid #1C1C23; }
+  .ico { width:18px; display:flex; justify-content:center; flex:none; color:#6E6E7A; }
+  .row.view .ico { color:var(--view); } .row.operate .ico { color:var(--op); }
+  .txt { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3; }
+  .txt b { font-size:13px; font-weight:700; white-space:nowrap; }
+  .txt span { font-size:11px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+  .row.view .txt span { color:var(--view); } .row.operate .txt span { color:var(--op); }
+  .seg { flex:none; display:grid; grid-template-columns:52px 56px 76px; background:#0B0B0F; border-radius:9px; padding:2px; }
+  .seg button { height:28px; padding:0; border-radius:7px; border:0; background:transparent; color:#7C7C88; font-size:11px; font-weight:700; letter-spacing:.03em; }
   .seg button:hover { color:var(--text); }
-  .seg button.on.off { background:rgba(242,85,90,.12); border-color:rgba(242,85,90,.45); color:var(--off); }
-  .seg button.on.view { background:rgba(199,199,209,.10); border-color:rgba(199,199,209,.35); color:var(--view); }
-  .seg button.on.operate { background:rgba(61,214,140,.12); border-color:rgba(61,214,140,.45); color:var(--op); }
-  .allowbox { border:1px solid var(--line); border-radius:16px; padding:8px 12px; display:flex; flex-direction:column; gap:6px; background:var(--card); }
-  .allowbox.on { border-color:rgba(255,138,61,.55); }
-  .autobox.on { border-color:rgba(61,214,140,.55); }
-  .autobox .abtn.on { background:var(--op); border-color:var(--op); color:#06140D; }
-  .allowrow { display:flex; align-items:center; justify-content:space-between; }
-  .allowname { display:flex; align-items:center; gap:10px; }
-  .allowname b { font-size:15px; font-weight:700; display:block; }
-  .allowname span { font-size:11px; color:var(--dim); }
-  .abtn { height:30px; padding:0 14px; border-radius:10px; font-size:12px; font-weight:700; letter-spacing:.04em;
-    background:rgba(255,138,61,.14); border:1px solid rgba(255,138,61,.55); color:var(--allow); }
-  .abtn.cancel { background:transparent; border-color:#3A3A44; color:var(--view); }
-  .bar { height:4px; border-radius:2px; background:var(--line); } .bar i { display:block; height:4px; border-radius:2px; background:var(--allow); }
-  .allowfoot { display:flex; justify-content:space-between; font-size:11px; color:var(--sub); }
-  /* スイッチの窓：中身の高さだけの札を窓の下に置く（窓の高さは Fit で中身に合わせる） */
-  #panel { top:auto; padding:0; gap:0; overflow:hidden; }
-  .top { padding:16px 18px 18px; display:flex; flex-direction:column; gap:8px; }
-  /* 下の札（LIVE・IDLE）。上の機器の札と同じ形・同じ幅。スイッチの窓を開いている間は、右下の LIVE の窓のかわりにここに出す */
-  .strip { border:1px solid var(--line); border-radius:16px; background:var(--card); display:flex; align-items:center; gap:10px; padding:10px 10px 10px 12px; margin-top:2px; }
-  .strip.live { border-color:rgba(61,214,140,.35); background:#101814; }
-  .sico { width:28px; height:28px; border-radius:9px; background:var(--chip); display:flex; align-items:center; justify-content:center; flex:none; align-self:flex-start; margin-top:1px; }
-  .sdot { width:9px; height:9px; border-radius:50%; background:#4A4A55; }
+  .seg button.on.off { background:#24242D; color:#B4B4BF; }
+  .seg button.on.view { background:rgba(199,199,209,.18); color:var(--text); }
+  .seg button.on.operate { background:rgba(61,214,140,.18); color:var(--op); }
+  .abtn { flex:none; height:30px; min-width:76px; padding:0 12px; border-radius:9px; font-size:11px; font-weight:700; letter-spacing:.03em;
+    background:#1B1B22; border:1px solid var(--line2); color:var(--text); }
+  .abtn:hover { border-color:#4A4A55; }
+  .abtn:disabled { opacity:.4; cursor:default; border-color:var(--line2); }
+  .abtn.armed { background:var(--view); border-color:var(--view); color:#0E0E12; }
+  button:focus-visible { outline:2px solid var(--view); outline-offset:1px; }
+  .abtn.allow { background:rgba(255,138,61,.12); border-color:rgba(255,138,61,.45); color:var(--allow); }
+  .abtn.on { background:rgba(61,214,140,.18); border-color:rgba(61,214,140,.45); color:var(--op); }
+  .row.allowing .ico, .row.allowing .txt span { color:var(--allow); }
+  .row.allowing .txt span { font-size:12px; font-weight:700; }
+  .bar { position:absolute; left:0; right:0; bottom:0; height:2px; background:transparent; } .bar i { display:block; height:2px; background:var(--allow); }
+  /* いちばん下の帯（LIVE・IDLE）。スイッチの窓を開いている間は、右下の LIVE の窓のかわりにここに出す */
+  .strip { min-height:48px; }
+  .strip.live { background:#101814; border-color:rgba(61,214,140,.35); }
+  .sdot { width:8px; height:8px; border-radius:50%; background:#4A4A55; }
   .strip.live .sdot { background:var(--op); animation:pulse 1.6s infinite; }
   @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(61,214,140,.5)} 70%{box-shadow:0 0 0 6px rgba(61,214,140,0)} 100%{box-shadow:0 0 0 0 rgba(61,214,140,0)} }
-  .sbody { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-  .sline1 { display:flex; align-items:center; gap:6px; height:28px; }
-  .slabel { font-size:15px; font-weight:700; letter-spacing:.06em; color:#6E6E7A; margin-right:auto; }
-  .strip.live .slabel { color:var(--op); }
-  .chipm { height:18px; padding:0 7px; border-radius:6px; font-size:10px; font-weight:700; letter-spacing:.03em; display:flex; align-items:center; white-space:nowrap; box-sizing:border-box; }
-  .chipm.view { background:rgba(199,199,209,.10); border:1px solid rgba(199,199,209,.35); color:var(--view); }
-  .chipm.operate { background:rgba(61,214,140,.12); border:1px solid rgba(61,214,140,.45); color:var(--op); }
-  .stitle { font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .strip:not(.live) .stitle { font-weight:400; color:var(--sub); }
-  .slast { font-size:11px; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .strip:not(.live) .slast { color:#6E6E7A; }
-  .sbtn { flex:none; width:66px; height:44px; white-space:nowrap; border-radius:11px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
-    border:1px solid var(--line2); background:var(--chip); color:var(--text); --wails-draggable:no-drag; }
-  .sbtn b { font-size:11px; font-weight:800; letter-spacing:.04em; } .sbtn span { font-size:10px; color:var(--sub); }
-  .strip.live .sbtn { border-color:var(--off); background:rgba(242,85,90,.08); color:var(--off); }
-  .strip.live .sbtn b { font-size:12px; letter-spacing:.06em; } .strip.live .sbtn span { color:var(--off); }
-  .phonebox.paired { border-color:rgba(167,139,250,.45); }
-  .phonebox .abtn { background:rgba(167,139,250,.12); border-color:rgba(167,139,250,.5); color:var(--why); }
-  .phonebox .abtn.cancel { background:transparent; border-color:#3A3A44; color:var(--view); }
-  .code { font-family:"Cascadia Mono","Consolas",monospace; font-size:20px; font-weight:700; letter-spacing:.08em; color:var(--text); text-align:center; padding:6px 0 2px; user-select:text; }
+  @media (prefers-reduced-motion: reduce) { .strip.live .sdot { animation:none; } }
+  .strip .txt b { font-size:12px; overflow:hidden; text-overflow:ellipsis; }
+  .strip:not(.live) .txt b { color:var(--sub); }
+  .strip.note .txt span { color:var(--allow); }
+  .strip.live .abtn { background:rgba(242,85,90,.12); border-color:rgba(242,85,90,.5); color:var(--off); }
+  .more { padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .code { font-family:"Cascadia Mono","Consolas",monospace; font-size:17px; font-weight:700; letter-spacing:.06em; text-align:center; user-select:text; }
   .pnote { font-size:11px; color:var(--sub); line-height:1.6; }
-  .offer { border:1px solid rgba(255,138,61,.55); border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
-  .offer b { font-family:"Cascadia Mono","Consolas",monospace; font-size:16px; letter-spacing:.06em; }
-  .cmbox .abtn { background:rgba(199,199,209,.10); border-color:rgba(199,199,209,.4); color:var(--view); }
-  .msg { font-size:11px; color:var(--allow); } .msg:empty { display:none; }
-  #devs { display:flex; flex-direction:column; gap:6px; }
+  .offerfp { font-family:"Cascadia Mono","Consolas",monospace; font-size:15px; letter-spacing:.06em; }
+  .ver { margin-top:auto; padding:0 4px; font-size:10.5px; color:#6E6E7A; user-select:text; }
+  .badge::after { content:""; position:absolute; top:5px; right:5px; width:6px; height:6px; border-radius:50%; background:var(--allow); }
 
   /* ---- ASK ---- */
-  .ask { --c:var(--allow); border-color:color-mix(in srgb, var(--c) 45%, transparent); padding:22px; gap:16px; }
+  .ask { --c:var(--allow); border-color:color-mix(in srgb, var(--c) 45%, transparent); padding:18px; gap:14px; bottom:auto; border-radius:18px; }
   .askhead { display:flex; align-items:center; justify-content:space-between; --wails-draggable:drag; }
   .askname { display:flex; align-items:center; gap:12px; }
-  .askico { width:44px; height:44px; border-radius:14px; background:color-mix(in srgb, var(--c) 12%, transparent); color:var(--c); display:flex; align-items:center; justify-content:center; }
-  .askname b { font-size:20px; font-weight:800; letter-spacing:.02em; display:block; }
+  .askico { width:40px; height:40px; border-radius:12px; background:color-mix(in srgb, var(--c) 12%, transparent); color:var(--c); display:flex; align-items:center; justify-content:center; }
+  .askname b { font-size:18px; line-height:1.25; font-weight:800; letter-spacing:.02em; display:block; }
   .askname span { font-size:11px; color:var(--sub); }
   .timer { width:44px; height:44px; position:relative; flex:none; }
   .timer svg { position:absolute; inset:0; transform:rotate(-90deg); }
   .timer div { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:var(--c); }
   .label { font-size:11px; font-weight:700; letter-spacing:.1em; color:var(--dim); display:flex; align-items:center; gap:6px; }
   .label span { font-weight:500; letter-spacing:0; }
-  .what { font-size:18px; font-weight:700; line-height:1.5; overflow-wrap:anywhere; }
+  .what { font-size:16px; font-weight:700; line-height:1.5; overflow-wrap:anywhere; }
   .whybox { display:flex; flex-direction:column; gap:8px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
   .whybox .label { color:var(--why); }
   .whybox .label span { color:var(--dim); }
-  .why { font-size:13px; line-height:1.7; color:#D4D4DC; max-height:90px; overflow:auto; overflow-wrap:anywhere; }
+  .why { font-size:13px; line-height:1.7; color:#D4D4DC; max-height:132px; overflow:auto; overflow-wrap:anywhere; }
   .why.none { color:var(--dim); }
   .task { font-size:11px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .task:empty { display:none; }
   .ifrow { display:flex; gap:10px; align-items:flex-start; }
   .ifrow > span:first-child { color:var(--c); display:flex; margin-top:3px; }
   .iftext { font-size:13px; line-height:1.7; color:#D4D4DC; }
-  .answers { margin-top:auto; display:flex; flex-direction:column; gap:10px; }
+  .answers { margin-top:2px; display:flex; flex-direction:column; gap:10px; }
   .answers .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-  .big { height:56px; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
+  .big { height:50px; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
   .big b { font-size:15px; font-weight:800; letter-spacing:.04em; }
-  .big span { font-size:10px; }
+  .big span { font-size:11px; }
   .deny { background:var(--chip); border:1px solid var(--line2); color:var(--text); }
   .deny span { color:var(--sub); }
   .yes { background:var(--c); border:1px solid var(--c); color:#120A04; }
@@ -125,78 +110,62 @@
 <body>
 <!-- スイッチ -->
 <div class="frame hidden" id="panel">
- <div class="top">
   <div class="head">
-    <div class="brand"><b>HANDS</b><span class="jp">Claude 操作スイッチ</span></div>
+    <div class="headl"><button class="wbtn hidden" id="back" aria-label="戻る" title="戻る"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="ptitle">HANDS</b></div>
     <div class="wbtns">
-      <button class="wbtn" id="min" aria-label="最小化" title="最小化"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
-      <button class="wbtn" id="hide" aria-label="隠す" title="隠す（右下に常駐したまま）"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="wbtn" id="opt" aria-label="OPTION" title="OPTION（AUTO・PHONE）"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button>
+      <button class="wbtn" id="min" aria-label="最小化" title="最小化"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+      <button class="wbtn" id="hide" aria-label="隠す" title="隠す（右下に常駐したまま）"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </div>
-  <div id="devs"></div>
-  <div class="allowbox autobox" id="autobox">
-    <div class="allowrow">
-      <div class="allowname">
-        <span style="color:var(--op);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/></svg></span>
-        <div><b>AUTO</b><span class="jp">見張り：iPhone のアプリが落ちた記録を PC に写す（スイッチが入っている間だけ）</span></div>
+  <div class="page" id="main">
+    <div class="group" id="devs"></div>
+    <div class="group">
+      <div class="row" id="allowbox" title="パスワード・セキュリティ・お金にかかわる操作を 10 分だけ許可する">
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
+        <div class="txt"><b>ALLOW</b><span class="jp" id="allowleft">パスワード・セキュリティ・お金</span></div>
+        <button class="abtn allow" id="allowbtn">10 MIN</button>
+        <div class="bar hidden" id="allowon"><i id="allowbar"></i></div>
       </div>
-      <button class="abtn" id="autobtn" title="見張りを入れる・切る（切り替えるのはカオルだけ）">OFF</button>
-    </div>
-  </div>
-  <div class="allowbox" id="allowbox">
-    <div class="allowrow">
-      <div class="allowname">
-        <span style="color:var(--allow);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>
-        <div><b>ALLOW</b><span class="jp">パスワード・セキュリティ・お金を 10 分</span></div>
-      </div>
-      <button class="abtn" id="allowbtn">10 MIN</button>
-    </div>
-    <div id="allowon" class="hidden">
-      <div class="bar"><i id="allowbar"></i></div>
-      <div class="allowfoot jp" style="margin-top:4px"><span id="allowleft"></span><span>切り替えると取り消し</span></div>
-    </div>
-  </div>
-  <div class="allowbox cmbox" id="cmbox">
-    <div class="allowrow">
-      <div class="allowname">
-        <span style="color:var(--view);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span>
-        <div><b>CLAUDE MODE</b><span class="jp">アプリを閉じ、ロックして画面を消す（Claude は動いたまま）</span></div>
-      </div>
-      <button class="abtn" id="cmbtn" title="Claude モードにする（スリープ・シャットダウンの代わり）">START</button>
-    </div>
-  </div>
-  <div class="allowbox phonebox" id="phonebox">
-    <div class="allowrow">
-      <div class="allowname">
-        <span style="color:var(--why);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
-        <div><b>PHONE</b><span class="jp" id="phonesub">スマホ（HandsKey）で頼みに答える</span></div>
-      </div>
-      <button class="abtn" id="phonebtn">つなぐ</button>
-    </div>
-    <div id="phonecode" class="hidden">
-      <div class="code" id="codetext"></div>
-      <div class="pnote jp">スマホの HandsKey に、このコードを打ってください。届くと、ここに「登録しますか？」が出ます。</div>
-    </div>
-    <div id="phoneoffer" class="offer hidden">
-      <span class="pnote jp">スマホから登録の頼みが来ました。スマホの画面の指紋と同じなら登録（UAC が出ます）。</span>
-      <b id="offerfp"></b>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="abtn cancel" id="offerno">捨てる</button>
-        <button class="abtn" id="offeryes" style="background:rgba(255,138,61,.14);border-color:rgba(255,138,61,.55);color:var(--allow)">登録する</button>
+      <div class="row" id="cmbox" title="アプリを閉じ、ロックして画面を消す（Claude は動いたまま）">
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span>
+        <div class="txt"><b>CLAUDE MODE</b><span class="jp" id="cmsub">ロックして画面を消す</span></div>
+        <button class="abtn" id="cmbtn">START</button>
       </div>
     </div>
+    <div class="group row strip" id="strip">
+      <span class="ico"><span class="sdot"></span></span>
+      <div class="txt"><b class="jp" id="stitle"></b><span class="jp" id="slast"></span></div>
+      <button class="abtn" id="sbtn" title="iPhone・PC・ブラウザのスイッチを全部オフ">ALL OFF</button>
+    </div>
   </div>
-  <div class="msg jp" id="msg"></div>
- <div class="strip" id="strip">
-  <span class="sico"><span class="sdot"></span></span>
-  <div class="sbody">
-    <div class="sline1"><span class="slabel" id="slabel">IDLE</span><span id="chips" style="display:flex;gap:4px;flex:none"></span></div>
-    <span class="stitle jp" id="stitle"></span>
-    <span class="slast jp" id="slast"></span>
+  <div class="page hidden" id="option">
+    <div class="group">
+      <div class="row" id="autobox" title="スイッチが入っている間だけ、iPhone のアプリが落ちた記録を PC に写す">
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+        <div class="txt"><b>AUTO</b><span class="jp">iPhone のアプリが落ちた記録を写す</span></div>
+        <button class="abtn" id="autobtn" title="見張りを入れる・切る（切り替えるのはカオルだけ）">OFF</button>
+      </div>
+      <div class="row" id="phonebox">
+        <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
+        <div class="txt"><b>PHONE</b><span class="jp" id="phonesub"></span></div>
+        <button class="abtn" id="phonebtn">つなぐ</button>
+      </div>
+      <div id="phonecode" class="more hidden">
+        <div class="code" id="codetext"></div>
+        <div class="pnote jp">スマホの HandsKey に、このコードを打ってください。届くと、ここに「登録しますか？」が出ます。</div>
+      </div>
+      <div id="phoneoffer" class="more hidden">
+        <span class="pnote jp">スマホから登録の頼みが来ました。スマホの画面の指紋と同じなら登録（UAC が出ます）。</span>
+        <b class="offerfp" id="offerfp"></b>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="abtn" id="offerno">捨てる</button>
+          <button class="abtn allow" id="offeryes">登録する</button>
+        </div>
+      </div>
+    </div>
+    <div class="ver jp" id="ver"></div>
   </div>
-  <button class="sbtn" id="sbtn" title="iPhone・PC・ブラウザのスイッチを全部オフ"><b id="sbtnb">ALL OFF</b><span class="jp" id="sbtns">すべてオフ</span></button>
- </div>
- </div>
 </div>
 
 <!-- Claude からの頼み -->
@@ -255,12 +224,10 @@ function renderDevs(devs) {
   if (key === devKey) return;
   devKey = key;
   $('devs').innerHTML = devs.map((d) => {
-    const st = d.mode === 'off' ? 'オフ' : `あと ${d.left} 分でオフ`;
-    const sc = d.mode === 'off' ? '#6E6E7A' : COL[d.mode];
     const opts = ['off', 'view', 'operate'].map((m) =>
-      `<button class="${m}${d.mode === m ? ' on' : ''}" data-k="${d.key}" data-m="${m}" aria-pressed="${d.mode === m}">${MICON[m]}<span>${LABEL[m]}</span></button>`).join('');
-    return `<div class="dev"><div class="devhead"><div class="devname"><span class="ico">${ICON[d.key]}</span><b>${esc(d.name)}</b><span class="hint jp">${HINT[d.mode]}</span></div>`
-      + `<span class="status jp" style="color:${sc}">${st}</span></div><div class="seg">${opts}</div></div>`;
+      `<button class="${m}${d.mode === m ? ' on' : ''}" data-k="${d.key}" data-m="${m}" aria-pressed="${d.mode === m}" title="${HINT[m]}">${LABEL[m]}</button>`).join('');
+    return `<div class="row ${d.mode}"><span class="ico">${ICON[d.key]}</span><div class="txt"><b>${esc(d.name)}</b>`
+      + (d.mode === 'off' ? '' : `<span class="jp" title="使わないまま ${d.left} 分たつとオフになる">あと ${d.left} 分</span>`) + `</div><div class="seg">${opts}</div></div>`;
   }).join('');
 }
 
@@ -270,17 +237,33 @@ $('devs').addEventListener('click', async (e) => {
   await A().SetMode(b.dataset.k, b.dataset.m);
   refresh();
 });
-let autoOn = false;
+let autoOn = false, page = 'main', offerSeen = '', mainH = 0, allowing = false;
 $('autobtn').onclick = async () => { await A().SetAuto(!autoOn); refresh(); };
-$('hide').onclick = () => A().HidePanel();
+$('hide').onclick = () => { page = 'main'; A().HidePanel(); };
+$('opt').onclick = () => { page = page === 'main' ? 'option' : 'main'; refresh(); };
+$('back').onclick = () => { page = 'main'; refresh(); };
 $('min').onclick = () => A().Minimise();
 $('sbtn').onclick = async () => { await A().AllOff(); refresh(); };
 $('allowbtn').onclick = async () => {
-  if ($('allowbtn').classList.contains('cancel')) await A().AllowCancel(); else await A().AllowNow();
+  if (allowing) await A().AllowCancel(); else await A().AllowNow();
   refresh();
 };
 
-$('cmbtn').onclick = async () => { await A().ClaudeMode(); refresh(); };
+// Claude モードはアプリを閉じるので、押しまちがいを防ぐ（2 回押し。4 秒で元に戻る）
+let cmTimer = 0;
+function cmArm(on) {
+  clearTimeout(cmTimer);
+  cmTimer = on ? setTimeout(() => cmArm(false), 4000) : 0;
+  $('cmbtn').classList.toggle('armed', on);
+  $('cmbtn').textContent = on ? 'もう一度' : 'START';
+  $('cmsub').textContent = on ? 'アプリを閉じてロックします' : 'ロックして画面を消す';
+}
+$('cmbtn').onclick = async () => {
+  if (!cmTimer) { cmArm(true); return; }
+  cmArm(false);
+  await A().ClaudeMode();
+  refresh();
+};
 let phoneShowCode = false;
 $('phonebtn').onclick = async () => {
   if (phoneShowCode) { phoneShowCode = false; refresh(); return; }
@@ -294,19 +277,23 @@ let lastPhone = {};
 function renderPhone(p) {
   lastPhone = p || {};
   const paired = !!lastPhone.paired;
-  $('phonebox').classList.toggle('paired', paired);
   $('phonesub').textContent = paired
-    ? `登録済み · 指紋 ${lastPhone.fp}` + (lastPhone.conn ? ` · ${lastPhone.conn}` : '')
-    : (lastPhone.code ? 'コードを作りました · まだ登録していない' : 'スマホ（HandsKey）で頼みに答える');
+    ? (lastPhone.conn || '登録済み')
+    : (lastPhone.code ? 'コードあり · まだ登録していない' : 'スマホ（HandsKey）で頼みに答える');
+  $('phonebox').title = paired ? `登録済み・指紋 ${lastPhone.fp}` : '';
   $('phonebtn').textContent = phoneShowCode ? '閉じる' : (paired ? 'コード' : 'つなぐ');
-  $('phonebtn').classList.toggle('cancel', phoneShowCode);
   $('phonecode').classList.toggle('hidden', !phoneShowCode || !lastPhone.code);
   $('codetext').textContent = lastPhone.code || '';
+  // 登録の頼みが来たら、その面を 1 回だけ自分で開く（見落とさないように）
+  const offer = lastPhone.offerFp || '';
+  if (offer && offer !== offerSeen) page = 'option';
+  offerSeen = offer;
+  $('opt').classList.toggle('badge', !!offer);
   $('phoneoffer').classList.toggle('hidden', !lastPhone.offerFp);
   $('offerfp').textContent = lastPhone.offerFp ? `${lastPhone.offerFp}　${lastPhone.offerWho || ''}` : '';
 }
 
-let askKind = '', askShownAt = 0;
+let askKind = '', askShownAt = 0, lastAskFit = 0;
 $('deny').onclick = () => answer(false);
 $('yes').onclick = () => answer(true);
 async function answer(yes) {
@@ -318,7 +305,10 @@ async function answer(yes) {
   refresh();
 }
 // 頼みの窓はキーでは答えない（打っている途中の Enter などで許可しないように）
-document.addEventListener('keydown', (e) => { if (!$('ask').classList.contains('hidden')) { e.preventDefault(); } }, true);
+document.addEventListener('keydown', (e) => {
+  if (!$('ask').classList.contains('hidden')) { e.preventDefault(); return; }
+  if (e.key === 'Escape') { if (page === 'main') $('hide').click(); else $('back').click(); } // Esc：OPTION なら戻る・HANDS なら隠す
+}, true);
 
 function renderAsk(a) {
   const mode = a.head.toLowerCase();
@@ -343,6 +333,9 @@ function renderAsk(a) {
   $('ring').style.strokeDashoffset = String(125.7 * (1 - a.secs / Math.max(a.total, 1)));
   $('auto').textContent = `${a.total} 秒で自動的に断ります`;
   $('others').textContent = a.others > 0 ? `ほかに ${a.others} 件待っています` : '';
+  // 高さを中身に合わせる（説明が短いとき真ん中が空かない・長いとき切れない）
+  const h = Math.ceil($('ask').getBoundingClientRect().height);
+  if (h > 0 && h !== lastAskFit) { lastAskFit = h; A().FitAsk(h); }
 }
 
 async function refresh() {
@@ -355,34 +348,42 @@ async function refresh() {
     return;
   }
   askKind = '';
+  lastAskFit = 0;
   $('ask').classList.add('hidden');
   $('panel').classList.remove('hidden');
   renderDevs(v.devs);
   autoOn = !!v.auto;
-  $('autobox').classList.toggle('on', autoOn);
   $('autobtn').classList.toggle('on', autoOn);
   $('autobtn').textContent = autoOn ? 'ON' : 'OFF';
-  const on = v.allowSecs > 0;
-  $('allowbox').classList.toggle('on', on);
-  $('allowon').classList.toggle('hidden', !on);
-  $('allowbtn').textContent = on ? 'CANCEL' : '10 MIN';
-  $('allowbtn').classList.toggle('cancel', on);
-  if (on) {
-    $('allowbar').style.width = Math.round(v.allowSecs / 6) + '%';
-    $('allowleft').textContent = `あと ${Math.floor(v.allowSecs / 60)}:${String(v.allowSecs % 60).padStart(2, '0')}`;
-  }
+  allowing = v.allowSecs > 0;
+  $('allowbox').classList.toggle('allowing', allowing);
+  $('allowon').classList.toggle('hidden', !allowing);
+  $('allowbtn').textContent = allowing ? 'CANCEL' : '10 MIN';
+  $('allowbtn').classList.toggle('allow', !allowing);
+  $('allowleft').textContent = allowing ? `あと ${Math.floor(v.allowSecs / 60)}:${String(v.allowSecs % 60).padStart(2, '0')}` : 'パスワード・セキュリティ・お金';
+  $('allowbar').style.width = Math.min(100, v.allowSecs / 6) + '%';
   renderPhone(v.phone);
-  $('msg').textContent = v.msg || '';
-  // 下の帯
+  $('ver').textContent = 'claude-hands ' + v.version;
+  // 下の帯。知らせ（msg）は 2 行目に 8 秒だけ出す
   const L = v.live || {};
+  const title = L.title === '（作業の区切りなし）' ? '' : L.title;
   $('strip').classList.toggle('live', !!L.live);
-  $('slabel').textContent = L.live ? 'LIVE' : 'IDLE';
-  $('chips').innerHTML = L.live ? v.devs.filter((d) => d.mode !== 'off').map((d) => `<span class="chipm ${d.mode}" title="${esc(d.name)}：${LABEL[d.mode]}">${esc(d.name)}</span>`).join('') : '';
-  $('stitle').textContent = L.live ? L.title : 'Claude は止まっています';
-  $('slast').textContent = L.live ? (L.last || '') : (L.last ? '最後：' + L.last : 'まだ動きはありません');
-  $('sbtnb').textContent = L.live ? 'STOP' : 'ALL OFF';
-  $('sbtns').textContent = L.live ? '止める' : 'すべてオフ';
-  $('strip').title = 'claude-hands SWITCH ' + v.version;
+  $('strip').classList.toggle('note', !!v.msg);
+  $('stitle').textContent = L.live ? (title || 'Claude が動いています') : 'Claude は止まっています';
+  $('slast').textContent = v.msg || (L.last ? (L.live ? '' : '最後：') + L.last : 'まだ動きはありません');
+  $('strip').title = v.msg || [title, L.last].filter(Boolean).join('\n');
+  $('sbtn').textContent = L.live ? 'STOP' : 'ALL OFF';
+  $('sbtn').disabled = !L.live && !v.auto && v.devs.every((d) => d.mode === 'off'); // 止めるものが無い
+  $('panel').classList.toggle('docked', !!v.docked);
+  // 面（HANDS・OPTION）。OPTION の高さは HANDS にそろえる
+  const isMain = page === 'main';
+  if (!$('main').classList.contains('hidden')) mainH = $('main').getBoundingClientRect().height || mainH;
+  $('main').classList.toggle('hidden', !isMain);
+  $('option').classList.toggle('hidden', isMain);
+  $('back').classList.toggle('hidden', isMain);
+  $('opt').classList.toggle('on', !isMain);
+  $('ptitle').textContent = isMain ? 'HANDS' : 'OPTION';
+  $('option').style.minHeight = mainH + 'px';
   // 窓の高さを中身に合わせる（すき間も、はみ出しも出さない）
   const h = Math.ceil($('panel').getBoundingClientRect().height);
   if (h > 0 && h !== lastFit) { lastFit = h; A().Fit(h); }

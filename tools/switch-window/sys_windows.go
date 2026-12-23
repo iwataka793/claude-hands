@@ -8,33 +8,37 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"syscall"
 	"unicode/utf16"
 	"unsafe"
 )
 
 var (
-	user32           = syscall.NewLazyDLL("user32.dll")
-	shell32          = syscall.NewLazyDLL("shell32.dll")
-	kernel32         = syscall.NewLazyDLL("kernel32.dll")
-	winmm            = syscall.NewLazyDLL("winmm.dll")
-	pFindWindow      = user32.NewProc("FindWindowW")
-	pGetWindowLong   = user32.NewProc("GetWindowLongPtrW")
-	pSetWindowPos    = user32.NewProc("SetWindowPos")
-	pShowWindow      = user32.NewProc("ShowWindow")
-	pSystemParams    = user32.NewProc("SystemParametersInfoW")
-	pGetDpiForWindow = user32.NewProc("GetDpiForWindow")
-	pGetForeground   = user32.NewProc("GetForegroundWindow")
-	pSetForeground   = user32.NewProc("SetForegroundWindow")
-	pIsWindowVisible = user32.NewProc("IsWindowVisible")
-	pGetWindowRect   = user32.NewProc("GetWindowRect")
-	pGetWindowText   = user32.NewProc("GetWindowTextW")
-	pMessageBeep     = user32.NewProc("MessageBeep")
-	pPlaySound       = winmm.NewProc("PlaySoundW")
-	pShellExecuteEx  = shell32.NewProc("ShellExecuteExW")
-	pWaitForSingle   = kernel32.NewProc("WaitForSingleObject")
-	pGetExitCode     = kernel32.NewProc("GetExitCodeProcess")
-	pCloseHandle     = kernel32.NewProc("CloseHandle")
+	user32             = syscall.NewLazyDLL("user32.dll")
+	shell32            = syscall.NewLazyDLL("shell32.dll")
+	kernel32           = syscall.NewLazyDLL("kernel32.dll")
+	winmm              = syscall.NewLazyDLL("winmm.dll")
+	pFindWindow        = user32.NewProc("FindWindowW")
+	pGetWindowLong     = user32.NewProc("GetWindowLongPtrW")
+	pSetWindowPos      = user32.NewProc("SetWindowPos")
+	pShowWindow        = user32.NewProc("ShowWindow")
+	pSystemParams      = user32.NewProc("SystemParametersInfoW")
+	pGetDpiForWindow   = user32.NewProc("GetDpiForWindow")
+	pGetForeground     = user32.NewProc("GetForegroundWindow")
+	pSetForeground     = user32.NewProc("SetForegroundWindow")
+	pIsWindowVisible   = user32.NewProc("IsWindowVisible")
+	pGetWindowRect     = user32.NewProc("GetWindowRect")
+	pGetWindowText     = user32.NewProc("GetWindowTextW")
+	pMessageBeep       = user32.NewProc("MessageBeep")
+	pIsIconic          = user32.NewProc("IsIconic")
+	pMonitorFromWindow = user32.NewProc("MonitorFromWindow")
+	pGetMonitorInfo    = user32.NewProc("GetMonitorInfoW")
+	pPlaySound         = winmm.NewProc("PlaySoundW")
+	pShellExecuteEx    = shell32.NewProc("ShellExecuteExW")
+	pWaitForSingle     = kernel32.NewProc("WaitForSingleObject")
+	pGetExitCode       = kernel32.NewProc("GetExitCodeProcess")
+	pCloseHandle       = kernel32.NewProc("CloseHandle")
 )
 
 const (
@@ -90,28 +94,133 @@ func winPrepare() {
 	}
 }
 
-// winPlace：center なら画面（作業できる範囲）の真ん中、でなければ右下。w・h は拡大前の大きさ
-func winPlace(w, h int, center bool) {
-	hw := findWin()
-	if hw == 0 {
-		return
-	}
+type monitorInfo struct {
+	cbSize  uint32
+	monitor rect
+	work    rect
+	flags   uint32
+}
+
+// workArea：作業できる範囲（タスクバーを除く）。hw があるときは、その窓がある画面のもの
+func workArea(hw uintptr) rect {
 	var wa rect
 	pSystemParams.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&wa)), 0)
+	if hw != 0 {
+		mi := monitorInfo{}
+		mi.cbSize = uint32(unsafe.Sizeof(mi))
+		if m, _, _ := pMonitorFromWindow.Call(hw, 2); m != 0 { // MONITOR_DEFAULTTONEAREST
+			if r, _, _ := pGetMonitorInfo.Call(m, uintptr(unsafe.Pointer(&mi))); r != 0 {
+				wa = mi.work
+			}
+		}
+	}
+	return wa
+}
+
+func scaled(hw uintptr, n int) int32 {
 	dpi, _, _ := pGetDpiForWindow.Call(hw)
 	if dpi == 0 {
 		dpi = 96
 	}
-	pw, ph := int32(w)*int32(dpi)/96, int32(h)*int32(dpi)/96
-	if max := (wa.B - wa.T) - 16; ph > max { // 画面より高くしない
-		ph = max
+	return int32(n) * int32(dpi) / 96
+}
+
+// スイッチの窓の場所。はじめは画面の右下にすき間なく付ける。カオルが動かしたら、その場所を守る
+// （前は中身の高さが変わるたびに右下へ戻った。すき間も 16 あって、少し浮いて見えた。2026-12-23）
+var (
+	placeMu    sync.Mutex
+	panelPut   rect // 最後に置いた場所
+	panelIsOut bool // いまスイッチの窓として出ている
+	panelMoved bool
+	panelAt    rect // 動かした先
+)
+
+// panelLook：動かされていないかを見る（最小化の間は場所がでたらめなので見ない）。placeMu を持って呼ぶ
+func panelLook(hw uintptr) {
+	if !panelIsOut {
+		return
 	}
-	m := int32(16) * int32(dpi) / 96
-	x, y := wa.R-pw-m, wa.B-ph-m // 右下（スイッチの窓を出している間、LIVE の窓は隠れて、この窓の下の帯が LIVE の役をする）
-	if center {
-		x, y = wa.L+(wa.R-wa.L-pw)/2, wa.T+(wa.B-wa.T-ph)/2
+	if ic, _, _ := pIsIconic.Call(hw); ic != 0 {
+		return
 	}
+	if vis, _, _ := pIsWindowVisible.Call(hw); vis == 0 {
+		return
+	}
+	var r rect
+	pGetWindowRect.Call(hw, uintptr(unsafe.Pointer(&r)))
+	if r.L != panelPut.L || r.B != panelPut.B {
+		panelMoved, panelAt = true, r
+	}
+}
+
+// winPlacePanel：スイッチの窓を置く。下の端をそろえて、上に伸び縮みさせる
+func winPlacePanel(w, h int) {
+	hw := findWin()
+	if hw == 0 {
+		return
+	}
+	placeMu.Lock()
+	defer placeMu.Unlock()
+	if ic, _, _ := pIsIconic.Call(hw); ic != 0 && panelIsOut {
+		return // 最小化の間は動かさない（出し直すときに置く）
+	}
+	panelLook(hw)
+	pw, ph := scaled(hw, w), scaled(hw, h)
+	wa := workArea(0)
+	x, y := wa.R-pw, wa.B-ph
+	if panelMoved {
+		wa = workArea(hw)
+		x, y = panelAt.L, panelAt.B-ph
+		x = max(min(x, wa.R-pw), wa.L)
+		y = max(min(y, wa.B-ph), wa.T)
+	}
+	y = max(y, wa.T)
 	pSetWindowPos.Call(hw, 0, uintptr(x), uintptr(y), uintptr(pw), uintptr(ph), swpNoActivate)
+	panelPut, panelIsOut = rect{x, y, x + pw, y + ph}, true
+	if panelMoved {
+		panelAt = panelPut
+	}
+}
+
+// winPlaceCenter：頼みの窓を画面の真ん中に置く（スイッチの窓の場所は覚えておく）
+func winPlaceCenter(w, h int) {
+	hw := findWin()
+	if hw == 0 {
+		return
+	}
+	placeMu.Lock()
+	defer placeMu.Unlock()
+	panelLook(hw)
+	panelIsOut = false
+	wa := workArea(0)
+	pw, ph := scaled(hw, w), min(scaled(hw, h), wa.B-wa.T)
+	pSetWindowPos.Call(hw, 0, uintptr(wa.L+(wa.R-wa.L-pw)/2), uintptr(wa.T+(wa.B-wa.T-ph)/2), uintptr(pw), uintptr(ph), swpNoActivate)
+}
+
+// winForgetPlace：動かした場所を忘れる（隠したとき）
+func winForgetPlace() {
+	placeMu.Lock()
+	panelMoved, panelIsOut = false, false
+	placeMu.Unlock()
+}
+
+// winDocked：スイッチの窓が画面の右下に付いているか（付いている側の角は丸めない）
+func winDocked() bool {
+	hw := findWin()
+	if hw == 0 {
+		return true
+	}
+	placeMu.Lock()
+	defer placeMu.Unlock()
+	panelLook(hw)
+	return !panelMoved
+}
+
+// winIsFront：この窓がいちばん前か
+func winIsFront() bool {
+	h := findWin()
+	fg, _, _ := pGetForeground.Call()
+	return h != 0 && fg == h
 }
 
 func winTopmost(on bool) {

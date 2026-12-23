@@ -6,7 +6,11 @@ import "time"
 
 func winRemember()                               {}
 func winPrepare()                                {}
-func winPlace(w, h int, c bool)                  {}
+func winPlacePanel(w, h int)                     {}
+func winPlaceCenter(w, h int)                    {}
+func winForgetPlace()                            {}
+func winDocked() bool                            { return true }
+func winIsFront() bool                           { return false }
 func winTopmost(on bool)                         {}
 func winShow(activate bool)                      {}
 func winHide()                                   {}

@@ -115,6 +115,19 @@ func minutesLeft(dir string) int {
 	return int((l + time.Minute - 1) / time.Minute)
 }
 
+// expireModes：使わないまま 30 分たったスイッチをオフに戻す（戻した機器の名前を返す）。
+// もとは道具の側（pc-agent・iphone-mcp）だけが戻していたので、道具が先に終わっていると（Claude デスクトップを閉じた・PC が眠った など）
+// 「残り 0 分・OPERATE」のまま残った（2026-12-23 カオル）。この窓は常駐しているので、ここでも戻す
+func expireModes() []string {
+	var names []string
+	for _, d := range devices() {
+		if readMode(d.Dir) != "off" && minutesLeft(d.Dir) == 0 && writeMode(d.Dir, "off") == nil {
+			names = append(names, d.Name)
+		}
+	}
+	return names
+}
+
 // allowLeft：ALLOW の残り（無ければ 0）。PC かブラウザを切り替えたら取り消し（道具の側と同じ決まり）
 func allowLeft() time.Duration {
 	at := mtime(filepath.Join(allowDir(), "allow.txt"))
@@ -640,6 +653,7 @@ type View struct {
 	Live      LiveView  `json:"live"`
 	Msg       string    `json:"msg"`
 	Version   string    `json:"version"`
+	Docked    bool      `json:"docked"` // 画面の右下に付いている（動かしていない）
 	Phone     PhoneView `json:"phone"`
 }
 

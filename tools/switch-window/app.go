@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,25 +13,27 @@ import (
 
 // 窓の大きさ（画面の単位。拡大率は Windows 側で掛ける）。どれも 1280×800 の高さの 3 分の 2 まで
 const (
-	panelW = 400
-	panelH = 560 // 最初の高さ。画面が中身の高さを知らせてきたら合わせる（Fit）
-	askW   = 440
-	askH   = 540
+	panelW = 360
+	panelH = 368 // 最初の高さ。画面が中身の高さを知らせてきたら合わせる（Fit）
+	askW   = 400
+	askH   = 400 // 最初の高さ。中身に合わせる（FitAsk）
 )
 
 type App struct {
-	ctx    context.Context
-	mu     sync.Mutex
-	ask    *pending
-	others int
-	askAt  time.Time
-	panel  bool // スイッチの窓を出している（頼みが終わったらそこへ戻る）
-	shown  string
-	fitH   int // スイッチの窓の中身の高さ（画面から）
-	msg    string
-	msgAt  time.Time
-	tray   string // 通知領域に今出している色と文字
-	quit   bool
+	ctx     context.Context
+	mu      sync.Mutex
+	ask     *pending
+	others  int
+	askAt   time.Time
+	panel   bool // スイッチの窓を出している（頼みが終わったらそこへ戻る）
+	shown   string
+	fitH    int       // スイッチの窓の中身の高さ（画面から）
+	askFit  int       // 頼みの窓の中身の高さ（画面から）
+	frontAt time.Time // スイッチの窓がいちばん前だった、最後の時刻
+	msg     string
+	msgAt   time.Time
+	tray    string // 通知領域に今出している色と文字
+	quit    bool
 }
 
 func newApp() *App { return &App{} }
@@ -39,7 +42,7 @@ func (a *App) startup(ctx context.Context) { a.ctx = ctx }
 
 func (a *App) domReady(ctx context.Context) {
 	winPrepare()
-	trayStart(trayHandlers{open: a.ShowPanel, allOff: func() { a.AllOff() }, quit: a.Quit})
+	trayStart(trayHandlers{open: a.TogglePanel, allOff: func() { a.AllOff() }, quit: a.Quit})
 	if !hasArg("/tray") && os.Getenv("HANDS_SWITCH_TEST") == "" {
 		a.ShowPanel()
 	}
@@ -89,10 +92,18 @@ func (a *App) loop() {
 }
 
 func (a *App) tick() {
+	if names := expireModes(); len(names) > 0 {
+		a.say(strings.Join(names, "・") + "：30 分使わなかったのでオフにしました")
+	}
+	if winIsFront() {
+		a.mu.Lock()
+		a.frontAt = time.Now()
+		a.mu.Unlock()
+	}
 	a.mu.Lock()
 	if a.ask == nil {
 		if p, others := nextRequest(); p != nil {
-			a.ask, a.others, a.askAt = p, others, time.Now()
+			a.ask, a.others, a.askAt, a.askFit = p, others, time.Now(), 0
 			a.mu.Unlock()
 			a.place()
 			playSound()
@@ -147,13 +158,13 @@ func (a *App) place() {
 		// 真ん中・いちばん前。フォーカスは取らない（打っているキーが窓に入らないように）
 		// 題名を変える：LIVE の窓は「claude-hands SWITCH」が見えている間だけ隠れる（頼みの窓のときは隠れない）
 		runtime.WindowSetTitle(a.ctx, askTitle)
-		winPlace(askW, askH, true)
+		winPlaceCenter(askW, askH)
 		winTopmost(true)
 		winShow(false)
 	case "panel":
 		runtime.WindowSetTitle(a.ctx, title)
 		winTopmost(false)
-		winPlace(panelW, a.panelHeight(), false)
+		winPlacePanel(panelW, a.panelHeight())
 		winShow(true)
 	default:
 		winTopmost(false)
@@ -166,7 +177,7 @@ func (a *App) place() {
 // State：画面が 0.5 秒ごとに読む
 func (a *App) State() View {
 	devs := devViews()
-	v := View{Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version, Auto: readAuto(), Phone: phoneView()}
+	v := View{Devs: devs, AllowSecs: int(allowLeft().Seconds()), Live: liveView(devs), Version: version, Auto: readAuto(), Phone: phoneView(), Docked: winDocked()}
 	v.Last = v.Live.Last
 	a.mu.Lock()
 	v.Ask = askView(a.ask, a.others)
@@ -212,7 +223,35 @@ func (a *App) Fit(h int) {
 	shown := a.shown
 	a.mu.Unlock()
 	if shown == "panel" {
-		winPlace(panelW, a.panelHeight(), false)
+		winPlacePanel(panelW, a.panelHeight())
+	}
+}
+
+// FitAsk：頼みの窓の中身の高さ（説明の長さで変わる）。真ん中のまま高さだけ合わせる
+func (a *App) FitAsk(h int) {
+	if h < 240 || h > 640 {
+		return
+	}
+	a.mu.Lock()
+	same := h == a.askFit || a.shown != "ask"
+	if !same {
+		a.askFit = h
+	}
+	a.mu.Unlock()
+	if !same {
+		winPlaceCenter(askW, h)
+	}
+}
+
+// TogglePanel：右下のアイコンを押した。見えていて前にあるなら隠す・後ろや隠れているなら前に出す
+func (a *App) TogglePanel() {
+	a.mu.Lock()
+	hide := a.shown == "panel" && time.Since(a.frontAt) < 900*time.Millisecond // 押すと前の窓がタスクバーに移るので、直前まで前だったかを見る
+	a.mu.Unlock()
+	if hide {
+		a.HidePanel()
+	} else {
+		a.ShowPanel()
 	}
 }
 
@@ -220,6 +259,7 @@ func (a *App) HidePanel() {
 	a.mu.Lock()
 	a.panel = false
 	a.mu.Unlock()
+	winForgetPlace() // 次に出すときは右下から
 	a.place()
 }
 

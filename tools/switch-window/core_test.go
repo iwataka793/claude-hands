@@ -192,3 +192,24 @@ func TestCombo(t *testing.T) {
 	_, _ = raiseModes("pc-operate+pc-allow", set) // 常駐役が止まっている（試験では常に）：同じ強さで起こす
 	is("pc:operate")
 }
+
+// 残り 0 分のスイッチは、道具が動いていなくても窓がオフに戻す（2026-12-23）
+func TestExpireModes(t *testing.T) {
+	os.Setenv("HANDS_HOME", t.TempDir())
+	ip, pc := filepath.Join(devkit(), "iphone-mcp"), filepath.Join(devkit(), "pc-agent")
+	writeMode(ip, "operate")
+	writeMode(pc, "view")
+	old := time.Now().Add(-idleFor - time.Second)
+	os.Chtimes(filepath.Join(ip, "mode.txt"), old, old)
+	os.Chtimes(filepath.Join(pc, "mode.txt"), old, old)
+	os.WriteFile(filepath.Join(pc, "last-used.txt"), []byte("used"), 0o644) // PC は今使った
+	if got := expireModes(); len(got) != 1 || got[0] != "iPhone" {
+		t.Fatalf("戻したもの：%v", got)
+	}
+	if readMode(ip) != "off" || readMode(pc) != "view" {
+		t.Fatalf("iphone=%s pc=%s", readMode(ip), readMode(pc))
+	}
+	if got := expireModes(); len(got) != 0 {
+		t.Fatalf("2 回目：%v", got)
+	}
+}

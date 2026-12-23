@@ -280,7 +280,7 @@ func (a *App) tryHeight() int {
 		return tryH
 	}
 	max := tryMaxH
-	if wh := winWorkH() - 32; wh >= 200 && wh < max {
+	if wh := winWorkH() - 8; wh >= 200 && wh < max {
 		max = wh
 	}
 	if h > max {

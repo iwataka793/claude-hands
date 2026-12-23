@@ -17,9 +17,9 @@ import (
 // 窓の大きさ（画面の単位。拡大率は Windows 側で掛ける）
 const (
 	liveW  = 340
-	liveH  = 84
-	smallW = 112
-	smallH = 40
+	liveH  = 60
+	smallW = 88
+	smallH = 32
 	doneW  = 380
 	doneH  = 172
 	openH  = 340 // DONE を「詳しく」で開いたとき

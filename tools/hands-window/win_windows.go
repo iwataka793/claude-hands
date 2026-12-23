@@ -103,8 +103,7 @@ func winPlace(w, h int, keep bool) {
 		dpi = 96
 	}
 	pw, ph := int32(w)*int32(dpi)/96, int32(h)*int32(dpi)/96
-	m := int32(16) * int32(dpi) / 96
-	x, y := wa.R-pw-m, wa.B-ph-m
+	x, y := wa.R-pw, wa.B-ph // 右下にすき間なく付ける（スイッチの窓と同じ。2026-12-23）
 	if !keep {
 		moved = false
 	} else {
