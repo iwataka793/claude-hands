@@ -224,14 +224,14 @@ func (p *Phone) Ensure(ctx context.Context) (err error) {
 			onHold() // 台本（連動の口）が札を持った方に届くように（link.go）
 		}
 	}
-	list, err := ios.ListDevices()
-	if err != nil {
-		return fmt.Errorf("iPhone を探せません（Apple のドライバーがあるか）：%w", err)
-	}
+	list, listErr := ios.ListDevices()
 	pick, ok := pickDevice(list)
 	why := ""
-	if !ok {
+	if !ok { // サービスが止まっている（listErr）ときも、iPhone が LAN にいれば起動し直す
 		pick, ok, why = p.relistLocked(ctx)
+	}
+	if !ok && listErr != nil {
+		return fmt.Errorf("iPhone を探せません（Apple のドライバーがあるか）：%w", listErr)
 	}
 	if !ok && !p.lastWifi.IsZero() && time.Since(p.lastWifi) < wifiAsleepFor {
 		return errWifiAsleep
