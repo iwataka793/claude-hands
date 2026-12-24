@@ -88,8 +88,12 @@ function Restore() {
 }
 # 前の画面オフの記録（Kernel-Power 506）の理由。$t0 のあとに無ければ ''
 function OffReason($t0) { $e = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 506; StartTime = $t0 } -MaxEvents 1 -ErrorAction SilentlyContinue; if ($e) { (($e.Message -replace '\s+', ' ') -replace '.*Reason:\s*', '').Trim() } else { '' } }
-# いま起きているか（前の記録が 507＝出た、か）
-function Awake() { $e = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 506, 507 } -MaxEvents 1 -ErrorAction SilentlyContinue; -not $e -or $e.Id -eq 507 }
+# 起きてから何秒か（最後の記録が 507＝スリープや画面オフから出た、のとき）。まだ眠っている（506）なら -1
+function WakeAge() { $e = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 506, 507 } -MaxEvents 1 -ErrorAction SilentlyContinue; if ($e -and $e.Id -eq 507) { [int]((Get-Date) - $e.TimeCreated).TotalSeconds } else { -1 } }
+# 最後にさわってから何秒か。Idle は「最後にさわった時刻」（起動してからのミリ秒）で、秒数ではない
+# （2026-12-24 朝：Idle をそのまま 30 と比べていて、起きるたびに 5 秒以内でまた眠らせた。4 分で 18 回）
+function IdleAge() { $d = [int64][W.U]::GetTickCount() - [int64](Idle); if ($d -lt 0) { $d += 4294967296 }; [int]($d / 1000) }
+$stay = 120   # 起きたあと、ロックのままでも眠らせない秒数（パスワードを打つ時間）
 # スタートの「スリープ」と同じ命令（ScreenOff。記録の理由は Screen Off Request）で眠らせる。3 回まで。
 # **画面を消す時間を戻すのは、ロックを外してから**：先に戻すと、その瞬間に「放置で画面オフ」（Idle Timeout）になり、
 # 電源につないでいる間は放置ではスリープしない設定なので、画面が消えただけで朝まで動いたままだった（2026-12-22 夜。LOG.md 12-23）
@@ -111,9 +115,10 @@ for ($i = 0; $i -lt 12 -and -not $seen; $i++) { if (Get-Process -Name LogonUI -E
 if ($seen) {
   $slept = $false
   while (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) {
-    if ($slept) {   # スリープのあと：ロックを外すのを待つ（Claude モードには戻らない）。マウスなどで起きて、外さないまま 30 秒さわらなければ、また眠らせる
+    if ($slept) {   # スリープのあと：ロックを外すのを待つ（Claude モードには戻らない）。マウスなどで起きて、外さないまま、起きてからも最後にさわってからも 2 分たったら、また眠らせる
       Start-Sleep -Seconds 5
-      if ((Get-Process -Name LogonUI -ErrorAction SilentlyContinue) -and (Awake) -and (Idle) -ge 30) { L "awake but still locked, sleep again"; GoSleep }
+      $wa = WakeAge; $ia = IdleAge
+      if ($wa -ge $stay -and $ia -ge $stay -and (Get-Process -Name LogonUI -ErrorAction SilentlyContinue)) { L "awake $wa s, untouched $ia s, still locked, sleep again"; GoSleep }
       continue
     }
     Set-Content -LiteralPath $onf -Value (Get-Date -Format o)
