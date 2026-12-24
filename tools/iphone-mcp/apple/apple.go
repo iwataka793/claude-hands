@@ -6,6 +6,8 @@
 // 「Appleデバイス」を開くだけでは直らず、サービスを止めてから開くと 6 秒で一覧に出た（12-24 18:10）。
 //
 // 守り：一覧が空で、**家の LAN で iPhone の返事を確かめたときだけ**起動し直す。返事が無い（画面が消えている・家にいない）なら何もしない。
+// ふつうに画面が消えたときも、数十秒だけ「返事はあるのに一覧は空」になって、自分で戻る（12-24 18:38 の記録）。
+// なので、しばらく（Settle）待っても戻らず、まだ返事があるときだけ起動し直す。
 package apple
 
 import (
@@ -125,6 +127,7 @@ type Relister struct {
 	Restart func(context.Context) error // サービスを起動し直す
 	Listed  func() bool                 // 一覧に出たか
 	Every   time.Duration               // 続けて起動し直さない間（直らないときに繰り返さない）
+	Settle  time.Duration               // 起動し直す前に、自分で戻るのを待つ長さ
 	Wait    time.Duration               // 一覧に出るのを待つ長さ
 	Poll    time.Duration
 
@@ -140,6 +143,7 @@ const (
 	Fixed                   // 起動し直して、一覧に出た
 	NotFixed                // 起動し直したが、一覧に出ない
 	CantStart               // 起動し直せなかった
+	CameBack                // 待っている間に自分で戻った（起動し直していない）
 )
 
 // Try は、必要なときだけサービスを起動し直す
@@ -150,23 +154,36 @@ func (r *Relister) Try(ctx context.Context) (Result, error) {
 	if !r.OnLAN(ctx) {
 		return NotOnLAN, nil
 	}
-	if r.Listed() { // 聞いている間に出てきた
-		return Fixed, nil
+	if back, err := r.waitListed(ctx, r.Settle); back || err != nil {
+		return CameBack, err
+	}
+	if !r.OnLAN(ctx) { // 待っている間に返事が無くなった＝画面が消えただけ
+		return NotOnLAN, nil
 	}
 	r.last = time.Now()
 	if err := r.Restart(ctx); err != nil {
 		return CantStart, err
 	}
-	end := time.Now().Add(r.Wait)
-	for time.Now().Before(end) {
+	if back, err := r.waitListed(ctx, r.Wait); back {
+		return Fixed, nil
+	} else {
+		return NotFixed, err
+	}
+}
+
+// waitListed：一覧に出るのを d だけ待つ
+func (r *Relister) waitListed(ctx context.Context, d time.Duration) (bool, error) {
+	for end := time.Now().Add(d); ; {
+		if r.Listed() {
+			return true, nil
+		}
+		if time.Now().After(end) {
+			return false, nil
+		}
 		select {
 		case <-ctx.Done():
-			return NotFixed, ctx.Err()
+			return false, ctx.Err()
 		case <-time.After(r.Poll):
 		}
-		if r.Listed() {
-			return Fixed, nil
-		}
 	}
-	return NotFixed, nil
 }

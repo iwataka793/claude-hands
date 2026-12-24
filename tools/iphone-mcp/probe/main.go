@@ -583,29 +583,29 @@ func tryApple(how string) {
 	if how == "lan" {
 		return
 	}
-	first := true
+	restarted := false
 	r := &apple.Relister{
 		OnLAN: func(c context.Context) bool { return apple.OnLAN(c, 3*time.Second) },
 		Restart: func(c context.Context) error {
 			open, err := apple.Restart(c)
+			restarted = true
 			say("起動し直した（前に窓が開いていた＝%v）：%v", open, err)
 			return err
 		},
 		Listed: func() bool {
-			if how == "force" && first {
-				first = false
-				return false
+			if how == "force" && !restarted {
+				return false // 出ていても、出ていないことにして起動し直しまで通す
 			}
 			return listed()
 		},
-		Every: time.Minute, Wait: 25 * time.Second, Poll: 500 * time.Millisecond,
+		Every: time.Minute, Settle: 15 * time.Second, Wait: 25 * time.Second, Poll: 500 * time.Millisecond,
 	}
 	if how == "fix" && listed() {
 		say("一覧に出ているので、何もしない")
 		return
 	}
 	got, err := r.Try(context.Background())
-	say("結果＝%d（2＝直った） %v", got, err)
+	say("結果＝%d（2＝起動し直して直った・5＝自分で戻った・0＝返事なし） %v", got, err)
 	time.Sleep(15 * time.Second) // 開いてすぐ閉じると AMPDevicesAgent が落ちる
 	apple.CloseApp(context.Background())
 	for i := 0; i < 5; i++ {

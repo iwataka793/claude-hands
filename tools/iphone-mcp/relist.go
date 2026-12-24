@@ -32,6 +32,7 @@ var relister = &apple.Relister{
 	},
 	Listed: func() bool { _, ok := listedNow(); return ok },
 	Every:  3 * time.Minute,
+	Settle: 15 * time.Second,
 	Wait:   25 * time.Second,
 	Poll:   500 * time.Millisecond,
 }
@@ -50,8 +51,11 @@ func (p *Phone) relistLocked(ctx context.Context) (ios.DeviceEntry, bool, string
 		time.AfterFunc(15*time.Second, func() { apple.CloseApp(context.Background()) })
 	}
 	switch got {
-	case apple.Fixed:
+	case apple.CameBack, apple.Fixed:
 		if d, ok := listedNow(); ok {
+			if got == apple.CameBack {
+				return d, true, ""
+			}
 			appendTimeline(tlEntry{T: start, Hand: "iphone", Tool: "PC が iPhone を見失っていたので、Apple のサービスを起動し直した（続けます）", OK: true, Ms: time.Since(start).Milliseconds()})
 			return d, true, ""
 		}

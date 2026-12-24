@@ -12,8 +12,13 @@ func newR(onLAN bool, listedAfter int) (*Relister, *int) {
 	r := &Relister{
 		OnLAN:   func(context.Context) bool { return onLAN },
 		Restart: func(context.Context) error { restarts++; return nil },
-		Listed:  func() bool { n++; return listedAfter > 0 && restarts > 0 && n > listedAfter },
-		Every:   time.Hour, Wait: 60 * time.Millisecond, Poll: 5 * time.Millisecond,
+		Listed: func() bool { // 起動し直してから listedAfter 回目に出る（0 なら出ない）
+			if restarts > 0 {
+				n++
+			}
+			return listedAfter > 0 && n >= listedAfter
+		},
+		Every: time.Hour, Settle: 30 * time.Millisecond, Wait: 60 * time.Millisecond, Poll: 5 * time.Millisecond,
 	}
 	return r, &restarts
 }
@@ -42,10 +47,20 @@ func TestNotFixedDoesNotRepeat(t *testing.T) { // 直らないときに何度も
 	}
 }
 
-func TestCameBackWhileAsking(t *testing.T) { // 聞いている間に一覧に戻ったら、起動し直さない
+func TestCameBackByItself(t *testing.T) { // 画面が消えたときの、数十秒で自分で戻る形では起動し直さない（12-24 18:38）
 	r, n := newR(true, 0)
-	r.Listed = func() bool { return true }
-	if got, _ := r.Try(context.Background()); got != Fixed || *n != 0 {
+	k := 0
+	r.Listed = func() bool { k++; return k > 3 }
+	if got, _ := r.Try(context.Background()); got != CameBack || *n != 0 {
+		t.Fatal(got, *n)
+	}
+}
+
+func TestSleptWhileWaiting(t *testing.T) { // 待っている間に返事が無くなったら（画面が消えた）、起動し直さない
+	r, n := newR(true, 0)
+	k := 0
+	r.OnLAN = func(context.Context) bool { k++; return k == 1 }
+	if got, _ := r.Try(context.Background()); got != NotOnLAN || *n != 0 {
 		t.Fatal(got, *n)
 	}
 }
