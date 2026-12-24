@@ -606,6 +606,7 @@ func tryApple(how string) {
 	}
 	got, err := r.Try(context.Background())
 	say("結果＝%d（2＝直った） %v", got, err)
+	time.Sleep(15 * time.Second) // 開いてすぐ閉じると AMPDevicesAgent が落ちる
 	apple.CloseApp(context.Background())
 	for i := 0; i < 5; i++ {
 		time.Sleep(3 * time.Second)

@@ -46,7 +46,8 @@ func (p *Phone) relistLocked(ctx context.Context) (ios.DeviceEntry, bool, string
 	got, err := relister.Try(ctx)
 	slog.Info("relist", "result", int(got), "error", err, "took", time.Since(start).String())
 	if closeAppleApp {
-		apple.CloseApp(ctx)
+		// 開いてすぐ閉じると「Appleデバイス」の部品（AMPDevicesAgent）が落ちる（12-24 18:24）ので、落ち着いてから閉じる
+		time.AfterFunc(15*time.Second, func() { apple.CloseApp(context.Background()) })
 	}
 	switch got {
 	case apple.Fixed:
