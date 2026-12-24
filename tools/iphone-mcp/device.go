@@ -229,11 +229,15 @@ func (p *Phone) Ensure(ctx context.Context) (err error) {
 		return fmt.Errorf("iPhone を探せません（Apple のドライバーがあるか）：%w", err)
 	}
 	pick, ok := pickDevice(list)
+	why := ""
+	if !ok {
+		pick, ok, why = p.relistLocked(ctx)
+	}
 	if !ok && !p.lastWifi.IsZero() && time.Since(p.lastWifi) < wifiAsleepFor {
 		return errWifiAsleep
 	}
 	if !ok {
-		return fmt.Errorf("iPhone が見つかりません。USB でつなぐか、PC と同じ Wi-Fi で iPhone の画面をつけてください（ケーブルなしだと、画面が消えている間は見えたり見えなかったりする）")
+		return fmt.Errorf("iPhone が見つかりません。%s", why)
 	}
 	udid := pick.Properties.SerialNumber
 	dev, err := ios.GetDevice(udid)

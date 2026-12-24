@@ -35,6 +35,7 @@ import (
 	"github.com/danielpaulus/go-ios/ios/instruments"
 	"github.com/danielpaulus/go-ios/ios/testmanagerd"
 	"github.com/danielpaulus/go-ios/ios/tunnel"
+	"github.com/iwataka793/claude-hands/tools/iphone-mcp/apple"
 	"github.com/iwataka793/claude-hands/tools/iphone-mcp/mjpeg"
 	"github.com/iwataka793/claude-hands/tools/iphone-mcp/script"
 )
@@ -66,8 +67,13 @@ func main() {
 	benchF := flag.Bool("bench", false, "-wda のとき、部品の取り出し・押す・待つの秒数を測る（設定アプリで）")
 	watch := flag.Int("watch", 0, "トンネルを張ったまま見張る秒数")
 	port := flag.Int("port", 60305, "トンネルの PC 側の口（道具の 60205 とぶつからないように）")
+	appleF := flag.String("apple", "", "Apple のサービスの手当てを試す：lan（iPhone が LAN で返事をするかだけ見る）・fix（一覧が空で LAN にいるときだけ起動し直す）・force（空でなくても起動し直す。試験用）")
 	flag.Parse()
 	_ = pairDir
+	if *appleF != "" {
+		tryApple(*appleF)
+		return
+	}
 
 	list, err := ios.ListDevices()
 	if err != nil {
@@ -564,4 +570,45 @@ func bench(call func(method, path string, body any) ([]byte, error), sid string)
 func predQuote(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)
 	return strings.ReplaceAll(s, `'`, `\'`)
+}
+
+// tryApple：Apple のサービスの手当て（apple パッケージ）を、道具に入れる前に実機で試す
+func tryApple(how string) {
+	listed := func() bool { l, err := ios.ListDevices(); return err == nil && len(l.DeviceList) > 0 }
+	say("はじめ：一覧に iPhone が出ている＝%v", listed())
+	for i := 0; i < 3; i++ {
+		ts := time.Now()
+		say("LAN で返事＝%v（%.1f 秒）", apple.OnLAN(context.Background(), 3*time.Second), time.Since(ts).Seconds())
+	}
+	if how == "lan" {
+		return
+	}
+	first := true
+	r := &apple.Relister{
+		OnLAN: func(c context.Context) bool { return apple.OnLAN(c, 3*time.Second) },
+		Restart: func(c context.Context) error {
+			open, err := apple.Restart(c)
+			say("起動し直した（前に窓が開いていた＝%v）：%v", open, err)
+			return err
+		},
+		Listed: func() bool {
+			if how == "force" && first {
+				first = false
+				return false
+			}
+			return listed()
+		},
+		Every: time.Minute, Wait: 25 * time.Second, Poll: 500 * time.Millisecond,
+	}
+	if how == "fix" && listed() {
+		say("一覧に出ているので、何もしない")
+		return
+	}
+	got, err := r.Try(context.Background())
+	say("結果＝%d（2＝直った） %v", got, err)
+	apple.CloseApp(context.Background())
+	for i := 0; i < 5; i++ {
+		time.Sleep(3 * time.Second)
+		say("窓を閉じて %d 秒：一覧に出ている＝%v", (i+1)*3, listed())
+	}
 }
