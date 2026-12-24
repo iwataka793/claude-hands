@@ -70,7 +70,7 @@ jobs:
         run: |
           pip install -q playwright
           python3 ../hands-window/test/try_window.py
-      - name: スイッチと許可の窓の画面の試験（高さ・はみ出し・押しまちがい防止・Esc。2026-12-23）
+      - name: スイッチと許可の窓の画面の試験（高さ・はみ出し・1 回で始まる・Esc。2026-12-23）
         run: python3 ../switch-window/test/switch_window.py
       - name: LIVE の窓の Go の試験（外からの入口など）
         run: (cd ../hands-window && go mod tidy && go test -count=1 -v .)

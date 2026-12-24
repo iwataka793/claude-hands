@@ -4,7 +4,7 @@ $i = $src.IndexOf('function Restore()'); if ($i -lt 0) { 'NG 台本の形が変�
 if ($src -notmatch 'function Idle\(\) \{[^\r\n]*GetLastInputInfo[^\r\n]*; \$p\.t \}') { 'NG Idle の返す値が変わった（下のまねも直す）'; exit 1 }
 $src = $src.Substring($i)
 $d = Join-Path $env:TEMP 'claude-mode-test'; New-Item -ItemType Directory $d -Force | Out-Null
-$onf = Join-Path $d 'on.txt'; $slp = Join-Path $d 'sleep.txt'; $saved = Join-Path $d 'saved.txt'
+$onf = Join-Path $d 'on.txt'; $slp = Join-Path $d 'sleep.txt'; $saved = Join-Path $d 'saved.txt'; $runf = Join-Path $d 'run.txt'
 Add-Type -TypeDefinition @'
 using System; using System.Collections.Generic;
 namespace W { public static class U {
@@ -29,7 +29,7 @@ function Get-WinEvent { param($FilterHashtable, $MaxEvents, $ErrorAction)
 function Start-Sleep { param($Seconds) $global:Tick++; $global:Lock--; if ($global:Tick -eq $global:AskAt) { $global:OnSeen = Test-Path -LiteralPath $onf; Set-Content -LiteralPath $slp -Value x } }
 $bad = 0
 function T($name, $lock, $askAt, $reason, $wakeAt, $untouched, $want, $not, $woke = 0) {
-  [W.U]::Did.Clear(); $global:Lock = $lock; $global:Tick = 0; $global:AskAt = $askAt; $global:Reason = $reason; $global:WakeAt = $wakeAt; $global:IdleSec = $untouched; $global:WokeSec = $woke; $global:OnSeen = $false; Set-Content $saved x
+  [W.U]::Did.Clear(); $global:Lock = $lock; $global:Tick = 0; $global:AskAt = $askAt; $global:Reason = $reason; $global:WakeAt = $wakeAt; $global:IdleSec = $untouched; $global:WokeSec = $woke; $global:OnSeen = $false; Set-Content $saved x; Set-Content $runf $PID
   & ([scriptblock]::Create($src))
   $s = [W.U]::Did -join ' | '; $ng = @()
   foreach ($w in $want) { if ($s -notmatch $w) { $ng += "無い：$w" } }
@@ -47,4 +47,12 @@ T '起きて 5 秒。さわったことが数に入らなくても（12-24 朝�
 T '起きて 10 分、いまパスワードを打っている → 眠らせない' 90 7 'Screen Off Request' 25 3 @("ask 73.*$end") @('ask 73.*ask 73') 600
 T '起きたばかり（さわっている）なら眠らせない' 90 7 'Screen Off Request' 25 3 @("ask 73.*$end") @('ask 73.*ask 73') 3
 T 'スリープなしでロックを外す → 今までどおり' 20 0 '' 0 0 @($end) @('ask 73', 'set i.*set i')
+# あとから始めた Claude モードがあれば、前の方は何も戻さずに終わる（戻すと、新しい方の「画面を消さない」が消える）
+[W.U]::Did.Clear(); $global:Lock = 20; $global:Tick = 0; $global:AskAt = 0; Set-Content $saved x; Set-Content $runf 1
+& ([scriptblock]::Create($src)); $s = [W.U]::Did -join ' | '
+if ($s -match 'took over' -and $s -notmatch 'NetLan|release|set ' -and (Test-Path $saved)) { 'OK 新しい方に任せて終わる' } else { $bad++; 'NG 新しい方に任せて終わる'; $s }
+# 順番：ロック → アプリを閉じる → モニターを切る（前はアプリを 8 秒待ってからロックした。2026-12-24）
+$all = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'claude-mode.ps1'))
+$at = @('SetT $CONLOCK 0 0', 'rundll32.exe user32.dll,LockWorkStation', '$p.CloseMainWindow()', "`nMon 5;", 'NetWifi''', 'still open') | ForEach-Object { $all.IndexOf($_) }
+if ($at -notcontains -1 -and "$at" -eq "$($at | Sort-Object)") { 'OK 順番：画面を消さない設定 → ロック → 閉じる → モニター → Wi-Fi' } else { $bad++; "NG 順番 $at" }
 if ($bad) { exit 1 }; exit 0

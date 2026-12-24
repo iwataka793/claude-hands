@@ -47,7 +47,6 @@
     background:#1B1B22; border:1px solid var(--line2); color:var(--text); }
   .abtn:hover { border-color:#4A4A55; }
   .abtn:disabled { opacity:.4; cursor:default; border-color:var(--line2); }
-  .abtn.armed { background:var(--view); border-color:var(--view); color:#0E0E12; }
   button:focus-visible { outline:2px solid var(--view); outline-offset:1px; }
   .abtn.allow { background:rgba(255,138,61,.12); border-color:rgba(255,138,61,.45); color:var(--allow); }
   .abtn.on { background:rgba(61,214,140,.18); border-color:rgba(61,214,140,.45); color:var(--op); }
@@ -249,19 +248,18 @@ $('allowbtn').onclick = async () => {
   refresh();
 };
 
-// Claude モードはアプリを閉じるので、押しまちがいを防ぐ（2 回押し。4 秒で元に戻る）
+// Claude モード：1 回押せば始まる（2 回押しは 2026-12-24 にやめた。「押してもきかない」）。始まるまで押したことが分かるようにする
 let cmTimer = 0;
-function cmArm(on) {
+function cmBusy(on) {
   clearTimeout(cmTimer);
-  cmTimer = on ? setTimeout(() => cmArm(false), 4000) : 0;
-  $('cmbtn').classList.toggle('armed', on);
-  $('cmbtn').textContent = on ? 'もう一度' : 'START';
-  $('cmsub').textContent = on ? 'アプリを閉じてロックします' : 'ロックして画面を消す';
+  cmTimer = on ? setTimeout(() => cmBusy(false), 8000) : 0;
+  $('cmbtn').disabled = on;
+  $('cmbtn').textContent = on ? '開始中' : 'START';
+  $('cmsub').textContent = on ? 'まもなくロックします' : 'ロックして画面を消す';
 }
 $('cmbtn').onclick = async () => {
-  if (!cmTimer) { cmArm(true); return; }
-  cmArm(false);
-  await A().ClaudeMode();
+  cmBusy(true);
+  if (await A().ClaudeMode()) cmBusy(false); // 始められなかった（わけは下の帯に出る）
   refresh();
 };
 let phoneShowCode = false;

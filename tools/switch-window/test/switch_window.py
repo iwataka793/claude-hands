@@ -1,5 +1,5 @@
 """スイッチと許可の窓（frontend/index.html）を本物のブラウザで開いて確かめる（2026-12-23）。
-いろいろな状態で、高さが中身に合うか・文字がはみ出さないか・押しまちがいを防ぐ所が効くかを見る。
+いろいろな状態で、高さが中身に合うか・文字がはみ出さないか・ボタンが 1 回で効くかを見る。
 使い方：python3 test/switch_window.py [絵を置くフォルダ]（playwright と Chrome/Chromium が要る）"""
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
@@ -86,14 +86,13 @@ with sync_playwright() as p:
             el.screenshot(path=str(out / f"{n}.png"))
         # 動き
         if n == "arm":
-            if calls(pg, "ClaudeMode"):
-                ng.append("Claude モードが 1 回押しただけで始まった")
-            pg.click("#cmbtn")
             if len(calls(pg, "ClaudeMode")) != 1:
-                ng.append("Claude モードが 2 回目で始まらない")
-            pg.click("#cmbtn"); pg.wait_for_timeout(4300); pg.click("#cmbtn")
-            if len(calls(pg, "ClaudeMode")) != 1:
-                ng.append("時間がたっても 2 回目のままだった")
+                ng.append("Claude モードが 1 回押しただけで始まらない")
+            if not pg.is_disabled("#cmbtn") or pg.inner_text("#cmbtn") != "開始中":
+                ng.append("押したことが画面で分からない")
+            pg.wait_for_timeout(8200)
+            if pg.is_disabled("#cmbtn") or pg.inner_text("#cmbtn") != "START":
+                ng.append("8 秒たっても押せるように戻らない")
         if n == "idle":
             if not pg.is_disabled("#sbtn"):
                 ng.append("止めるものが無いのに ALL OFF が押せる")
@@ -125,5 +124,5 @@ main = {n: heights[n] for n in ("work", "idle", "allow", "msg", "arm", "option")
 if len(set(main.values())) != 1:
     ng.append(f"状態で窓の高さが変わる（動かした窓が跳ねる）：{main}")
 print({k: round(v) for k, v in heights.items()})
-print("NG\n" + "\n".join(ng) if ng else "OK スイッチと許可の窓：高さ・はみ出し・押しまちがい防止・Esc")
+print("NG\n" + "\n".join(ng) if ng else "OK スイッチと許可の窓：高さ・はみ出し・1 回で始まる・Esc")
 sys.exit(1 if ng else 0)
