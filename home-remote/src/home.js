@@ -3,7 +3,7 @@ import { MODES, FANS, RANGE, acBytes, acWave, lightWave, brightnessCode } from "
 import { SCENES } from "./scenes.js";
 
 export const START = {
-  ac: { on: false, mode: "heat", temp: { cool: 26, dry: 26, heat: 22 }, fan: "auto", offset: 0 },
+  ac: { on: false, mode: "heat", temp: { cool: 26, dry: 25, heat: 24 }, fan: "auto", offset: 0, swing: false, gentle: false, cut: false, clean: true },
   light: { on: false, brightness: 100 },
 };
 
@@ -54,7 +54,7 @@ export function queryState(id, st, room) {
   return { online: false, errorCode: "deviceNotFound", status: "ERROR" };
 }
 
-const acSend = (ac) => acWave(acBytes(ac.on ? { mode: ac.mode, temp: ac.temp[ac.mode], fan: ac.fan, offset: ac.offset } : { mode: "off" }));
+export const acSend = (ac, sleep = 0) => acWave(acBytes(ac.on ? { ...ac, temp: ac.temp[ac.mode], sleep } : { mode: "off" }));
 const clone = (x) => structuredClone(x);
 const setTemp = (ac, t) => {
   if (ac.mode === "auto") fail("inAutoMode");
@@ -76,6 +76,7 @@ export function run(id, command, p, st) {
       case "ThermostatSetMode":
         if (p.thermostatMode === "off") ac.on = false;
         else {
+          if (p.thermostatMode === "dry") ac.gentle = false; // 「除湿」はふつうの除湿。ひかえめは言葉を分けてある
           if (p.thermostatMode !== "on") ac.mode = G2M[p.thermostatMode] ?? fail("transientError");
           ac.on = true;
         }
@@ -128,18 +129,20 @@ export function run(id, command, p, st) {
   if (scene && name === "ActivateScene") {
     if (p.deactivate) fail("functionNotSupported");
     let cur = s;
-    const waves = [];
+    const waves = [], timers = [];
     for (const step of scene.steps) {
-      if (step.wave) {
-        waves.push(...[step.wave].flat());
-        if (step.set) cur = step.set(cur);
-      } else {
-        const r = run(step.id, step.command, step.params, cur);
+      if (step.timer) { timers.push(step.timer); continue; }
+      if (step.do) {
+        const r = step.do(clone(cur), acSend);
         cur = r.state;
         waves.push(...r.waves);
+        continue;
       }
+      const r = run(step.id, "action.devices.commands." + step.command, step.params, cur);
+      cur = r.state;
+      waves.push(...r.waves);
     }
-    return { state: cur, waves };
+    return { state: cur, waves, timers };
   }
   fail(scene ? "functionNotSupported" : "deviceNotFound");
 }

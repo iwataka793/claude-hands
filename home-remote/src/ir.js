@@ -4,7 +4,7 @@
 export const MODES = { auto: 0, cool: 1, fan: 3, heat: 4, dry: 5 };
 export const FANS = { auto: 0, quiet: 1, low: 3, medium: 6, high: 8 };
 export const RANGE = { cool: [18, 30], dry: [18, 30], heat: [16, 30] };
-const LIGHT = { on: 0xa6, off: 0xbe, night: 0xbc, brighter: 0xba, darker: 0xbb };
+const LIGHT = { on: 0xa6, off: 0xbe, night: 0xbc, brighter: 0xba, darker: 0xbb, favorite: 0xa2 }; // スリープタイマーは 0xaf（1 回で 60 分・続けて 2 回で 30 分・もう 1 回で解除）
 const HEAD = [0x14, 0x63, 0x00, 0x10, 0x10];
 
 const hex = (times) => {
@@ -18,8 +18,11 @@ const hex = (times) => {
 const bits = (data) => data.flatMap((b) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (b >> i) & 1));
 
 // ---- エアコン ----
-// s = { mode, temp, fan, offset }。auto は offset（標準から -2〜+2）、ほかは temp（℃）
-export function acBytes({ mode, temp, fan = "auto", offset = 0 }) {
+// s = { mode, temp, fan, offset, swing, gentle, cut, clean, sleep }
+//   auto は offset（標準から -2〜+2）、ほかは temp（℃）。gentle＝ひかえめ除湿、cut＝電流カット、
+//   clean＝止めたあとの自動の内部クリーン（買った時は入）、sleep＝おやすみタイマー（分。0 はなし）
+// どの印がどこに入るかは、2026-12-25 に本物のリモコン（AR-RFC5J）から 1 つずつ取って確かめた
+export function acBytes({ mode, temp, fan = "auto", offset = 0, swing = false, gentle = false, cut = false, clean = true, sleep = 0 }) {
   if (mode === "off") return [...HEAD, 0x02, 0xfd];
   if (!(mode in MODES) || !(fan in FANS)) throw new Error("知らない運転・風量");
   if (mode === "auto") {
@@ -34,9 +37,15 @@ export function acBytes({ mode, temp, fan = "auto", offset = 0 }) {
     offset = 0;
   }
   if (mode === "dry") fan = "auto"; // 除湿の風量は自動だけ（取扱説明書）
-  const p = [0x41, (temp - 8) * 8 + 1, MODES[mode], FANS[fan], 0, 0, 0, (offset * 10) & 0xff, 0x12, 0x03];
+  if (!Number.isInteger(sleep) || sleep < 0 || sleep > 720) throw new Error("おやすみは 12 時間まで");
+  const t = sleep ? 0x800 | sleep : 0;
+  const p = [0x41, (temp - 8) * 8 + 1, MODES[mode] | (sleep ? 0x10 : 0), FANS[fan] | (swing ? 0x10 : 0), t & 0xff, t >> 8, 0, (offset * 10) & 0xff,
+    0x12 | (cut ? 0x01 : 0) | (sleep ? 0x80 : 0), 0x02 | (clean ? 0x01 : 0) | (mode === "dry" && gentle ? 0x04 : 0)];
   return [...HEAD, 0xfe, 0x0b, ...p, -p.reduce((a, b) => a + b, 0) & 0xff];
 }
+// 1 回だけの合図。ハイパワーは押すたびに入・切、風向は 1 段動く（今どちらかは信号からは分からない）
+const ONCE = { powerful: 0x39, vane: 0x6c };
+export const acOnce = (k) => acWave([...HEAD, ONCE[k], ~ONCE[k] & 0xff]);
 
 export function acWave(data) {
   return hex([32, 16, ...bits(data).flatMap((b) => [4, b ? 12 : 4]), 4]);

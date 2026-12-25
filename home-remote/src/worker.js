@@ -119,8 +119,9 @@ export class Home extends DurableObject {
       try {
         const r = run(id, e.command, e.params ?? {}, st);
         // 家まで届いたと返事が来たときだけ、状態を変える
-        if (await this.sendHome(r.waves)) {
+        if (!r.waves.length || (await this.sendHome(r.waves))) {
           this.kv.put("state", r.state);
+          await this.setTimers(st, r);
           res = { ids: [id], status: "SUCCESS", states: queryState(id, r.state) };
         } else res = { ids: [id], status: "ERROR", errorCode: "deviceOffline" };
       } catch (x) {
@@ -131,6 +132,28 @@ export class Home extends DurableObject {
       out.push(res);
     }
     return out;
+  }
+
+  // ---- 時間がたったら切る ----
+  async setTimers(before, { state, timers = [] }) {
+    const t = this.kv.get("timers") ?? {};
+    for (const id of ["ac", "light"]) if (before[id].on && !state[id].on) delete t[id]; // 先に切ったら、残っている分は消す
+    for (const { id, minutes } of timers) minutes ? (t[id] = Date.now() + minutes * 60e3) : delete t[id];
+    this.kv.put("timers", t);
+    const next = Math.min(...Object.values(t));
+    if (Number.isFinite(next)) await this.ctx.storage.setAlarm(next); else await this.ctx.storage.deleteAlarm();
+  }
+  async alarm() {
+    const t = this.kv.get("timers") ?? {};
+    for (const [id, at] of Object.entries(t)) if (at <= Date.now() + 500) {
+      const [r] = await this.execute([{ devices: [{ id }], execution: [{ command: "action.devices.commands.OnOff", params: { on: false } }] }]);
+      const left = this.kv.get("timers") ?? {};
+      // 家につながらなければ 1 分おきにやり直し、10 分たったらあきらめる
+      if (r.status === "SUCCESS" || Date.now() - at > 600e3) delete left[id]; else left[id] ??= at;
+      this.kv.put("timers", left);
+    }
+    const next = Math.min(...Object.values(this.kv.get("timers") ?? {}));
+    if (Number.isFinite(next)) await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 60e3));
   }
 
   // ---- Google とつなぐ（OAuth の認可コードの流れ） ----

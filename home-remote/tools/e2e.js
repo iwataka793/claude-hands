@@ -57,6 +57,10 @@ assert.equal((await ask("QUERY", { devices: [{ id: "light" }] })).devices.light.
 broken = false; got.length = 0;
 const many = await Promise.all([20, 21, 22, 23].map((n) => exec("ac", "ThermostatTemperatureSetpoint", { thermostatTemperatureSetpoint: n })));
 assert.ok(many.every((x) => x.status === "SUCCESS")); assert.equal(got.length, 4); log("続けて 4 つ来ても、順に全部送る");
+got.length = 0;
+assert.equal((await exec("scene:bed", "ActivateScene", { deactivate: false })).status, "SUCCESS"); assert.equal(got.length, 2);
+assert.equal((await exec("scene:lightoff30", "ActivateScene", { deactivate: false })).status, "SUCCESS");
+assert.equal((await exec("scene:notimer", "ActivateScene", { deactivate: false })).status, "SUCCESS"); log("寝るよ・タイマー・取り消しが通る");
 for (let i = 0; i < 5; i++) await form("/oauth/auth", { client_id: "cid", redirect_uri: back, pass: "x" });
 assert.equal((await form("/oauth/auth", { client_id: "cid", redirect_uri: back, pass: "aikotoba" })).status, 403); log("合言葉を 5 回まちがえると 15 分止まる");
 await ask("DISCONNECT");

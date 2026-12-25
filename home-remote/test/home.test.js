@@ -57,3 +57,35 @@ test("機器の一覧：id が重ならず、元の状態を書き換えない",
   cmd("ac", "OnOff", { on: true });
   assert.equal(JSON.stringify(START), before);
 });
+
+const scene = (id, st = START) => run("scene:" + id, "action.devices.commands.ActivateScene", { deactivate: false }, st);
+test("ひかえめ除湿 → そのあとの「除湿」はふつうの除湿に戻る", () => {
+  const a = scene("gentle");
+  assert.equal(bytes(a.waves[0])[16], 0x07);
+  assert.equal(bytes(cmd("ac", "ThermostatSetMode", { thermostatMode: "dry" }, a.state).waves[0])[16], 0x03);
+});
+test("寝るよ → 豆電球とおやすみ 3 時間", () => {
+  const w = scene("bed").waves.map(bytes);
+  assert.equal(w[0][2], 0xbc);
+  assert.deepEqual([w[1][9] & 0x30, w[1][11] | (w[1][12] << 8)], [0x10, 0x800 | 180]);
+});
+test("スイングは覚えていて、温度を変えても続く。止めてと言えば止まる", () => {
+  let s = scene("swing").state;
+  assert.equal(bytes(cmd("ac", "ThermostatTemperatureSetpoint", { thermostatTemperatureSetpoint: 22 }, s).waves[0])[10], 0x10);
+  assert.equal(bytes(scene("noswing", s).waves[0])[10], 0);
+});
+test("タイマーは信号を送らず、時間だけ頼む", () => {
+  const r = scene("lightoff30");
+  assert.deepEqual([r.waves.length, r.timers], [0, [{ id: "light", minutes: 30 }]]);
+});
+test("全部のシーンが動き、送る信号はどれも正しい形", () => {
+  for (const d of devices().filter((x) => x.id.startsWith("scene:"))) {
+    const r = run(d.id, "action.devices.commands.ActivateScene", { deactivate: false }, START);
+    for (const w of r.waves) assert.equal(decode(w)[0].rest, 0, d.id);
+    assert.ok(r.waves.length || r.timers.length, d.id);
+  }
+});
+test("声の名前が、ほかの名前と重ならない", () => {
+  const all = devices().flatMap((d) => [...new Set(d.name.nicknames)]);
+  assert.equal(new Set(all).size, all.length);
+});
