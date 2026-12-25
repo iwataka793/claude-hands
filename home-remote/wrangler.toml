@@ -1,0 +1,23 @@
+name = "home-remote"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+# 記録に中身（合言葉・鍵）は出さない。命令の名前と結果だけを出す
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "HOME"
+class_name = "Home"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Home"]
+
+# 秘密の値（wrangler secret put で入れる。ここには書かない）
+#   LOGIN_PASS     … Google とつなぐときに、カオルが 1 回だけ入れる合言葉
+#   CLIENT_ID・CLIENT_SECRET … Google の画面に登録する組
+#   RELAY_KEY      … 家のマイコンが名乗る鍵
+#   GOOGLE_PROJECT … Google Home の自作の連携の番号（戻り先の確かめに使う）
