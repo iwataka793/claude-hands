@@ -5,10 +5,25 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-25 15:20：前にできなかったことを、小さな公開作品から探し直した（調べただけ。まだ何も試していない）
+
+探し方：過去のチャットとメモから「できなかったこと」を集め、スイッチサイエンスのブログ 415 本の題名と、GitHub の AtomS3R・ESP32 の作品（★ 0〜6 が多い）を直接見た。説明書は読んだが、カオルの機器では未確認。
+
+- **PC**：GedasFX/esp32-usb-waker（下の 1 番の手本）
+- **PS5 を完全に電源オフから起こす**：AdikX83/ps5-wake-esp32（ESP32-C6 用）と Vaibhav91one/ps5-esp32-remote（元祖 ESP32 用・キー入力と状態の読み取りも）が、それぞれ完全オフから起きたと書いている。一方 indieisaconcept/wake-on-pad は「完全オフは返事なし」と書いていて食い違う（PlayStation 側は未試験とも書いている）。**AtomS3R（S3）では不可**（Bluetooth Classic が無い）。候補は ATOM Lite（元祖 ESP32・1,793 円）か NanoC6（1,342 円・動く見込みとだけ記載）
+- **Switch 2 を起こす**：wake-on-pad が実機で確認（元祖 ESP32）
+- **iPhone を開発者用の入口なしで動かす**：jglwiz/iphone-use（Windows・MCP・MIT。画面は AirPlay、操作は Bluetooth か USB のマウスとキーボード。iPhone に線なしの Bluetooth でも実機で確認）。検証済みの基板は USB の口が 2 つ。AtomS3R は 1 つなので直しが要る。chenshaorong0118/apple-hid-agent は本物のタッチとして動くが、Linux が要る・GPL
+- **掃除機 eufy G30**：FlorianHoelzel/robovac-g30（家の中の通信だけで操作・電池と状態も読む。T2253 用。カオルの機種の型番は要確認）。鍵を取るのに eufy のログインが要る
+- **Claude の様子を画面に出す**：icefoxj/claude-monitor（AtomS3R・PC で動く Claude Code 用。このチャットには直しが要る）。Claude デスクトップの公式の口は anthropics/claude-desktop-buddy の REFERENCE.md
+- **Claude がマイコンを直接書き換えて試す**：SWITCHSCIENCE/mcp-micropython-bridge。Claude から機器を動かす作りの見本は s1mb1o/stb-buddy（AtomS3R・MCP・赤外線。合言葉が無いのでそのままは使わない）
+- まだ使えない：RoomToneANC（ファンのような低い音を打ち消す。計算だけの段階）、nobody_home（Wi-Fi の電波で人の有無。部屋での合わせがまだ）
+- **ATOMIC RS232 Base（モニター用に考えていた物）は、スイッチサイエンスで在庫なし**（12-25）
+
 ## 2026-12-25 15:05：これからやること（忘れないための一覧。済んだら消す）
 
 1. **AtomS3R が届いたら（12-26 の予定）**：PC がスリープ中も USB-C から電気が来るか → キーで起きるか（Claude の側で 10 回くり返して記録。10 回中 10 回で合格）
-   - **注意**：ESP32-S3 の標準の Arduino 用ライブラリでは、スリープ中の PC を起こせないという報告がある。起こす合図（USB のリモートウェイクアップ）を出せる作りにする。手本は nonoo/esp-remote-wakeup（ESP-IDF）
+   - **注意**：ESP32-S3 の標準の Arduino 用ライブラリでは、スリープ中の PC を起こせないという報告がある。起こす合図（USB のリモートウェイクアップ）を出せる作りにする。**手本は GedasFX/esp32-usb-waker（MIT・ESP-IDF 6.1。`/wake`・`/sleep`・`/status`、合言葉つき。ふたを閉じて眠った Windows ノートを約 3 秒で起こした実例）**
+   - 手本の注意：眠っている間に挿しても起こせない（PC が起きている間に挿す）。マイコンの自動ライトスリープは使わない（USB が目覚めなくなる）
    - カオルがやること：USB-C でつなぐ・2.4GHz の Wi-Fi の名前とパスワードを本体に入れる（チャットには書かない）
 2. 起こせたら：スマホの「起こす」「スリープ」、Claude が起こすときは iPhone で 1 回許可、Claude モードの置き換え（ロックなし・モニターは消す・使い終わったら眠る）
 3. OK Google（Matter）で起こす → 照明・エアコン（RS-WFIREX4）→ モニター・スピーカー
