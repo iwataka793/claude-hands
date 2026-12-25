@@ -5,6 +5,14 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-25 13:58：スタートの電源メニューから「シャットダウン」を隠した（カオル「やって」）
+
+- きっかけ：08:57:55 にカオルが間違えてシャットダウンを押し、13:50 にふたを開けてつけ直した。電源が切れると、ふたを閉じたままでは起動できない（スリープならマウスで起きる）。マイコンでも起こせない
+- 変えた所：`HKLM\\SOFTWARE\\Microsoft\\PolicyManager\\default\\Start\\HideShutDown` の value を 0 → 1（管理者の権限。UAC はカオル）。**戻すときは 0**
+- 確かめ：Windows 11 Home（10.0.26300）でも、再起動なしですぐ効いた。メニューに残ったのは「ロック・スリープ・再起動」（画面で確認）
+- 残っている切り方：Alt+F4・Win+X・Ctrl+Alt+Del・`shutdown` など（この設定が効くかは見ていない）。Windows の大きな更新で 0 に戻ったら入れ直す
+- 高速スタートアップのシャットダウンは LastBootUpTime が変わらず、記録では「スリープ」（Kernel-Power 42）に見える。見分けるのは Winlogon 7002（サインアウト）と、次の Kernel-Boot 27 の boot type 0x1
+
 ## 2026-12-24 夜：PC が iPhone を見失ったら、道具が自分で Apple のサービスを起動し直す（カオル「なおしておきましょうか」）
 
 - 形：iphone-mcp が一覧（usbmux）を見て空のとき → iPhone が LAN で返事をするか（mDNS `_apple-mobdev2._tcp` ＋ 62078）→ **15 秒待っても戻らず、まだ返事がある**ときだけ、AppleDevices と AppleMobileDeviceProcess を止めて「Appleデバイス」を開き直す → 一覧に出たらそのままつなぐ。開いた窓は 15 秒後に閉じる（前から開いていたら閉じない）。続けては 3 分に 1 回まで。TIMELINE に残る
