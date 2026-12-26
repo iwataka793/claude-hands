@@ -360,6 +360,7 @@ func (a *App) startup(ctx context.Context) { a.ctx = ctx }
 func (a *App) domReady(ctx context.Context) {
 	winPrepare()
 	go a.loop()
+	awayStart() // 外から使うとき：作業中は眠らせない・Claude を開く（away.go）
 	go a.remoteLoop() // 外からの入口（remote.go：スマホから見る・止める）
 }
 
