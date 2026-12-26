@@ -5,6 +5,13 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-27 01:55：PS5 と Switch 2 を動かす（調べただけ。まだ買っていない）
+
+- **ATOM Lite（元祖 ESP32）1 個で両方いける見込み**。indieisaconcept/wake-on-pad（12-06 の版）は元祖 ESP32 1 個で Switch 2 と PS5 の両方を起こす。ATOM Lite での実例は見つけていない
+- PS5：起こす＝登録済みのコントローラーのふり（Bluetooth Classic。AtomS3R では不可）。完全オフからは Vaibhav91one/ps5-esp32-remote と AdikX83/ps5-wake-esp32 が「起きた（試験済み）」、wake-on-pad は「返事なし」で食い違い。ps5-esp32-remote は**キーボードのふりでメニューの操作**もできる（起こす役と同時には動かず、切り替えに約 30 秒）
+- Switch 2：起こす合図は BLE だけ（登録済みの Joy-Con 2 の HOME の電波をまねる）。**12-25 の「AtomS3R では不可」は PS5 だけの話**。操作は NoxLoveYa/esp32-procon-bridge（元祖 ESP32 が Pro コントローラーのふり）。Switch 2 は電源の状態を読めない
+- 準備：DualSense を USB で PC につないで番号を読む（**PC に Bluetooth で登録しない**。PS5 の登録が消える）／Joy-Con 2 の HOME をマイコンのそばで 1 回押す
+
 ## 2026-12-27 01:50：外の iPhone をマイコンで動かす（調べただけ。まだ買っていない・試していない）
 
 - onehumanbeing/esp32-iphone-agent の 12-26 の版を読んだ。10 月の説明書から変わった所：アプリは App Store にある（Mac でのビルドは不要）／**操作は USB か Bluetooth を選べる**／日本語は貼り付けか専用キーボードで入る（前の「英数字だけ」は古い）
