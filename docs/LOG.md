@@ -5,6 +5,12 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-27 02:00：これから先も広く使えるマイコンか（調べただけ）
+
+- **AtomS3R（USB のキーボードのふり・新しい Bluetooth）＋ ATOM Lite（古い Bluetooth）で、お互いの足りない所が埋まる**。どちらも Wi-Fi・赤外線・部品をつなぐ口がある
+- 1 個で全部入りの新しいチップ ESP32-S31（Wi-Fi 6・Bluetooth 新旧両方・USB・Zigbee/Thread）は 2026-07 から量産。今回は選ばない：PS5・Switch 2 の作例は元祖 ESP32 用、国内で売っているケース付きの完成品と技適の表示を確かめられなかった。出てきたら見直す
+- ATOM Lite の電源は机の下の USB 充電器の空き（USB-A）
+
 ## 2026-12-27 01:55：PS5 と Switch 2 を動かす（調べただけ。まだ買っていない）
 
 - **ATOM Lite（元祖 ESP32）1 個で両方いける見込み**。indieisaconcept/wake-on-pad（12-06 の版）は元祖 ESP32 1 個で Switch 2 と PS5 の両方を起こす。ATOM Lite での実例は見つけていない
