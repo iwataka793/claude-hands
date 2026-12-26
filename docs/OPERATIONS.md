@@ -64,6 +64,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 - ファイルを置く・読む（デスクトップアプリの橋渡し：device_commit_files・device_stage_files）
 - 画面を見てクリックする（computer use）：上の道具でできないときだけ
 - **作業のまとまり（hands）**：PC・ファイル・iPhone の中身を変える作業と、**iPhone の画面を何手も動かす作業**は、始める前に `hands action=start title=…`、終わったら `hands action=done`（DONE の報告をカオルに見せる）。iPhone の自動ロックは、この間だけ道具が「なし」にして done で戻す（2026-12-07〜。[MCP.md](MCP.md)「処理中にロックさせない」）。戻すときは `hands action=undo task=…`（[PC.md](PC.md) の「作業のまとまり」）
+- **PC が眠っていて道具が見えないとき**：カオルに「起こして」と頼む前に、home-remote の `wake` の枝に push して聞く（LOG.md の 2026-12-26 16:05）。「はい」で起きて、Claude デスクトップも自分で開く
 - どの道具も、カオルのスイッチ（デスクトップの「Claude 操作スイッチ」）の範囲でだけ動く。足りないと「許可しますか？」の窓が出る
 
 ---

@@ -5,6 +5,21 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-26 16:05：外から PC を起こして Claude が使う道が通った（Claude モードの代わり）
+
+- カオル「外出した時外で動かせるかが今回の核」。**決めた分け方**：家の物と PC の起こす・スリープ＝リモコン（repo home-remote）、Claude への許可・ALLOW＝HandsKey。HandsKey の SLEEP・CLAUDE MODE とスイッチの窓の CLAUDE MODE は、下の残りを確かめてから外す
+- **Claude が PC を使いたいとき**（PC が眠っていて道具が見えない）：home-remote の `wake` の枝に、何のためかを書いた空のコミットを push する → カオルのリモコンに「ClaudeがPCを起こしていいですか？」→「はい」で起きる → 1 分ほどで道具がつながる。やり方は home-remote の docs/LOG.md の 12-26 15:30
+- **LIVE の窓に足した（tools/hands-window/away.go・pc-136）**。記録は `devkit\hands\away.log`
+  - 道具が最後に動いてから 15 分は、PC を眠らせない（画面も消さない。この PC は画面が消えるとその秒に眠るため）
+  - マイコンが起こしたあとに押す F24 を受けて、Claude デスクトップが閉じていたら開く
+  - LIVE に入れた理由：サインインすると自動で始まって残る。入れ替えを Claude ができる（PC.md の「LIVE の exe だけを新しくするとき」）
+- 確かめた（通し）：Claude を閉じる → 16:01:33 スリープ → 頼み → 16:03:36 起きる → 16:03:41 に Claude が自分で開く → つながった。ロックなし（PIN なし）
+- 1 回目に開かなかったわけ：マイコンのキーボードの説明書きが 0x65 までで、F24（0x73）が範囲の外 → Windows が捨てていた
+- 今日 PIN が出たのは、14:28 に入った Claude モードがかけたロックが残っていたため。DelayLockInterval は 0xffffffff のまま
+- モニター（JAPANNEXT）の DDC：電源（D6）は 01・04・05 だけ。待機（02・03）は効かない。04・05 で切ると PC からはつけ直せない。明るさ 0 と戻すのは効く。黒い画面を出す案はやめた（外で使うのが目的なので要らない）
+- PowerShell の注意：`H` は Get-History の別名。短い名前の関数は作らない（12-25 の AC と同じ）
+- 残り：作業が終わったあと自分で眠るか・30 分を超える作業で眠らないか（away.log と Kernel-Power 506 で見る）・再起動したあと（PIN を入れるまで Claude は開けない）
+
 ## 2026-12-25 16:05：自作の Google 連携を、別の非公開 repo `iwataka793/home-remote` に分けた
 
 - 理由：Cloudflare の GitHub アプリは、選んだ repo のコードの書き換え・管理まで許可を求める。PC を動かす道具のある claude-hands には渡さない（home-remote だけを許可する）
