@@ -5,6 +5,13 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-27 02:10：マイコンの穴を埋める物を、店を決めずに探し直した（調べただけ）
+
+- きっかけ：カオル「スイッチサイエンスのブログ見てそれに固まってるのではないか？」→ そのとおり寄っていた
+- **広さで選ぶなら Raspberry Pi 5（1GB）**：Bluetooth の新旧両方・Wi-Fi・LAN・USB・Linux。PS5 を完全オフから（ferrets6/ps5-pi-web-keyboard は Pi 2＋CSR のドングルで試験済み。JordiMa/pywakepsx-on-bt は Pi 3/4/5 の内蔵 Bluetooth で確認済みと記載）、Switch 2 を起こす（Jasstkn/switch2-wake）、USB の映像取り込みで画面も見られる。値段は 9,900 円前後（別に電源・SD・ケース）。Zero 2 W は品切れが続く
+- **PS5 の完全オフは前より確か**：「起きない」という報告（Slim・12.40）は、コントローラーから本体の番号を読み違えていたのが原因で、直したら起きた（gamahacka/ps5-wake-bluetooth-linux の issue 1、12-14）。番号はペアリングの一覧（0x0b）から読む
+- Switch 2 を起こすだけなら今の AtomS3R（S3 で使えると amdydesign/switch2-waker に記載）。MicroPython では Bluetooth の番号を変えられないので、作り直しが要る
+
 ## 2026-12-27 02:00：これから先も広く使えるマイコンか（調べただけ）
 
 - **AtomS3R（USB のキーボードのふり・新しい Bluetooth）＋ ATOM Lite（古い Bluetooth）で、お互いの足りない所が埋まる**。どちらも Wi-Fi・赤外線・部品をつなぐ口がある
