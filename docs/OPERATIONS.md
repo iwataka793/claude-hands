@@ -251,13 +251,13 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 ## 6. SideStore / LiveContainer の注意
 
 - **期限の更新は、ショートカット DevKitRefresh6 → SideInstaller の「Refresh All Apps」（2026-12-30〜）**。3 つ（LiveContainer・WebDriverAgent・SideInstaller）をまとめて延ばす。LocalDevVPN がつながらなくても、Wi-Fi なら自分でつながる
-  - きっかけ：毎日 21:00 **または** 家の Wi-Fi に接続。前の成功から **4 日**たっていて Wi-Fi があるときだけ動く
+  - きっかけ：毎日 21:00 **または** 家の Wi-Fi に接続。前の成功から **1 日**たっていて Wi-Fi があるときだけ動く（2026-12-31 にカオルが 4 → 1。下の「自動更新」の行の「4 日」は前の値）。日数が足りずに止まった時も、成功した時も、何も出ない
   - 成功＝返事に「3／3 個」が入っているとき。そのときだけ `devkit-refresh-last.txt` に日付を書く（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\`）。それ以外は通知「アプリ更新に失敗」を出して止まる。1 つも更新できないときは動作そのものがエラーになり、日付は書かれない
   - **アプリの数を変えたら、ショートカットの「3／3 個」も直す**（直さないと、成功しても失敗の通知が出る）
   - SideInstaller が更新できるのは、元の IPA を持っているアプリだけ。`/Documents/Custom/` に 3 つ置いてある（消さない）。アプリの版を上げたら、同じ版の IPA に置き換える
   - 失敗の通知が来たら：SideInstaller →「マイアプリ」→「すべて更新」。パスワード・確認コードはカオル。-22406 は「パスワードが違う」（歯車 → アカウントの行を左へなぞる →「編集」）
   - 期限を確かめる：`devkit\pymd3\Scripts\python.exe -m pymobiledevice3 provision list`。古いプロファイルも残るので、同じアプリの中でいちばん新しい CreationDate を見る（UTC）。SideInstaller が動いている間は、Wi-Fi のつながりが一度切れる
-  - 数分後に試すとき：時刻のきっかけを数分後にし、「4 より小さい」を 0 にする → 終わったら両方戻す（日付のファイルを PC で書き換えても、iPhone に届くのを待つことになる）
+  - 数分後に試すとき：時刻のきっかけを数分後にし、「1 より小さい」を 0 にする（または、iPhone のファイルのアプリで日付のファイルの名前を変えて外す。無ければ日数を見ずに更新する。2026-12-31 に確認） → 終わったら両方戻す（日付のファイルを PC で書き換えても、iPhone に届くのを待つことになる）
   - SideInstaller の記録（歯車 → アクティビティログ）の「コピー」は押さない（道具で押すと、同じ行の「消去」も効いて消えた）。画面を読む
 - 下の SideStore の更新の話は 2026-12-30 までのやり方。SideStore は LiveContainer に同梱されているので残っているが、更新には使っていない
 - SideStore は LiveContainer 同梱版（0.6.4-20260714、LiveContainer/SideStore の ddf08f58）
