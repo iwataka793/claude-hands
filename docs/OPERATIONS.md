@@ -96,6 +96,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 | `devkit\iphone-backup\` | iPhone の PC バックアップ（暗号化なし・約 4 GB・個人の情報。2026-12-04 にカオルが「置いたまま」に決めた）。中を読むため（MCP.md の「PC のバックアップ」）。横の iphone-backup.out.log・.pid は最後に取った回の記録 | 消さない（repo・クラウド・チャットに中身を出さない） |
 | `devkit\downloads\probe\` | 試しの道具 probe.exe（Releases の probe-N）と、その結果の絵（probe-shot.png・probe-sheet.jpg。iPhone の画面が写る）。試すときだけできる | 試しが済んだら Claude が片付ける（2026-12-04 の分は取り置きへ送った） |
 | `devkit\setup\` | go.bat / go.ps1（道具が無いときの古いやり方。[GOBAT.md](GOBAT.md)）・config.ps1（ID など。公開しない）・files\・記録 | 消さない |
+| `devkit\iphone-renew\` | iPhone の期限を延ばすプログラム（6 章）・renew.log・state.json・topic.txt（通知の話題の名前。repo に書かない）（2026-12-30） | 消さない（消すと iPhone の期限が切れる） |
 | `devkit\installers\` | **2026-12-05 から空（README.txt だけ）**。入れ直し用（.mcpb・pc-switch.zip・iloader の .msi・Apple Devices・WDA の .ipa など）は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/installers/` に移した。使うときだけ `rclone copy onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/installers/<名前> %USERPROFILE%\devkit\installers\` で落とし、使い終わったら消す | 新しい版は OneDrive に上げ、古い版は OneDrive から消す |
 | Claude の拡張機能 | `AppData\Local\Claude-Data\…\Claude Extensions\local.mcpb.iwataka793.iphone-dev-kit`・`…pc-dev-kit`（.mcpb を入れるとできる）。2026-11-26 に名前を claude-hands に変えたが、拡張機能の中の名前（iphone-dev-kit・pc-dev-kit）はそのまま（変えると別の拡張機能として二重に入るため）。見える名前は「iPhone（claude-hands）」「PC（claude-hands）」 | 触らない（入れ直しは設定の画面から） |
 | `ドキュメント\pwtest-docker-code.zip` | Docker に残っていた pwtest（2026-02 の PC 版。CityRank の前身）のイメージ 3 つ（cloudv2:run・cloudv2:test・pwtest-core）から取り出した Python のコード。ほかに写しが無かったので残した | カオルが決める |
@@ -250,6 +251,12 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 
 ## 6. SideStore / LiveContainer の注意
 
+- **期限の更新は PC の iphone-renew がやる（2026-12-30〜。SideStore・ショートカットは使わない）**：`devkit\iphone-renew\`。元は `tools/iphone-renew`、Releases の renew-N
+  - 見る：`iphone-renew.exe status`（今の期限だけ。Apple にはつながない）・`renew.log`（1 回 1 行）・タスク「iPhone 期限の更新」
+  - 今すぐ延ばす：`iphone-renew.ps1 -Force`。数分後に自動で試す：`register-task.ps1 -TestAt 12:35 -TestArgs '-LeftDays 8'`（失敗の試しは `'-TestFail'`）→ 終わったら `-RemoveTest`
+  - 終わりのコード：3 保存したログインが無い・4 確認コード（iloader で Sign in をやり直す）・6 ログイン・9 iPhone が見えない・11 アプリの登録が無い（iloader で入れ直す）・12 今のアプリと合わない・13／14 延びていない
+  - Apple がログインの決まりを変えたら、iloader の新しい版の部品（isideload）に合わせて Cargo.toml と名乗り（client_info）を直す
+- 下の SideStore・DevKitRefresh6 の更新の話は、2026-12-30 までのやり方（DevKitRefresh6 のきっかけは 2 つともオフ）
 - SideStore は LiveContainer 同梱版（0.6.4-20260714、LiveContainer/SideStore の ddf08f58）
 - **本番ビルドでも DEBUG が有効**で、署名の準備のときに PlugIns の中の「.xctest」を含む名前のものを黙って消す（log/2026-11.md の 11-24）。テスト部品を含むアプリは名前から `.xctest` を外す（`tools/wda-sidestore/make_ss_ipa.py`）
 - **PlugIns に「.appex」でないものを入れない**：入れるときは PlugIns の中の束を全部「拡張」として表に書くが、更新（Refresh）は .appex だけを数えて表と比べ、合わないとエラー 1408「App Extensions in DB and Disk are matching: false」で断る。同じ Refresh All の中のほかのアプリ（LiveContainer も）まで同じエラーで失敗する（LOG 2026-12-02）。WebDriverAgent はテスト本体を PlugIns の外に出した形で入れる
