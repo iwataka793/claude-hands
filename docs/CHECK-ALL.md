@@ -6,7 +6,7 @@
 ## A. 日にちが決まっているもの
 
 - 12/6 朝 4 時半ごろ：容量の点検（pc-90）が、OneDrive の新しい名前（`2_移したデータ（本体はクラウドだけ）/claude-hands/downloads-auto`）で動いたか。`pc_status` の「容量の点検」の時刻と、14 日たった devkit\downloads があればその行き先（LOG.md の 12-05 夜）
-- **1/1 の 21 時過ぎ**：DevKitRefresh6 が、カオルが何もしなくても更新したか（SideInstaller の期限が 1/8 になっていれば成功。LOG.md の 12-31 02:46）。済んだら「DevKitRefresh6 3」（直す前の控え）と PC の `devkit\iphone-mcp\backup\lc-20261230`、iCloud の `devkit-refresh-last-1230.txt`・`-1213.txt` を消すかをカオルに聞く
+- **1/1 の 21 時過ぎ**：DevKitRefresh6 が、カオルが何もしなくても更新したか（SideInstaller の期限が 1/8 になっていれば成功。LOG.md の 12-31 02:46）。済んだら「DevKitRefresh6 3」（直す前の控え）と PC の `devkit\iphone-mcp\backup\lc-20261230` を消すかをカオルに聞く
 - **pc-138（HandsKey に様子が出ない直し）**：カオルが `devkit\downloads\pc-138\pc-switch\pc-setup.bat` を 1 回押す（まだ）→ HandsKey を開き直して、時刻とスイッチの行が出るか
 
 ## B. 前から残っているもの
