@@ -442,6 +442,7 @@ func (a *App) sendStatusP(re string, ok *bool, msg string, prio int) {
 		st.ClaudeAt = t.UnixMilli()
 	}
 	st.ClaudeOn = claudeOn(time.Now())
+	fitStatus(&st) // 中継の上限（1 通 4,096 バイト）に入る大きさにする
 	sendPhoneP(st, prio)
 }
 
