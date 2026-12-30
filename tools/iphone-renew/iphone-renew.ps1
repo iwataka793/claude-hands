@@ -2,15 +2,15 @@
 # 決まり：成功は「iPhone の中の期限を読み直して、本当に延びていた」ときだけ（判定は iphone-renew.exe）。黙って止まらない。
 #   ふつう（タスク スケジューラから 3 時間ごと）：残り 4 日を切っていたら延ばす
 #   -Force       残りに関係なく今すぐ延ばす
+#   -LeftDays 8  何日を切ったら延ばすか（既定 4。8 にすると、いつもの判断の道をそのまま通って必ず延ばすので、自動の試しに使う）
 #   -TestFail    わざと失敗させて、失敗の通知を確かめる（Apple のログインまで行かない）
 # 通知の話題の名前は topic.txt だけに置く（repo・記録・画面に出さない）。
-param([switch]$Force, [switch]$TestFail)
+param([switch]$Force, [switch]$TestFail, [double]$LeftDays = 4)
 $ErrorActionPreference = 'Stop'
 $dir = $PSScriptRoot
 $exe = Join-Path $dir 'iphone-renew.exe'
 $log = Join-Path $dir 'renew.log'
 $stateFile = Join-Path $dir 'state.json'
-$leftDays = 4        # 残りがこれを切ったら延ばす
 $retryHours = 12     # 失敗したあと、次に Apple へログインするまでの間（くり返してロックされないように）
 [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
 

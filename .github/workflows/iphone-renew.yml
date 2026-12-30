@@ -37,14 +37,16 @@ jobs:
       - name: 台本の書き方の確かめ（Windows PowerShell 5.1）
         shell: powershell
         run: |
-          $e=$null; [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path iphone-renew.ps1),[ref]$null,[ref]$e)
-          if($e){ $e | ForEach-Object { $_.ToString() }; exit 1 }; 'OK'
+          foreach($f in 'iphone-renew.ps1','register-task.ps1'){
+            $e=$null; [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f),[ref]$null,[ref]$e)
+            if($e){ $e | ForEach-Object { $_.ToString() }; exit 1 }; "$f OK"
+          }
       - name: Releases に置く（最新版にはしない）
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "renew-${{ github.run_number }}" iphone-renew.exe iphone-renew.ps1 \
+          gh release create "renew-${{ github.run_number }}" iphone-renew.exe iphone-renew.ps1 register-task.ps1 \
             --title "iphone-renew ${{ github.run_number }}" \
             --notes "iPhone の LiveContainer・WebDriverAgent の期限を PC から延ばす道具。使い方は docs/OPERATIONS.md の 6 章。" \
             --latest=false
