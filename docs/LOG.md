@@ -5,6 +5,19 @@
 操作研究（ストII）の 12-01 の経過はブランチ `stage/research-1` の LOG.md にある（main にはまだ入れていない）。
 
 
+## 2026-12-30 11:55：iloader 2.4.8 で LiveContainer と WebDriverAgent を入れ直した（期限 2027-01-06 11:47・11:51）
+
+- 結果：2 つとも入り、自作アプリ 3 つ（CoatPulse・HandsKey・CityRank）は起動・データ・鍵とも残った。期限は iPhone の中のプロファイル（pymobiledevice3 provision list）で確かめた
+- LiveContainer は**今入っているのと同じ 3.8.0**（Releases の LiveContainer+SideStore.ipa。SideStore も同じ ddf08f58）を Import IPA で入れた。iloader の「Stable」ボタンは最新版に上がるので使わない
+- 証明書は iloader の 1 枚だけで、SideStore と同じものを使っている。取り消しは要らなかった
+- つまずき 3 つ
+  1. iloader を道具（pc_do open）から開くとすぐ終わる：道具の環境に空の `WEBVIEW2_USER_DATA_FOLDER` などが残っていて、WebView2 が Program Files に書こうとして断られる（0x80070005）。`WEBVIEW2_*` を外して Start-Process すれば開く
+  2. iloader の Anisette Server が前の設定（Jkcoxson）のままだった → 2.4.8 の標準「iloader」（ani.iloader.app）に替えた。ログインは 1 回で通った（確認コードはカオル）
+  3. WebDriverAgent の ss.ipa は入るが起動しない（XCTestErrorDomain 103、iPhone のログは「missing code signature」）。iloader の新しい署名部品（apple-codesign-quick 0.2.0）は .app／.appex／.framework のフォルダと .dylib のファイルしか署名しない。PlugIns/.xctest の旧形式は「signing inputs for a path that is not a bundle」で断られる → 実行ファイルの名前を .dylib にした形 `WebDriverAgentRunner-iloader.ipa`（make_iloader_ipa.py。wda-8 から Releases に入る）で動いた。道具の側は変えていない
+- 入れ直しの前に LiveContainer の中を PC に控えた：`devkit\iphone-mcp\backup\lc-20261230`（SideStore の分はログイン用データを含む。外に出さない）。go-ios の fsync は `tmp`（リンク）で止まるので、フォルダを分けて取る
+- 自動更新の日付のファイル（devkit-refresh-last.txt）を 2026-12-30 にした。次に DevKitRefresh6 が動くのは 1/3 21:00 から。**それまでに SideStore の修正が出たかを見て、出ていなければ 1/6 11:47 までにまた iloader で入れ直す**
+- 残り：PC の `devkit\iphone-mcp\files` の console-2026122x・1230 の写し（ログイン用データを含む）は、カオルに聞いてから片付ける
+
 ## 2026-12-30 11:35：SideStore の更新が止まった。Apple が 12/25 にログインの決まりを変えたため（SideStore の修正待ち）
 
 - 今の期限：LiveContainer・WebDriverAgent とも **2027-01-04 の朝ごろ**（最後の成功は 12/28 08:34）。それまでは普通に動く

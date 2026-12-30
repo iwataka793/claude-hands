@@ -238,7 +238,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 
 ## 5. WebDriverAgent（PC から実機を操作する部品）
 
-- ビルド：wda.yml。Releases `wda-N` の **WebDriverAgentRunner-ss.ipa** を使う（`WebDriverAgentRunner.ipa` は旧形式）
+- ビルド：wda.yml。Releases `wda-N` の **WebDriverAgentRunner-ss.ipa** を使う（iloader で入れるときは `WebDriverAgentRunner-iloader.ipa`。`WebDriverAgentRunner.ipa` は旧形式でどちらにも使えない）
 - 入れ方：iPhone の Safari で ss.ipa を落とす → LocalDevVPN をオン → SideStore の My Apps「＋」→ 選ぶ
   - LiveContainer の中ではなく iPhone 本体に入る（LiveContainer の中では動かない）
 - 更新：SideStore の 7 日更新（Refresh）に任せる。PC 側の自動更新はやめた
@@ -260,6 +260,13 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 - **anisette のサーバー（SideStore の設定 → Anisette Servers）は SideStore (New)（`https://new.ani.sidestore.io`）**（2026-12-22 に jkcoxson から戻した）。選ぶ決まりは 2 つ：①**`Mac OS X` と名乗る**（Apple は 2026-11-20 から `macOS;` と名乗るログインを 503 で断る）②速い（SideStore は 10 秒であきらめる。毎回つなぎ直して 1 秒以内）。両方を PC から `curl.exe -s -w "%{time_total}" <サーバー>/v3/client_info` で見られる（client_info に名乗りが出る。ログイン情報は送らない。一覧は `https://servers.sidestore.io/servers.json`）。サーバーの中身は持ち主が予告なしに変えるので、更新が止まったら最初にここを見る：記録の `Client-Info:` と `Found working server:` の行。`Encountered unknown tag html on line 1` は、Apple がログインを断ったしるし。替えると端末の登録とログインのやり直しが自動で走る（12-22 はパスワードを聞かれずに通った）
 - **一覧の URL（Anisette Servers の画面の入力欄）は `https://raw.githubusercontent.com/iwataka793/claude-hands/main/tools/wda-sidestore/anisette-servers.json`**（公式だけ。2026-12-30 から）。元の一覧だと、公式が一瞬返事をしないだけで次のサーバーへ切り替わり、そのまま戻らず、ログインも無効になる
 - **ログインが -20970 で断られるときは、パスワードではなく SideStore 側が古い**（Apple が 2026-12-25 に決まりを変えた。LOG 2026-12-30）。Refresh を連打しない・サインアウトしない・Reset adi.pb を押さない。SideStore の修正が出るまでは iloader 2.4.8 以降で入れ直す
+- **iloader で入れ直す手順**（SideStore でログインできない間。2026-12-30 に確認）：
+  1. iloader は 2.4.8 以降。道具から開くときは、先に環境変数 `WEBVIEW2_*` を外して Start-Process する（空の値のままだとすぐ終わる）。iPhone は Wi-Fi でも見える（USB は無くてよい）
+  2. Anisette Server は「iloader」。Sign in と確認コードはカオル
+  3. Import IPA → `WebDriverAgentRunner-iloader.ipa`（Releases の wda-8 以降。**ss.ipa は署名されず動かない**）→ iphone_do の home で動くか確かめる
+  4. LiveContainer の中を `devkit\iphone-mcp\backup\` に控える → Import IPA → **今と同じ版**の LiveContainer+SideStore.ipa（今は 3.8.0）→ 自作アプリが開くか確かめる
+  5. `devkit-refresh-last.txt` をその日の日付にする（DevKitRefresh6 が古い SideStore で更新を試さないように）
+  6. 期限は `devkit\pymd3\Scripts\python.exe -m pymobiledevice3 provision list` の ExpirationDate（UTC）で見る（SideStore の画面の残り日数は変わらない）
 - LocalDevVPN の Tunnel IP は `10.7.0.0`（SideStore は Tunnel IP + 1 に話しかける）。SideStore の Health Check がすべて緑なら OK
 - 無料 Apple ID の制限：有効なアプリ 3 つまで、App ID は 7 日で 10 個まで（My Apps の下に残り数）、証明書は 1 年
 - 同じ ID のアプリを別の道具（iloader など）で入れると上書きし合い、SideStore の一覧から消える
