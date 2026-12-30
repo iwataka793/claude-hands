@@ -82,6 +82,9 @@ jobs:
           python3 -I kit/tools/wda-sidestore/make_ss_ipa.py WebDriverAgentRunner.ipa WebDriverAgentRunner-ss.ipa
           ls -la WebDriverAgentRunner-ss.ipa
 
+      - name: iloader 向けの IPA も作る（実行ファイルを .dylib の名前にして署名されるようにする。LOG 2026-12-30）
+        run: python3 -I kit/tools/wda-sidestore/make_iloader_ipa.py WebDriverAgentRunner-ss.ipa WebDriverAgentRunner-iloader.ipa
+
       - name: Releases に置く（main のみ・最新版にはしない）
         if: github.ref == 'refs/heads/main'
         env:
@@ -89,7 +92,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           TAG="wda-${{ github.run_number }}"
-          gh release create "$TAG" WebDriverAgentRunner-ss.ipa WebDriverAgentRunner.ipa wda-contents.txt wda-commit.txt wda-build.log \
+          gh release create "$TAG" WebDriverAgentRunner-ss.ipa WebDriverAgentRunner-iloader.ipa WebDriverAgentRunner.ipa wda-contents.txt wda-commit.txt wda-build.log \
             --title "WebDriverAgent $TAG" \
-            --notes "appium/WebDriverAgent を署名なしでビルドしたもの。iPhone の SideStore には WebDriverAgentRunner-ss.ipa を入れる（WebDriverAgentRunner.ipa は iloader 用の旧形式）。" \
+            --notes "appium/WebDriverAgent を署名なしでビルドしたもの。iPhone の SideStore には WebDriverAgentRunner-ss.ipa を入れる（iloader 2.4.7 以降で入れるときは WebDriverAgentRunner-iloader.ipa）。" \
             --latest=false
