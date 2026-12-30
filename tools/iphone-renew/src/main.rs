@@ -34,6 +34,8 @@ const TARGETS: [(&str, &str); 2] = [
     ("LiveContainer", "com.kdt.livecontainer."),
     ("WebDriverAgent", "com.facebook.WebDriverAgentRunner.xctrunner."),
 ];
+// App ID の設定の中の「App Groups」の番号
+const APP_GROUPS: &str = "APG3427HIY";
 const ANISETTE: &str = "https://ani.iloader.app";
 static ASKED_2FA: AtomicBool = AtomicBool::new(false);
 
@@ -225,8 +227,27 @@ async fn main() {
             .iter()
             .find(|a| is_target(&a.identifier, prefix))
             .unwrap_or_else(|| fail(11, &format!("{n} の App ID が Apple 側に無い（iloader で入れ直しが要る）")));
-        if let Some(d) = id.expiration_date {
-            println!("APPID {n} {}", secs(d.into()));
+        // Apple 側のアプリの登録（App ID）も 7 日で切れる。今と同じ設定をもう一度送ると、登録の期限が今から 7 日に延びる
+        // （SideStore が毎回やっていること。LOG 2026-12-30）。設定の中身は変えない
+        let old_id = id.expiration_date.map(|d| secs(d.into())).unwrap_or(0);
+        let mut same = Dictionary::new();
+        if let Some(v) = id.features.get(APP_GROUPS) {
+            same.insert(APP_GROUPS.into(), v.clone());
+        }
+        dev.update_app_id(&team, id, same, None)
+            .await
+            .unwrap_or_else(|e| fail(8, &mask(format!("{n} の App ID を延ばせない: {e}"))));
+        let new_id = dev
+            .list_app_ids(&team, None)
+            .await
+            .ok()
+            .and_then(|r| r.app_ids.into_iter().find(|a| a.app_id_id == id.app_id_id))
+            .and_then(|a| a.expiration_date)
+            .map(|d| secs(d.into()))
+            .unwrap_or(0);
+        println!("APPID {n} {old_id} {new_id}");
+        if new_id <= old_id {
+            fail(14, &format!("{n} の App ID の期限が延びていない"));
         }
         let p = dev
             .download_team_provisioning_profile(&team, id, None)
