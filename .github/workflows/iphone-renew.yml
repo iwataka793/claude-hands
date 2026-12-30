@@ -1,0 +1,50 @@
+# iphone-renew.exe（iPhone の LiveContainer・WebDriverAgent の期限を PC から延ばす道具）を Windows 用に作る。
+# Releases には renew-N として置く（最新版にはしない）。
+name: iphone-renew build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/iphone-renew/**"
+      - ".github/workflows/iphone-renew.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iphone-renew-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/iphone-renew
+    steps:
+      - uses: actions/checkout@v4
+      - name: 試験
+        run: cargo test --locked --release
+      - name: 組み立て
+        run: |
+          cargo build --locked --release
+          cp target/release/iphone-renew.exe .
+          ls -la iphone-renew.exe
+      - name: 台本の書き方の確かめ（Windows PowerShell 5.1）
+        shell: powershell
+        run: |
+          $e=$null; [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path iphone-renew.ps1),[ref]$null,[ref]$e)
+          if($e){ $e | ForEach-Object { $_.ToString() }; exit 1 }; 'OK'
+      - name: Releases に置く（最新版にはしない）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "renew-${{ github.run_number }}" iphone-renew.exe iphone-renew.ps1 \
+            --title "iphone-renew ${{ github.run_number }}" \
+            --notes "iPhone の LiveContainer・WebDriverAgent の期限を PC から延ばす道具。使い方は docs/OPERATIONS.md の 6 章。" \
+            --latest=false
