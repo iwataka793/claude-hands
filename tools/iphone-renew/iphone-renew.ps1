@@ -45,6 +45,22 @@ function RunExe([string[]]$a) {
   Log ("{0} → コード {1} {2}" -f ($a -join ' '), $c, (($o | Where-Object { $_ -match '^(BEFORE|AFTER|APPID|STEP|RESULT)' }) -join ' | '))
   $r
 }
+# 通知に出す理由（ふつうの言葉）。くわしい文は renew.log に残す
+function Plain($r) {
+  $no = if ($r.why -match '-\d{5}') { "（番号 $($Matches[0])）" } else { '' }
+  switch ($r.code) {
+    3  { 'iloader に保存したログインを読めませんでした' }
+    4  { 'Apple が確認コードを求めています。PC の iloader で Sign in をやり直してください' }
+    { $_ -in 5, 6, 7 } { if ($r.why -match 'anisette') { '認証サーバーにつながりませんでした' } else { "Apple にログインできませんでした$no" } }
+    8  { "Apple から新しい期限の証明書を取れませんでした$no" }
+    9  { 'iPhone が見つかりませんでした' }
+    10 { 'iPhone に新しい期限の証明書を入れられませんでした' }
+    11 { 'アプリの登録が無くなっています。iloader で入れ直しが要ります' }
+    12 { '新しい証明書が今のアプリと合わないので、入れずに止めました' }
+    13 { '入れましたが、期限が延びていませんでした' }
+    default { "プログラムが途中で止まりました（コード $($r.code)）" }
+  }
+}
 function MinOf($h) { if ($h.Count) { ($h.Values | Measure-Object -Minimum).Minimum } else { 0 } }
 
 $mutex = New-Object Threading.Mutex($false, 'Local\iphone-renew')
@@ -59,7 +75,7 @@ try {
   if ($s.code -ne 0) {
     # iPhone が見えない。最後に読んだ期限が近いときだけ知らせる（12 時間に 1 回まで）
     if ($Force -or $TestFail -or (($st.expires - $now) -lt $leftDays * 86400 -and ($now - $st.lastMiss) -gt 12 * 3600)) {
-      Notify 'iPhone の更新：まだできていません' "$($s.why)。$(if($st.expires){"期限は $(When $st.expires)（$(Left $st.expires)）。"})iPhone が家の Wi-Fi にあれば、次の回でやり直します" 4
+      Notify 'iPhone の更新：まだできていません' "$(Plain $s)。$(if($st.expires){"期限は $(When $st.expires)（$(Left $st.expires)）。"})iPhone が家の Wi-Fi にあれば、次の回でやり直します" 4
       $st.lastMiss = $now; Save
     }
     exit 1
@@ -77,7 +93,7 @@ try {
     exit 0
   }
   if (-not $TestFail) { $st.lastFail = $now; Save }
-  Notify "iPhone の更新：失敗$(if($TestFail){'（試し）'})" "$($r.why)。今の期限は $(When $st.expires)（$(Left $st.expires)）" 4
+  Notify "iPhone の更新：失敗$(if($TestFail){'（試し）'})" "$(Plain $r)。今の期限は $(When $st.expires)（$(Left $st.expires)）" 4
   exit 1
 } catch {
   Log "台本のエラー：$($_.Exception.Message)"
