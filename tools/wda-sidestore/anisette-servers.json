@@ -1,0 +1,10 @@
+{
+  "servers": [
+    { "name": "公式 1", "address": "https://new.ani.sidestore.io" },
+    { "name": "公式 2（聞き直し）", "address": "https://new.ani.sidestore.io/" },
+    { "name": "公式 3（聞き直し）", "address": "https://new.ani.sidestore.io:443" },
+    { "name": "公式 4（聞き直し）", "address": "https://new.ani.sidestore.io:443/" },
+    { "name": "公式 5（聞き直し）", "address": "https://NEW.ani.sidestore.io" },
+    { "name": "公式 6（聞き直し）", "address": "https://NEW.ani.sidestore.io/" }
+  ]
+}
