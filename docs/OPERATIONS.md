@@ -96,8 +96,7 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 | `devkit\iphone-backup\` | iPhone の PC バックアップ（暗号化なし・約 4 GB・個人の情報。2026-12-04 にカオルが「置いたまま」に決めた）。中を読むため（MCP.md の「PC のバックアップ」）。横の iphone-backup.out.log・.pid は最後に取った回の記録 | 消さない（repo・クラウド・チャットに中身を出さない） |
 | `devkit\downloads\probe\` | 試しの道具 probe.exe（Releases の probe-N）と、その結果の絵（probe-shot.png・probe-sheet.jpg。iPhone の画面が写る）。試すときだけできる | 試しが済んだら Claude が片付ける（2026-12-04 の分は取り置きへ送った） |
 | `devkit\setup\` | go.bat / go.ps1（道具が無いときの古いやり方。[GOBAT.md](GOBAT.md)）・config.ps1（ID など。公開しない）・files\・記録 | 消さない |
-| `devkit\iphone-renew\` | iPhone の期限を延ばすプログラム（6 章）・renew.log・state.json・topic.txt（通知の話題の名前。repo に書かない）（2026-12-30） | 消さない（消すと iPhone の期限が切れる） |
-| `devkit\installers\` | **2026-12-05 から空（README.txt だけ）**。入れ直し用（.mcpb・pc-switch.zip・iloader の .msi・Apple Devices・WDA の .ipa など）は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/installers/` に移した。使うときだけ `rclone copy onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/installers/<名前> %USERPROFILE%\devkit\installers\` で落とし、使い終わったら消す | 新しい版は OneDrive に上げ、古い版は OneDrive から消す |
+| `devkit\installers\` | 2026-12-30 から、期限が切れたときに入れ直す 4 つ（iloader 2.4.8 の .msi・LiveContainer+SideStore-3.8.0.ipa・SideInstaller-2.7.4.ipa・WebDriverAgentRunner-iloader-wda8.ipa）だけ置く。ほかは 2026-12-05 から空。入れ直し用（.mcpb・pc-switch.zip・iloader の .msi・Apple Devices・WDA の .ipa など）は OneDrive の `2_移したデータ（本体はクラウドだけ）/claude-hands/installers/` に移した。使うときだけ `rclone copy onedrive:2_移したデータ（本体はクラウドだけ）/claude-hands/installers/<名前> %USERPROFILE%\devkit\installers\` で落とし、使い終わったら消す | 新しい版は OneDrive に上げ、古い版は OneDrive から消す |
 | Claude の拡張機能 | `AppData\Local\Claude-Data\…\Claude Extensions\local.mcpb.iwataka793.iphone-dev-kit`・`…pc-dev-kit`（.mcpb を入れるとできる）。2026-11-26 に名前を claude-hands に変えたが、拡張機能の中の名前（iphone-dev-kit・pc-dev-kit）はそのまま（変えると別の拡張機能として二重に入るため）。見える名前は「iPhone（claude-hands）」「PC（claude-hands）」 | 触らない（入れ直しは設定の画面から） |
 | `ドキュメント\pwtest-docker-code.zip` | Docker に残っていた pwtest（2026-02 の PC 版。CityRank の前身）のイメージ 3 つ（cloudv2:run・cloudv2:test・pwtest-core）から取り出した Python のコード。ほかに写しが無かったので残した | カオルが決める |
 | `AppData\Local\ms-playwright` | Playwright のブラウザ（701 MB・2026-08）。今は使っていないが、カオルが「あとで使うかも」で残した | 消さない |
@@ -251,29 +250,33 @@ Claude の手元のシェル（Bash）はクラウドの Linux で、PC では�
 
 ## 6. SideStore / LiveContainer の注意
 
-- **期限の更新は PC の iphone-renew がやる（2026-12-30〜。SideStore・ショートカットは使わない）**：`devkit\iphone-renew\`。元は `tools/iphone-renew`、Releases の renew-N
-  - 見る：`iphone-renew.exe status`（今の期限だけ。Apple にはつながない）・`renew.log`（1 回 1 行）・タスク「iPhone 期限の更新」
-  - 今すぐ延ばす：`iphone-renew.ps1 -Force`。数分後に自動で試す：`register-task.ps1 -TestAt 12:35 -TestArgs '-LeftDays 8'`（失敗の試しは `'-TestFail'`）→ 終わったら `-RemoveTest`
-  - 終わりのコード：3 保存したログインが無い・4 確認コード（iloader で Sign in をやり直す）・6 ログイン・9 iPhone が見えない・11 アプリの登録が無い（iloader で入れ直す）・12 今のアプリと合わない・13／14 延びていない
-  - Apple がログインの決まりを変えたら、iloader の新しい版の部品（isideload）に合わせて Cargo.toml と名乗り（client_info）を直す
-- 下の SideStore・DevKitRefresh6 の更新の話は、2026-12-30 までのやり方（DevKitRefresh6 のきっかけは 2 つともオフ）
+- **期限の更新は、ショートカット DevKitRefresh6 → SideInstaller の「Refresh All Apps」（2026-12-30〜）**。3 つ（LiveContainer・WebDriverAgent・SideInstaller）をまとめて延ばす。LocalDevVPN がつながらなくても、Wi-Fi なら自分でつながる
+  - きっかけ：毎日 21:00 **または** 家の Wi-Fi に接続。前の成功から **4 日**たっていて Wi-Fi があるときだけ動く
+  - 成功＝返事に「3／3 個」が入っているとき。そのときだけ `devkit-refresh-last.txt` に日付を書く（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\`）。それ以外は通知「アプリ更新に失敗」を出して止まる。1 つも更新できないときは動作そのものがエラーになり、日付は書かれない
+  - **アプリの数を変えたら、ショートカットの「3／3 個」も直す**（直さないと、成功しても失敗の通知が出る）
+  - SideInstaller が更新できるのは、元の IPA を持っているアプリだけ。`/Documents/Custom/` に 3 つ置いてある（消さない）。アプリの版を上げたら、同じ版の IPA に置き換える
+  - 失敗の通知が来たら：SideInstaller →「マイアプリ」→「すべて更新」。パスワード・確認コードはカオル。-22406 は「パスワードが違う」（歯車 → アカウントの行を左へなぞる →「編集」）
+  - 期限を確かめる：`devkit\pymd3\Scripts\python.exe -m pymobiledevice3 provision list`。古いプロファイルも残るので、同じアプリの中でいちばん新しい CreationDate を見る（UTC）。SideInstaller が動いている間は、Wi-Fi のつながりが一度切れる
+  - 数分後に試すとき：時刻のきっかけを数分後にし、「4 より小さい」を 0 にする → 終わったら両方戻す（日付のファイルを PC で書き換えても、iPhone に届くのを待つことになる）
+  - SideInstaller の記録（歯車 → アクティビティログ）の「コピー」は押さない（道具で押すと、同じ行の「消去」も効いて消えた）。画面を読む
+- 下の SideStore の更新の話は 2026-12-30 までのやり方。SideStore は LiveContainer に同梱されているので残っているが、更新には使っていない
 - SideStore は LiveContainer 同梱版（0.6.4-20260714、LiveContainer/SideStore の ddf08f58）
 - **本番ビルドでも DEBUG が有効**で、署名の準備のときに PlugIns の中の「.xctest」を含む名前のものを黙って消す（log/2026-11.md の 11-24）。テスト部品を含むアプリは名前から `.xctest` を外す（`tools/wda-sidestore/make_ss_ipa.py`）
 - **PlugIns に「.appex」でないものを入れない**：入れるときは PlugIns の中の束を全部「拡張」として表に書くが、更新（Refresh）は .appex だけを数えて表と比べ、合わないとエラー 1408「App Extensions in DB and Disk are matching: false」で断る。同じ Refresh All の中のほかのアプリ（LiveContainer も）まで同じエラーで失敗する（LOG 2026-12-02）。WebDriverAgent はテスト本体を PlugIns の外に出した形で入れる
 - 更新は「新しいプロファイルを入れる」だけ（アプリは入れ直さない）。期限の前でもいつでも 7 日に戻せる（App ID の期限は関係ない。2026-11-25 の「期限前の Refresh は何もしない」は間違いだった）
-- 自動更新：ショートカット DevKitRefresh6 の先頭のきっかけ 2 つ（iOS 27 のオートメーション。ショートカットを消すと一緒に消える）＝「21:00 に・毎日」**または**「家の Wi-Fi（52159932-2.4G・5G）に接続されたとき」。どちらも通知オフ・実行前に確認オフ（裏で動く）。前の更新から **4 日**（期限 7 日の残り 3 日）たっていて Wi-Fi があるときだけ、LocalDevVPN に接続して Refresh All（2026-12-13 に 6 日 → 4 日・Wi-Fi のきっかけを足した。名前は 6 のまま）。**エディタで動かすときは、なぞる（swipe）の duration を 0.01 にする**（0.3 だと長押しになって手のブロックが動いてしまう。動いたら「取り消す」を灰色になるまで押す）。前の更新の日は iCloud Drive のショートカットのフォルダの `devkit-refresh-last.txt`（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\`）
+- 自動更新（きっかけと編集のこつは今も同じ。更新する中身は上の SideInstaller に替えた）：ショートカット DevKitRefresh6 の先頭のきっかけ 2 つ（iOS 27 のオートメーション。ショートカットを消すと一緒に消える）＝「21:00 に・毎日」**または**「家の Wi-Fi（52159932-2.4G・5G）に接続されたとき」。どちらも通知オフ・実行前に確認オフ（裏で動く）。前の更新から **4 日**（期限 7 日の残り 3 日）たっていて Wi-Fi があるときだけ、LocalDevVPN に接続して Refresh All（2026-12-13 に 6 日 → 4 日・Wi-Fi のきっかけを足した。名前は 6 のまま）。**エディタで動かすときは、なぞる（swipe）の duration を 0.01 にする**（0.3 だと長押しになって手のブロックが動いてしまう。動いたら「取り消す」を灰色になるまで押す）。前の更新の日は iCloud Drive のショートカットのフォルダの `devkit-refresh-last.txt`（PC では `iCloudDrive\iCloud~is~workflow~my~workflows\`）。手のブロックをわざと動かすときは、duration 1.2 で上へなぞる（2026-12-30 に確認）
 - 更新に PC は要らない。要るのは LocalDevVPN のオンと **Wi-Fi**（モバイル回線だけだと「not connected to Wi-Fi, Bridge or a Wired network」で止まる。LOG 2026-12-02）
 - 更新がうまくいかないときは、まず記録（ConsoleLogs）の `AppManager.log(): error` と `Failed to Refresh` の行を見る（アカウントの行は除いて絞る）
 - **anisette のサーバー（SideStore の設定 → Anisette Servers）は SideStore (New)（`https://new.ani.sidestore.io`）**（2026-12-22 に jkcoxson から戻した）。選ぶ決まりは 2 つ：①**`Mac OS X` と名乗る**（Apple は 2026-11-20 から `macOS;` と名乗るログインを 503 で断る）②速い（SideStore は 10 秒であきらめる。毎回つなぎ直して 1 秒以内）。両方を PC から `curl.exe -s -w "%{time_total}" <サーバー>/v3/client_info` で見られる（client_info に名乗りが出る。ログイン情報は送らない。一覧は `https://servers.sidestore.io/servers.json`）。サーバーの中身は持ち主が予告なしに変えるので、更新が止まったら最初にここを見る：記録の `Client-Info:` と `Found working server:` の行。`Encountered unknown tag html on line 1` は、Apple がログインを断ったしるし。替えると端末の登録とログインのやり直しが自動で走る（12-22 はパスワードを聞かれずに通った）
 - **一覧の URL（Anisette Servers の画面の入力欄）は `https://raw.githubusercontent.com/iwataka793/claude-hands/main/tools/wda-sidestore/anisette-servers.json`**（公式だけ。2026-12-30 から）。元の一覧だと、公式が一瞬返事をしないだけで次のサーバーへ切り替わり、そのまま戻らず、ログインも無効になる
 - **ログインが -20970 で断られるときは、パスワードではなく SideStore 側が古い**（Apple が 2026-12-25 に決まりを変えた。LOG 2026-12-30）。Refresh を連打しない・サインアウトしない・Reset adi.pb を押さない。SideStore の修正が出るまでは iloader 2.4.8 以降で入れ直す
-- **日付のファイル（devkit-refresh-last.txt）は成功の証拠にしない**：RefreshAllIntent は更新に失敗してもエラーを返さず、日付は書かれる（LOG 2026-12-30 12:16）。更新できたかは iPhone の中の期限で見る
-- **iloader で入れ直す手順**（SideStore でログインできない間。2026-12-30 に確認）：
+- （SideStore で更新していたころの話）**日付のファイル（devkit-refresh-last.txt）は成功の証拠にしない**：RefreshAllIntent は更新に失敗してもエラーを返さず、日付は書かれる（LOG 2026-12-30 12:16）。更新できたかは iPhone の中の期限で見る
+- **iloader で入れ直す手順**（期限が切れて SideInstaller も開かないとき。2026-12-30 に確認）：
   1. iloader は 2.4.8 以降。道具から開くときは、先に環境変数 `WEBVIEW2_*` を外して Start-Process する（空の値のままだとすぐ終わる）。iPhone は Wi-Fi でも見える（USB は無くてよい）
   2. Anisette Server は「iloader」。Sign in と確認コードはカオル
   3. Import IPA → `WebDriverAgentRunner-iloader.ipa`（Releases の wda-8 以降。**ss.ipa は署名されず動かない**）→ iphone_do の home で動くか確かめる
   4. LiveContainer の中を `devkit\iphone-mcp\backup\` に控える → Import IPA → **今と同じ版**の LiveContainer+SideStore.ipa（今は 3.8.0）→ 自作アプリが開くか確かめる
-  5. `devkit-refresh-last.txt` をその日の日付にする（DevKitRefresh6 が古い SideStore で更新を試さないように）
+  5. SideInstaller も同じように Import IPA で入れ直す（sideinstaller.net の公式の IPA。IPA の置き場は上の `/Documents/Custom/`）
   6. 期限は `devkit\pymd3\Scripts\python.exe -m pymobiledevice3 provision list` の ExpirationDate（UTC）で見る（SideStore の画面の残り日数は変わらない）
 - LocalDevVPN の Tunnel IP は `10.7.0.0`（SideStore は Tunnel IP + 1 に話しかける）。SideStore の Health Check がすべて緑なら OK
 - 無料 Apple ID の制限：有効なアプリ 3 つまで、App ID は 7 日で 10 個まで（My Apps の下に残り数）、証明書は 1 年
